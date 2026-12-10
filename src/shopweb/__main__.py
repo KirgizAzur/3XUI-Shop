@@ -80,7 +80,14 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"3XUI Shop запущен: http://{args.host}:{args.port}")
     print(f"База данных: {config.DB_PATH}")
-    serve(app, host=args.host, port=args.port, threads=8, channel_timeout=120)
+    serve(
+        app,
+        host=args.host,
+        port=args.port,
+        threads=8,
+        channel_timeout=120,
+        clear_untrusted_proxy_headers=False,
+    )
     return 0
 
 
