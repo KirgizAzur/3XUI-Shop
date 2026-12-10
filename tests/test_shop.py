@@ -87,6 +87,18 @@ def test_manual_order_and_admin_confirmation(user_client):
     assert db.get_order(order["id"])["status"] == "completed"
 
 
+def test_plan_cta_goes_to_checkout_for_logged_in_user(app, client, host_with_plan):
+    from conftest import register
+
+    _host_id, plan_id = host_with_plan
+    register(client, "cta@test.local")
+    response = client.get("/tariffs")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert f'href="/account/checkout/{plan_id}"' in html
+    assert f'/register?next=/account/checkout/{plan_id}' not in html
+
+
 def test_extend_plan_same_host_validation(user_client):
     client, host_id, plan_id = user_client
     user = db.get_user_by_email("user@test.local")
