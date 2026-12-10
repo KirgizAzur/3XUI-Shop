@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/plans.html" import plan_card %}
+
+{% block title %}{{ brand_name }} — VPN-подписки с оплатой на сайте{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> Быстрый VPN · оплата на сайте</div>
+      {% set hero_title = (settings.get('hero_title') or 'Интернет без границ').strip() or 'Интернет без границ' %}
+      {% set words = hero_title.split() %}
+      <h1>{{ words[:-1]|join(' ') }} <span class="gradient-text">{{ words[-1] }}</span></h1>
+      <p class="hero-sub">{{ settings.get('hero_subtitle') or 'Оформите подписку за пару минут: выберите тариф, оплатите удобным способом и подключитесь на любом устройстве.' }}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="#tariffs">Выбрать тариф {{ icon('arrow-right', 17) }}</a>
+        <a class="btn btn-ghost btn-lg" href="#how">{{ icon('zap', 17) }} Как это работает</a>
+      </div>
+      <div class="hero-trust">
+        <span>{{ icon('check', 15) }} Без логов</span>
+        <span>{{ icon('check', 15) }} Без Telegram</span>
+        <span>{{ icon('check', 15) }} Выдача за секунды</span>
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+      <div class="orbit orbit-1"></div>
+      <div class="orbit orbit-2"></div>
+      <div class="connection-card">
+        <div class="cc-top">
+          <span class="cc-dots"><i></i><i></i><i></i></span>
+          <span class="cc-secure">{{ icon('lock', 12) }} Защищено</span>
+        </div>
+        <div class="cc-status">
+          <span class="pulse-ring"><span class="pulse-core">{{ icon('shield', 26) }}</span></span>
+          <div>
+            <strong>VPN подключён</strong>
+            <span>Трафик зашифрован</span>
+          </div>
+        </div>
+        <div class="cc-server">
+          <div class="cc-flag">🇳🇱</div>
+          <div class="cc-server-info">
+            <strong>Amsterdam · NL</strong>
+            <span>12 мс · загрузка 940 Мбит/с</span>
+          </div>
+          <span class="cc-online"></span>
+        </div>
+        <div class="cc-bars">
+          <span style="height:38%"></span><span style="height:56%"></span><span style="height:44%"></span>
+          <span style="height:72%"></span><span style="height:60%"></span><span style="height:88%"></span>
+          <span style="height:68%"></span><span style="height:96%"></span><span style="height:80%"></span>
+          <span style="height:100%"></span><span style="height:74%"></span><span style="height:90%"></span>
+        </div>
+        <div class="cc-bottom">
+          <span><b>0</b> логов</span>
+          <span><b>∞</b> трафик</span>
+          <span><b>5</b> устройств</span>
+        </div>
+      </div>
+      <div class="float-chip float-1">{{ icon('wifi', 16) }} <span>VLESS Reality</span></div>
+      <div class="float-chip float-2">{{ icon('zap', 16) }} <span>Hysteria2</span></div>
+      <div class="float-chip float-3">{{ icon('globe', 16) }} <span>{{ host_count }} {{ 'локация' if host_count == 1 else 'локаций' }}</span></div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="stats-strip">
+      <div class="stat"><strong>{{ host_count }}</strong><span>{{ 'сервер' if host_count == 1 else 'серверов' }} в сети</span></div>
+      <div class="stat"><strong>{{ key_count }}</strong><span>выданных подписок</span></div>
+      <div class="stat"><strong>99,9%</strong><span>аптайм</span></div>
+      <div class="stat"><strong>24/7</strong><span>поддержка</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="tariffs">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Тарифы</div>
+        <h2>Выберите подходящий срок</h2>
+        <p>Один ключ — все серверы и протоколы. Чем дольше срок, тем выгоднее цена.</p>
+      </div>
+      <a class="section-link" href="{{ url_for('public.tariffs') }}">Все тарифы {{ icon('arrow-right', 16) }}</a>
+    </div>
+
+    {% if groups %}
+      {% for group in groups %}
+        <div class="host-group">
+          <div class="host-head">
+            <span class="host-flag">{{ group.flag }}</span>
+            <div>
+              <strong>{{ group.host_name }}</strong>
+              <span>{{ group.server_label or 'Высокоскоростной сервер' }}</span>
+            </div>
+            <span class="host-pill">{{ group.plans|length }} {{ 'тариф' if group.plans|length == 1 else 'тарифа' }}</span>
+          </div>
+          <div class="plan-grid">
+            {% for plan in group.plans %}
+              {{ plan_card(plan, group, featured=(loop.index == 2 and group.plans|length >= 2)) }}
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+      <div class="tariff-foot">
+        {{ icon('info', 16) }}
+        <span>Оплата картой, СБП, криптовалютой или с внутреннего баланса. Подписка активируется автоматически.</span>
+      </div>
+    {% else %}
+      <div class="empty-state empty-large">
+        <span class="empty-icon">{{ icon('server', 30) }}</span>
+        <h3>Тарифы ещё не опубликованы</h3>
+        <p>Администратор скоро добавит серверы и тарифы. Зарегистрируйтесь, чтобы не пропустить запуск.</p>
+        {% if is_admin %}
+          <a class="btn btn-primary" href="{{ url_for('admin.hosts') }}">{{ icon('plus', 16) }} Добавить сервер</a>
+        {% else %}
+          <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Создать аккаунт</a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section section-alt" id="features">
+  <div class="container">
+    <div class="section-head centered">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> Почему мы</div>
+      <h2>Приватность без компромиссов</h2>
+      <p>Современные протоколы, собственные серверы и честные условия. Никаких скрытых лимитов.</p>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('zap', 22) }}</span>
+        <h3>Скорость до 1 Гбит/с</h3>
+        <p>Серверы на 10 Гбит/с каналах. Смотрите 4K, играйте и работайте без задержек.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('lock', 22) }}</span>
+        <h3>Шифрование нового уровня</h3>
+        <p>VLESS Reality, Hysteria2 и Trojan маскируют трафик под обычный HTTPS.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('globe', 22) }}</span>
+        <h3>Все устройства</h3>
+        <p>Android, iOS, Windows, macOS и Linux. Один ключ — до пяти устройств.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('shield', 22) }}</span>
+        <h3>Политика без логов</h3>
+        <p>Мы не храним историю подключений и посещений. Только срок действия подписки.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('refresh', 22) }}</span>
+        <h3>Автопродление вручную</h3>
+        <p>Продлевайте подписку в один клик — ключ и настройки остаются прежними.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">{{ icon('chat', 22) }}</span>
+        <h3>Живая поддержка</h3>
+        <p>Пишите прямо в личном кабинете. Отвечаем в среднем за 15 минут.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Как подключиться</div>
+        <h2>Три шага до свободного интернета</h2>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <span class="step-icon">{{ icon('user', 22) }}</span>
+        <h3>Создайте аккаунт</h3>
+        <p>Только e-mail и пароль. Без Telegram, SMS и лишних данных.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <span class="step-icon">{{ icon('card', 22) }}</span>
+        <h3>Оплатите тариф</h3>
+        <p>Карта, СБП, криптовалюта или баланс. Чек придёт на e-mail.</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <span class="step-icon">{{ icon('key', 22) }}</span>
+        <h3>Подключитесь</h3>
+        <p>Скопируйте ссылку подписки или отсканируйте QR в приложении.</p>
+      </div>
+    </div>
+    <div class="protocol-row">
+      <span class="protocol-label">Поддерживаемые протоколы</span>
+      <div class="protocol-chips">
+        <span>VLESS Reality</span><span>VMess</span><span>Trojan</span>
+        <span>Shadowsocks</span><span>Hysteria2</span><span>WireGuard</span>
+      </div>
+      <span class="protocol-apps">Happ · v2rayTun · Streisand · NekoBox</span>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="faq">
+  <div class="container faq-wrap">
+    <div class="faq-copy">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> FAQ</div>
+      <h2>Частые вопросы</h2>
+      <p>Не нашли ответ? Напишите нам из личного кабинета — поможем.</p>
+      {% if current_user %}
+        <a class="btn btn-soft" href="{{ url_for('account.support') }}">{{ icon('chat', 16) }} Задать вопрос</a>
+      {% else %}
+        <a class="btn btn-soft" href="{{ url_for('auth.register') }}">{{ icon('chat', 16) }} Создать аккаунт</a>
+      {% endif %}
+    </div>
+    <div class="faq-list">
+      <details open>
+        <summary>Как происходит оплата?<span>{{ icon('plus', 16) }}</span></summary>
+        <p>Вы выбираете тариф и способ оплаты на сайте. После подтверждения платежа подписка активируется автоматически, а ссылка появится в личном кабинете.</p>
+      </details>
+      <details>
+        <summary>Нужен ли Telegram?<span>{{ icon('plus', 16) }}</span></summary>
+        <p>Нет. Регистрация, оплата и управление подпиской полностью работают на сайте.</p>
+      </details>
+      <details>
+        <summary>Сколько устройств можно подключить?<span>{{ icon('plus', 16) }}</span></summary>
+        <p>Один ключ можно использовать на нескольких устройствах. Ограничение задаётся настройками сервера; обычно это до 5 устройств одновременно.</p>
+      </details>
+      <details>
+        <summary>Что будет после окончания подписки?<span>{{ icon('plus', 16) }}</span></summary>
+        <p>Доступ приостановится. Вы сможете продлить подписку в личном кабинете — ключ и сервер останутся прежними.</p>
+      </details>
+      <details>
+        <summary>Можно вернуть деньги?<span>{{ icon('plus', 16) }}</span></summary>
+        <p>Да, в течение 24 часов после оплаты, если подписка не использовалась. Напишите в поддержку из личного кабинета.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <div class="container">
+    <div class="cta-card">
+      <div class="cta-glow"></div>
+      <div>
+        <h2>Готовы к интернету без границ?</h2>
+        <p>Создайте аккаунт за 30 секунд и выберите тариф. Первый пользователь сайта получает права администратора.</p>
+      </div>
+      <div class="cta-actions">
+        {% if current_user %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 17) }}</a>
+        {% else %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Создать аккаунт {{ icon('arrow-right', 17) }}</a>
+          <a class="btn btn-ghost btn-lg" href="{{ url_for('auth.login') }}">У меня есть аккаунт</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,180 @@
+"""Аутентификация: пароли, серверные сессии, CSRF-помощники, лимиты."""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from collections.abc import Callable
+from functools import wraps
+
+from flask import g, redirect, request, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from . import config, db
+from .utils import safe_next
+
+
+def hash_password(password: str) -> str:
+    return generate_password_hash(password, method="scrypt")
+
+
+def verify_password(password_hash: str, password: str) -> bool:
+    try:
+        return check_password_hash(password_hash, password)
+    except (ValueError, TypeError):
+        return False
+
+
+def password_problems(password: str) -> list[str]:
+    problems: list[str] = []
+    if len(password or "") < 8:
+        problems.append("Пароль должен содержать минимум 8 символов")
+    if len(password or "") > 200:
+        problems.append("Пароль слишком длинный")
+    if password and password.lower() == password and password.isalpha():
+        problems.append("Добавьте цифры или заглавные буквы — так надёжнее")
+    return problems
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def login_user(user: dict, remember: bool = True) -> None:
+    token = secrets.token_urlsafe(32)
+    db.create_session(
+        _token_hash(token),
+        int(user["id"]),
+        config.SESSION_DAYS,
+        request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip(),
+        request.headers.get("User-Agent", ""),
+    )
+    # Значение cookie устанавливается в after_request; здесь используем g.
+    g.new_session_token = token
+    g.current_user = user
+
+
+def set_session_cookie(response):
+    token = getattr(g, "new_session_token", None)
+    if token:
+        response.set_cookie(
+            config.SESSION_COOKIE,
+            token,
+            max_age=config.SESSION_DAYS * 86400,
+            httponly=config.SESSION_COOKIE_HTTPONLY,
+            secure=config.SESSION_COOKIE_SECURE,
+            samesite=config.SESSION_COOKIE_SAMESITE,
+            path="/",
+        )
+    return response
+
+
+def clear_session_cookie(response):
+    response.delete_cookie(config.SESSION_COOKIE, path="/")
+    return response
+
+
+def logout_user() -> None:
+    token = request.cookies.get(config.SESSION_COOKIE)
+    if token:
+        db.delete_session(_token_hash(token))
+    g.current_user = None
+    g.clear_session = True
+
+
+def load_user() -> dict | None:
+    if "current_user" in g:
+        return g.current_user
+    token = request.cookies.get(config.SESSION_COOKIE)
+    user = None
+    if token:
+        row = db.get_session(_token_hash(token))
+        if row:
+            user = row
+            if user.get("is_banned"):
+                db.delete_session(_token_hash(token))
+                g.clear_session = True
+                user = None
+    g.current_user = user
+    return user
+
+
+def current_user() -> dict | None:
+    return load_user()
+
+
+def is_admin(user: dict | None = None) -> bool:
+    user = user or load_user()
+    return bool(user and user.get("is_admin"))
+
+
+def login_required(view: Callable):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = load_user()
+        if not user:
+            next_url = request.full_path if request.method == "GET" else request.path
+            return redirect(url_for("auth.login", next=next_url))
+        if user.get("is_banned"):
+            logout_user()
+            return redirect(url_for("auth.login", banned="1"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def admin_required(view: Callable):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = load_user()
+        if not user:
+            return redirect(url_for("auth.login", next=request.path))
+        if not user.get("is_admin"):
+            from flask import abort
+
+            abort(403)
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def redirect_next(default: str = "/account"):
+    if request.method == "POST" and request.form.get("next"):
+        return redirect(safe_next(request.form.get("next")))
+    return redirect(safe_next(request.args.get("next"), default))
+
+
+# ---------------------------------------------------------------------------
+# Примитивный rate limit (in-memory, достаточно для одного процесса)
+# ---------------------------------------------------------------------------
+
+_lock = threading.Lock()
+_hits: dict[str, deque[float]] = defaultdict(deque)
+
+
+def rate_limit(key: str, limit: int, window_seconds: int) -> bool:
+    """True — запрос разрешён, False — лимит превышен."""
+    now = time.time()
+    key = key[:200]
+    with _lock:
+        bucket = _hits[key]
+        while bucket and bucket[0] < now - window_seconds:
+            bucket.popleft()
+        if len(bucket) >= limit:
+            return False
+        bucket.append(now)
+        if len(_hits) > 5000:
+            for old_key in list(_hits)[:1000]:
+                if not _hits[old_key]:
+                    _hits.pop(old_key, None)
+        return True
+
+
+def client_ip() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.remote_addr or "unknown"

@@ -1,0 +1,7 @@
+include README.md
+include LICENSE
+include .env.example
+include install.sh
+include uninstall.sh
+recursive-include src/shopweb/templates *.html
+recursive-include src/shopweb/static *

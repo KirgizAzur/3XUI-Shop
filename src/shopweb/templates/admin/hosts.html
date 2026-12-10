@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Серверы{% endblock %}
+{% block page_title %}Серверы{% endblock %}
+{% block page_subtitle %}Панели 3x-ui, inbound'ы и ссылки подписок{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-primary btn-sm" href="{{ url_for('admin.host_new') }}">{{ icon('plus', 15) }} Добавить сервер</a>
+{% endblock %}
+
+{% block content %}
+{% if hosts %}
+  <div class="host-admin-grid">
+    {% for host in hosts %}
+      <div class="panel host-admin-card" data-host-card="{{ host.id }}">
+        <div class="host-admin-head">
+          <span class="host-flag big">{{ host.flag }}</span>
+          <div class="host-admin-title">
+            <strong>{{ host.name }}</strong>
+            <span>{{ host.server_label or 'Без описания локации' }}</span>
+          </div>
+          <span class="badge badge-{{ 'success' if host.is_active else 'muted' }}">{{ 'Активен' if host.is_active else 'Выключен' }}</span>
+        </div>
+        <dl class="info-list compact-list">
+          <div><dt>Панель</dt><dd class="mono small">{{ host.panel_url }}</dd></div>
+          <div><dt>Inbound'ы</dt><dd class="mono">{{ host.inbound_ids }}</dd></div>
+          <div><dt>База подписки</dt><dd class="mono small">{{ host.subscription_base or 'не задана' }}</dd></div>
+          <div><dt>Тарифов / подписок</dt><dd>{{ host.plans_count }} / {{ host.keys_count }}</dd></div>
+        </dl>
+        <div class="host-admin-actions">
+          <a class="btn btn-primary btn-sm" href="{{ url_for('admin.host_edit', host_id=host.id) }}">{{ icon('edit', 14) }} Настроить</a>
+          <button class="btn btn-ghost btn-sm" type="button" data-test-host="{{ host.id }}" data-test-url="{{ url_for('admin.host_test', host_id=host.id) }}" data-test-target="host-test-{{ host.id }}">{{ icon('refresh', 14) }} Проверить</button>
+        </div>
+        <div class="host-test-result" id="host-test-{{ host.id }}"></div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state empty-large">
+    <span class="empty-icon">{{ icon('server', 30) }}</span>
+    <h3>Серверы не подключены</h3>
+    <p>Добавьте панель 3x-ui: URL, API-токен и ID inbound'ов. После этого создайте тарифы и начните продажи.</p>
+    <a class="btn btn-primary" href="{{ url_for('admin.host_new') }}">{{ icon('plus', 16) }} Добавить сервер</a>
+  </div>
+{% endif %}
+
+<div class="panel help-panel">
+  <div class="panel-head"><h3>{{ icon('info', 18) }} Как подключить 3x-ui</h3></div>
+  <ol class="help-list">
+    <li>В панели 3x-ui откройте <b>Настройки → API</b> и создайте токен (или используйте существующий).</li>
+    <li>Скопируйте URL панели, например <code>https://1.2.3.4:2053</code>. Если панель за Nginx — укажите домен.</li>
+    <li>Откройте <b>Inbound'ы</b> и запомните ID нужных inbound'ов. Один ключ можно выдать сразу на несколько ID через запятую.</li>
+    <li>Укажите базу подписки, например <code>https://sub.example.com/sub/{token}</code>. Подстановка <code>{token}</code> обязательна, если база ведёт на каталог.</li>
+    <li>Нажмите «Проверить» — панель должна вернуть список inbound'ов.</li>
+  </ol>
+</div>
+{% endblock %}

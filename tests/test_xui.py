@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from shopweb import db, provisioning, xui
+
+
+class FakePanelState:
+    def __init__(self):
+        self.requests = []
+        self.clients = {}
+        self.fail_new_add = False
+
+
+class Handler(BaseHTTPRequestHandler):
+    state: FakePanelState
+
+    def log_message(self, *args):  # noqa: D401 - тишина в тестах
+        return
+
+    def _send(self, status: int, payload: dict):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _record(self):
+        self.state.requests.append((self.command, self.path, self.headers.get("Authorization")))
+
+    def do_GET(self):
+        self._record()
+        if self.path.endswith("/inbounds/list"):
+            self._send(200, {
+                "success": True,
+                "obj": [{
+                    "id": 1, "remark": "Test", "protocol": "vless", "port": 443,
+                    "enable": True, "settings": json.dumps({"clients": []}),
+                }],
+            })
+            return
+        if "/clients/get/" in self.path:
+            self._send(404, {"success": False, "msg": "not found"})
+            return
+        self._send(404, {"success": False})
+
+    def do_POST(self):
+        self._record()
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length) or b"{}")
+        if self.path.endswith("/clients/add"):
+            if self.state.fail_new_add:
+                self._send(404, {"success": False, "msg": "no endpoint"})
+                return
+            client = body.get("client") or {}
+            assert body.get("inboundIds") == [1, 2]
+            self.state.clients[client.get("email")] = client
+            self._send(200, {"success": True, "msg": "added"})
+            return
+        if "/clients/update/" in self.path:
+            client = body
+            self.state.clients[client.get("email")] = client
+            self._send(200, {"success": True, "msg": "updated"})
+            return
+        if "/clients/del/" in self.path:
+            from urllib.parse import unquote
+
+            email = unquote(self.path.rsplit("/", 1)[-1])
+            self.state.clients.pop(email, None)
+            self._send(200, {"success": True, "msg": "deleted"})
+            return
+        if self.path.endswith("/inbounds/addClient"):
+            client = (body.get("settings") and json.loads(body["settings"])["clients"][0]) or {}
+            self.state.clients[client.get("email")] = client
+            self._send(200, {"success": True, "msg": "added legacy"})
+            return
+        self._send(404, {"success": False})
+
+
+@pytest.fixture()
+def panel():
+    state = FakePanelState()
+    handler = type("TestHandler", (Handler,), {"state": state})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield state, server.server_address[1]
+    server.shutdown()
+    thread.join(timeout=3)
+
+
+def make_host(port: int) -> dict:
+    return {
+        "panel_url": f"http://127.0.0.1:{port}",
+        "api_token": "secret-token",
+        "inbound_ids": "1,2",
+        "verify_tls": 0,
+        "flow": "",
+    }
+
+
+def test_test_connection_and_add_client(panel):
+    state, port = panel
+    host = make_host(port)
+    result = xui.test_connection(host)
+    assert result["ok"] is True
+    assert result["inbounds"][0]["id"] == 1
+
+    created = xui.upsert_client(host, email="a@test.local", expiry_ms=1893456000000)
+    assert created["uuid"]
+    assert created["sub_token"]
+    assert created["created"] is True
+    assert state.clients["a@test.local"]["expiryTime"] == 1893456000000
+    assert all(req[2] == "Bearer secret-token" for req in state.requests)
+
+
+def test_fallback_to_legacy_add(panel):
+    state, port = panel
+    state.fail_new_add = True
+    host = make_host(port)
+    created = xui.upsert_client(host, email="legacy@test.local", expiry_ms=1893456000000)
+    assert created["created"] is True
+    assert any(req[1].endswith("/inbounds/addClient") for req in state.requests)
+
+
+def test_delete_client(panel):
+    state, port = panel
+    host = make_host(port)
+    xui.upsert_client(host, email="del@test.local", expiry_ms=1893456000000)
+    assert "del@test.local" in state.clients
+    assert xui.delete_client(host, "del@test.local") is True
+    assert "del@test.local" not in state.clients
+
+
+def test_provisioning_end_to_end(app, panel):
+    state, port = panel
+    user, _ = db.create_user("buyer@test.local", "hash", "Покупатель")
+    host_id = db.create_host(
+        "Amsterdam", f"http://127.0.0.1:{port}", "secret-token", "1,2",
+        subscription_base="https://sub.test/sub/{token}",
+    )
+    plan_id = db.create_plan(host_id, "1 месяц", 1, 299)
+    order = db.create_order(
+        user_id=user["id"], kind="purchase", amount=299, discount=0, total=299,
+        plan_id=plan_id, host_id=host_id, months=1, payment_method="manual",
+        status="paid", payment_id="manual:test",
+    )
+    result = provisioning.fulfill_order(order["id"], method="manual")
+    assert result["ok"] is True
+    key = db.get_key(result["key_id"])
+    assert key["expiry_at"]
+    assert key["sub_token"]
+    assert db.get_order(order["id"])["status"] == "completed"
+
+    first_expiry = key["expiry_at"]
+    extend = db.create_order(
+        user_id=user["id"], kind="purchase", amount=299, discount=0, total=299,
+        plan_id=plan_id, host_id=host_id, key_id=key["id"], months=1,
+        payment_method="manual", status="paid", payment_id="manual:test-2",
+    )
+    extended = provisioning.fulfill_order(extend["id"], method="manual")
+    assert extended["ok"] is True
+    assert db.get_key(key["id"])["expiry_at"] > first_expiry

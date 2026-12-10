@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Регистрация закрыта — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="error-page">
+  <div class="container error-inner">
+    <span class="empty-icon">{{ icon('lock', 32) }}</span>
+    <h1>Регистрация временно закрыта</h1>
+    <p>Администратор приостановил создание новых аккаунтов. Если у вас уже есть аккаунт — войдите.</p>
+    <div class="error-actions">
+      <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Войти</a>
+      <a class="btn btn-ghost" href="{{ url_for('public.index') }}">На главную</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

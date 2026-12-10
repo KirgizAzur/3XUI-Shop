@@ -1,0 +1,577 @@
+"""Личный кабинет: подписки, покупки, баланс, рефералы, поддержка."""
+
+from __future__ import annotations
+
+import io
+import logging
+import math
+
+import qrcode
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+
+from .. import auth, config, db, payments, provisioning
+from ..auth import login_required
+from ..utils import (
+    build_subscription_url,
+    fmt_money,
+    normalize_email,
+    status_label,
+    valid_email,
+)
+
+bp = Blueprint("account", __name__, url_prefix="/account")
+logger = logging.getLogger(__name__)
+
+MIN_TOPUP = 100.0
+MAX_TOPUP = 100000.0
+
+
+def _base_url() -> str:
+    return (config.PUBLIC_URL or request.url_root).rstrip("/")
+
+
+def _owned_key(key_id: int, user: dict) -> dict:
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    if int(key["user_id"]) != int(user["id"]) and not user.get("is_admin"):
+        abort(403)
+    return key
+
+
+def _checkout_methods(user: dict, settings: dict, *, topup: bool = False) -> list[dict]:
+    methods = payments.available_methods(settings, user)
+    if topup:
+        methods = [m for m in methods if m["id"] != "balance"]
+    return methods
+
+
+def _create_order_with_payment(
+    *,
+    user: dict,
+    kind: str,
+    amount: float,
+    discount: float,
+    total: float,
+    method: str,
+    plan: dict | None = None,
+    key: dict | None = None,
+    months: int = 0,
+    promo_code: str = "",
+    email: str = "",
+) -> tuple[dict | None, str | None]:
+    """Создаёт заказ и платёж. Возвращает (order, redirect_url/ошибка)."""
+    order = db.create_order(
+        user_id=int(user["id"]),
+        kind=kind,
+        amount=amount,
+        discount=discount,
+        total=total,
+        plan_id=int(plan["id"]) if plan else None,
+        host_id=int(plan["host_id"]) if plan else (int(key["host_id"]) if key else None),
+        key_id=int(key["id"]) if key else None,
+        months=months,
+        promo_code=promo_code,
+        email=email,
+        payment_method=method,
+        status="created",
+    )
+    if not order:
+        return None, "Не удалось создать заказ"
+
+    if method == "balance":
+        new_balance = db.adjust_balance(int(user["id"]), -total)
+        if new_balance is None:
+            db.cancel_order(int(order["id"]))
+            return None, "На балансе недостаточно средств"
+        db.mark_order_paid(int(order["id"]), payment_id=f"balance:{order['public_id']}", method="balance")
+        result = provisioning.fulfill_order(int(order["id"]), method="balance")
+        if not result.get("ok"):
+            db.adjust_balance(int(user["id"]), total)
+            db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи")
+            return db.get_order(int(order["id"])), result.get("error") or "Ошибка выдачи подписки"
+        return db.get_order(int(order["id"])), None
+
+    try:
+        result = payments.create_payment(order, method, db.get_settings(), _base_url())
+    except payments.PaymentError as exc:
+        db.cancel_order(int(order["id"]))
+        return None, str(exc)
+    order = db.get_order(int(order["id"]))
+    return order, result.get("payment_url")
+
+
+@bp.get("/")
+@login_required
+def dashboard():
+    user = auth.current_user()
+    keys = db.user_keys(int(user["id"]))
+    active = [k for k in keys if k["is_active"]]
+    all_orders = db.user_orders(int(user["id"]), limit=500)
+    orders = all_orders[:6]
+    nearest = min(active, key=lambda k: k["expiry_at"]) if active else None
+    methods = _checkout_methods(user, db.get_settings())
+    spent = sum(
+        float(o["total"]) for o in all_orders
+        if o["kind"] == "purchase" and o["status"] == "completed"
+    )
+    return render_template(
+        "account/dashboard.html",
+        user=user,
+        keys=keys,
+        active_keys=active,
+        nearest=nearest,
+        orders=orders,
+        methods=methods,
+        spent=spent,
+        topup_min=MIN_TOPUP,
+    )
+
+
+@bp.get("/subscriptions")
+@login_required
+def subscriptions():
+    user = auth.current_user()
+    keys = db.user_keys(int(user["id"]))
+    hosts = {host["id"]: host for host in db.list_hosts(active_only=False, decrypt_token=False)}
+    for key in keys:
+        host = hosts.get(int(key["host_id"])) or {}
+        key["link"] = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
+    return render_template("account/subscriptions.html", keys=keys, user=user)
+
+
+@bp.get("/subscriptions/<int:key_id>")
+@login_required
+def subscription(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
+    plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
+    return render_template(
+        "account/subscription.html",
+        key=key,
+        host=host,
+        link=link,
+        plans=plans,
+        user=user,
+        is_owner=int(key["user_id"]) == int(user["id"]),
+    )
+
+
+@bp.get("/subscriptions/<int:key_id>/qr.png")
+@login_required
+def subscription_qr(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
+    if not link:
+        abort(404)
+    image = qrcode.make(link)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    response = send_file(buffer, mimetype="image/png", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/checkout/<int:plan_id>")
+@login_required
+def checkout(plan_id: int):
+    user = auth.current_user()
+    plan = db.get_plan(plan_id)
+    if not plan or not plan.get("is_active") or not plan.get("host_active"):
+        abort(404)
+    key = None
+    key_id = request.args.get("key_id", type=int)
+    if key_id:
+        key = _owned_key(key_id, user)
+        if int(key["user_id"]) != int(user["id"]):
+            flash("Продление чужой подписки доступно только через админ-панель", "danger")
+            return redirect(url_for("account.subscriptions"))
+        if int(key["host_id"]) != int(plan["host_id"]):
+            flash("Продлить можно только подписку того же сервера", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
+    methods = _checkout_methods(user, db.get_settings())
+    return render_template(
+        "account/checkout.html",
+        plan=plan,
+        key=key,
+        methods=methods,
+        user=user,
+        promo=request.args.get("promo", ""),
+    )
+
+
+@bp.post("/checkout/<int:plan_id>")
+@login_required
+def checkout_submit(plan_id: int):
+    user = auth.current_user()
+    plan = db.get_plan(plan_id)
+    if not plan or not plan.get("is_active") or not plan.get("host_active"):
+        abort(404)
+    key = None
+    key_id = request.form.get("key_id", type=int)
+    if key_id:
+        key = _owned_key(key_id, user)
+        if int(key["user_id"]) != int(user["id"]):
+            flash("Продление чужой подписки доступно только через админ-панель", "danger")
+            return redirect(url_for("account.subscriptions"))
+        if int(key["host_id"]) != int(plan["host_id"]):
+            flash("Продлить можно только подписку того же сервера", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
+
+    method = (request.form.get("payment_method") or "").strip()
+    allowed = {m["id"] for m in _checkout_methods(user, db.get_settings())}
+    if method not in allowed:
+        flash("Выберите способ оплаты", "danger")
+        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+
+    email = normalize_email(request.form.get("email") or user["email"])
+    if not valid_email(email):
+        flash("Укажите корректный e-mail для чека", "danger")
+        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+
+    amount = round(float(plan["price"]), 2)
+    promo_code = (request.form.get("promo_code") or "").strip()
+    promo, discount, promo_error = db.check_promo(promo_code, int(user["id"]), amount)
+    if promo_code and promo_error:
+        flash(promo_error, "danger")
+        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+    total = round(max(0.0, amount - discount), 2)
+
+    order, target = _create_order_with_payment(
+        user=user,
+        kind="purchase",
+        amount=amount,
+        discount=discount,
+        total=total,
+        method=method,
+        plan=plan,
+        key=key,
+        months=int(plan["months"]),
+        promo_code=promo_code if promo else "",
+        email=email,
+    )
+    if not order:
+        flash(target or "Не удалось создать заказ", "danger")
+        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+
+    if method == "balance":
+        if order["status"] == "completed":
+            flash("Оплата прошла, подписка выдана!", "success")
+        else:
+            flash(order.get("error") or target or "Не удалось выдать подписку", "danger")
+        return redirect(url_for("account.order", public_id=order["public_id"]))
+
+    if target and target.startswith("http"):
+        return redirect(target)
+    return redirect(url_for("account.order", public_id=order["public_id"]))
+
+
+@bp.get("/order/<public_id>")
+@login_required
+def order(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order:
+        abort(404)
+    if int(order["user_id"]) != int(user["id"]) and not user.get("is_admin"):
+        abort(403)
+    manual_details = ""
+    if order["payment_method"] == "manual":
+        template = db.get_setting("manual_details", "")
+        manual_details = (
+            template.replace("{amount}", fmt_money(order["total"]))
+            .replace("{order_id}", order["public_id"])
+            .replace("{email}", order.get("user_email") or user["email"])
+        )
+    key = db.get_key(int(order["key_id"])) if order.get("key_id") else None
+    return render_template(
+        "account/order.html",
+        order=order,
+        key=key,
+        user=user,
+        is_owner=int(order["user_id"]) == int(user["id"]),
+        manual_details=manual_details,
+    )
+
+
+@bp.get("/order/<public_id>/status")
+@login_required
+def order_status(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
+        abort(404)
+    return jsonify(
+        {
+            "status": order["status"],
+            "label": status_label(order["status"]),
+            "completed": order["status"] == "completed",
+            "key_id": order.get("key_id"),
+            "key_url": url_for("account.subscription", key_id=order["key_id"]) if order.get("key_id") and order["status"] == "completed" else "",
+            "error": order.get("error") or "",
+        }
+    )
+
+
+@bp.route("/order/<public_id>/return", methods=["GET", "POST"])
+@login_required
+def order_return(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
+        abort(404)
+    result = payments.refresh_order(order, db.get_settings())
+    if result.get("status") == "completed":
+        flash("Оплата получена, подписка выдана!", "success")
+    elif result.get("error"):
+        flash(result["error"], "warning")
+    else:
+        flash("Платёж ещё обрабатывается. Обновите страницу через минуту.", "info")
+    return redirect(url_for("account.order", public_id=public_id))
+
+
+@bp.post("/order/<public_id>/check")
+@login_required
+def order_check(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
+        abort(404)
+    result = payments.refresh_order(order, db.get_settings())
+    if result.get("status") == "completed":
+        flash("Оплата получена, подписка выдана!", "success")
+    elif result.get("error"):
+        flash(result["error"], "warning")
+    else:
+        flash("Платёж пока не подтверждён. Попробуйте чуть позже.", "info")
+    return redirect(url_for("account.order", public_id=public_id))
+
+
+@bp.post("/order/<public_id>/i-paid")
+@login_required
+def order_i_paid(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or int(order["user_id"]) != int(user["id"]):
+        abort(404)
+    if order["payment_method"] != "manual" or order["status"] not in {"awaiting_payment", "created"}:
+        flash("Этот заказ не требует подтверждения", "info")
+        return redirect(url_for("account.order", public_id=public_id))
+    db.update_order(int(order["id"]), status="awaiting_confirmation")
+    flash("Спасибо! Администратор проверит платёж и выдаст подписку.", "success")
+    return redirect(url_for("account.order", public_id=public_id))
+
+
+@bp.post("/order/<public_id>/cancel")
+@login_required
+def order_cancel(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or int(order["user_id"]) != int(user["id"]):
+        abort(404)
+    if db.cancel_order(int(order["id"])):
+        flash("Заказ отменён", "success")
+    else:
+        flash("Заказ уже нельзя отменить", "warning")
+    return redirect(url_for("account.order", public_id=public_id))
+
+
+@bp.get("/balance")
+@login_required
+def balance():
+    user = auth.current_user()
+    methods = _checkout_methods(user, db.get_settings(), topup=True)
+    return render_template(
+        "account/balance.html",
+        user=user,
+        methods=methods,
+        recent=db.user_transactions(int(user["id"]), 5),
+        topup_min=MIN_TOPUP,
+        topup_max=MAX_TOPUP,
+    )
+
+
+@bp.post("/balance/topup")
+@login_required
+def balance_topup():
+    user = auth.current_user()
+    try:
+        amount = round(float((request.form.get("amount") or "0").replace(",", ".")), 2)
+    except ValueError:
+        amount = 0
+    if not math.isfinite(amount) or amount < MIN_TOPUP or amount > MAX_TOPUP:
+        flash(f"Сумма пополнения — от {fmt_money(MIN_TOPUP)} до {fmt_money(MAX_TOPUP)}", "danger")
+        return redirect(url_for("account.balance"))
+    method = (request.form.get("payment_method") or "").strip()
+    allowed = {m["id"] for m in _checkout_methods(user, db.get_settings(), topup=True)}
+    if method not in allowed:
+        flash("Выберите способ оплаты", "danger")
+        return redirect(url_for("account.balance"))
+    order, target = _create_order_with_payment(
+        user=user,
+        kind="topup",
+        amount=amount,
+        discount=0,
+        total=amount,
+        method=method,
+        email=user["email"],
+    )
+    if not order:
+        flash(target or "Не удалось создать заказ", "danger")
+        return redirect(url_for("account.balance"))
+    if target and target.startswith("http"):
+        return redirect(target)
+    return redirect(url_for("account.order", public_id=order["public_id"]))
+
+
+@bp.get("/transactions")
+@login_required
+def transactions():
+    user = auth.current_user()
+    items = db.user_transactions(int(user["id"]))
+    return render_template("account/transactions.html", items=items, user=user)
+
+
+@bp.get("/referrals")
+@login_required
+def referrals():
+    user = auth.current_user()
+    items = db.referrals_for(int(user["id"]))
+    referral_link = url_for("auth.register", ref=user.get("referral_code") or "", _external=True)
+    return render_template("account/referrals.html", items=items, user=user, referral_link=referral_link)
+
+
+@bp.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    user = auth.current_user()
+    if request.method == "POST":
+        action = request.form.get("action") or "profile"
+        if action == "profile":
+            name = (request.form.get("name") or "").strip()
+            email = normalize_email(request.form.get("email") or "")
+            if len(name) > 80:
+                flash("Имя слишком длинное", "danger")
+            elif not valid_email(email):
+                flash("Некорректный e-mail", "danger")
+            else:
+                existing = db.get_user_by_email(email)
+                if existing and int(existing["id"]) != int(user["id"]):
+                    flash("Этот e-mail уже занят", "danger")
+                else:
+                    db.update_user(int(user["id"]), name=name, email=email)
+                    flash("Профиль обновлён", "success")
+                    return redirect(url_for("account.profile"))
+        elif action == "password":
+            current = request.form.get("current_password") or ""
+            new = request.form.get("new_password") or ""
+            new2 = request.form.get("new_password2") or ""
+            if not auth.verify_password(user["password_hash"], current):
+                flash("Текущий пароль неверен", "danger")
+            elif new != new2:
+                flash("Новые пароли не совпадают", "danger")
+            elif auth.password_problems(new):
+                for problem in auth.password_problems(new):
+                    flash(problem, "danger")
+            else:
+                db.update_user(
+                    int(user["id"]),
+                    password_hash=auth.hash_password(new),
+                    password_changed_at=db.utcnow(),
+                )
+                db.delete_user_sessions(int(user["id"]))
+                auth.login_user(db.get_user(int(user["id"])))
+                flash("Пароль изменён. Остальные сессии завершены.", "success")
+                return redirect(url_for("account.profile"))
+        elif action == "logout_all":
+            db.delete_user_sessions(int(user["id"]))
+            auth.login_user(db.get_user(int(user["id"])))
+            flash("Все другие сессии завершены", "success")
+            return redirect(url_for("account.profile"))
+        return redirect(url_for("account.profile"))
+    return render_template("account/profile.html", user=user)
+
+
+# ---------------------------------------------------------------------------
+# Поддержка
+# ---------------------------------------------------------------------------
+
+@bp.get("/support")
+@login_required
+def support():
+    user = auth.current_user()
+    return render_template("account/support.html", tickets=db.user_tickets(int(user["id"])), user=user)
+
+
+@bp.post("/support/new")
+@login_required
+def support_new():
+    user = auth.current_user()
+    subject = (request.form.get("subject") or "").strip()
+    body = (request.form.get("body") or "").strip()
+    if len(subject) < 3 or len(body) < 5:
+        flash("Заполните тему и описание обращения", "danger")
+        return redirect(url_for("account.support"))
+    ticket_id = db.create_ticket(int(user["id"]), subject, body)
+    flash("Обращение отправлено. Мы ответим здесь же.", "success")
+    return redirect(url_for("account.ticket", ticket_id=ticket_id))
+
+
+@bp.get("/support/<int:ticket_id>")
+@login_required
+def ticket(ticket_id: int):
+    user = auth.current_user()
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        abort(404)
+    if int(ticket["user_id"]) != int(user["id"]) and not user.get("is_admin"):
+        abort(403)
+    return render_template(
+        "account/ticket.html",
+        ticket=ticket,
+        messages=db.ticket_messages(ticket_id),
+        user=user,
+    )
+
+
+@bp.post("/support/<int:ticket_id>/reply")
+@login_required
+def ticket_reply(ticket_id: int):
+    user = auth.current_user()
+    ticket = db.get_ticket(ticket_id)
+    if not ticket or int(ticket["user_id"]) != int(user["id"]):
+        abort(404)
+    body = (request.form.get("body") or "").strip()
+    if len(body) < 2:
+        flash("Введите сообщение", "danger")
+    else:
+        db.add_ticket_message(ticket_id, int(user["id"]), body, is_admin=False)
+        flash("Сообщение отправлено", "success")
+    return redirect(url_for("account.ticket", ticket_id=ticket_id))
+
+
+@bp.post("/support/<int:ticket_id>/close")
+@login_required
+def ticket_close(ticket_id: int):
+    user = auth.current_user()
+    ticket = db.get_ticket(ticket_id)
+    if not ticket or int(ticket["user_id"]) != int(user["id"]):
+        abort(404)
+    db.set_ticket_status(ticket_id, "closed")
+    flash("Обращение закрыто", "success")
+    return redirect(url_for("account.ticket", ticket_id=ticket_id))

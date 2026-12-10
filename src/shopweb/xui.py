@@ -1,0 +1,319 @@
+"""Клиент API панели 3x-ui (без сторонних SDK).
+
+Поддерживает актуальные эндпоинты /panel/api/clients/* и откат к старым
+/panel/api/inbounds/*Client для совместимости с разными версиями панели.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import requests
+import urllib3
+
+from . import db
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+logger = logging.getLogger(__name__)
+
+TIMEOUT = 20
+
+
+class PanelError(RuntimeError):
+    """Ошибка при обращении к панели 3x-ui."""
+
+
+def _base(host: dict[str, Any]) -> str:
+    url = (host.get("panel_url") or "").strip().rstrip("/")
+    if url.endswith("/panel"):
+        url = url[: -len("/panel")]
+    return url
+
+
+def _api(host: dict[str, Any]) -> str:
+    return f"{_base(host)}/panel/api"
+
+
+def _headers(host: dict[str, Any]) -> dict[str, str]:
+    token = (host.get("api_token") or "").strip()
+    if not token:
+        raise PanelError("Не задан API-токен панели 3x-ui")
+    return {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+
+
+def _verify(host: dict[str, Any]) -> bool:
+    return bool(host.get("verify_tls"))
+
+
+def _request(
+    host: dict[str, Any],
+    method: str,
+    path: str,
+    *,
+    json_body: Any = None,
+    timeout: int = TIMEOUT,
+) -> requests.Response:
+    url = f"{_api(host)}{path}"
+    try:
+        return requests.request(
+            method,
+            url,
+            headers=_headers(host),
+            json=json_body,
+            timeout=timeout,
+            verify=_verify(host),
+        )
+    except requests.RequestException as exc:
+        raise PanelError(f"Панель недоступна: {exc}") from exc
+
+
+def _json(resp: requests.Response) -> dict[str, Any]:
+    try:
+        data = resp.json()
+    except ValueError:
+        snippet = (resp.text or "")[:200]
+        raise PanelError(f"Панель вернула не JSON (HTTP {resp.status_code}): {snippet}")
+    if not isinstance(data, dict):
+        raise PanelError("Неожиданный формат ответа панели")
+    return data
+
+
+def _check(resp: requests.Response, action: str) -> dict[str, Any]:
+    data = _json(resp)
+    if resp.status_code not in (200, 201) or data.get("success") is False:
+        message = data.get("msg") or data.get("message") or resp.text[:200]
+        raise PanelError(f"{action}: {message} (HTTP {resp.status_code})")
+    return data
+
+
+def inbounds(host: dict[str, Any]) -> list[dict[str, Any]]:
+    resp = _request(host, "GET", "/inbounds/list")
+    data = _check(resp, "Не удалось получить inbound'ы")
+    result = []
+    for inbound in data.get("obj") or []:
+        settings = inbound.get("settings")
+        if isinstance(settings, str):
+            try:
+                settings = json.loads(settings)
+            except ValueError:
+                settings = {}
+        clients = settings.get("clients", []) if isinstance(settings, dict) else []
+        result.append(
+            {
+                "id": inbound.get("id"),
+                "remark": inbound.get("remark") or "",
+                "protocol": inbound.get("protocol") or "",
+                "port": inbound.get("port"),
+                "enable": bool(inbound.get("enable", True)),
+                "clients": len(clients),
+            }
+        )
+    return result
+
+
+def test_connection(host: dict[str, Any]) -> dict[str, Any]:
+    try:
+        items = inbounds(host)
+        return {"ok": True, "inbounds": items}
+    except PanelError as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def get_client(host: dict[str, Any], email: str) -> dict[str, Any] | None:
+    try:
+        resp = _request(host, "GET", f"/clients/get/{requests.utils.quote(email, safe='')}")
+    except PanelError:
+        return None
+    if resp.status_code != 200:
+        return None
+    try:
+        data = resp.json()
+    except ValueError:
+        return None
+    if not data.get("success") or not data.get("obj"):
+        return None
+    obj = data["obj"]
+    client = obj.get("client") if isinstance(obj, dict) else None
+    return client if isinstance(client, dict) else None
+
+
+def _inbound_ids(host: dict[str, Any]) -> list[int]:
+    ids = db.parse_inbound_ids(host.get("inbound_ids"))
+    if not ids:
+        raise PanelError("В настройках хоста не указаны ID inbound'ов")
+    return ids
+
+
+def _client_payload(
+    *,
+    email: str,
+    client_uuid: str,
+    sub_token: str,
+    expiry_ms: int,
+    flow: str,
+    existing: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    existing = existing or {}
+    return {
+        "email": email,
+        "uuid": client_uuid,
+        "subId": sub_token,
+        "totalGB": int(existing.get("totalGB") or 0),
+        "expiryTime": int(expiry_ms),
+        "tgId": str(existing.get("tgId") or ""),
+        "limitIp": int(existing.get("limitIp") or 0),
+        "enable": True,
+        "flow": existing.get("flow") or flow or "",
+    }
+
+
+def _add_client_fallback(host: dict[str, Any], client: dict[str, Any], ids: list[int]) -> None:
+    errors = []
+    for inbound_id in ids:
+        body = {"id": inbound_id, "settings": json.dumps({"clients": [client]}, ensure_ascii=False)}
+        resp = _request(host, "POST", "/inbounds/addClient", json_body=body)
+        try:
+            _check(resp, f"Не удалось добавить клиента в inbound {inbound_id}")
+        except PanelError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise PanelError("; ".join(errors))
+
+
+def _update_client_fallback(host: dict[str, Any], client: dict[str, Any], ids: list[int]) -> None:
+    errors = []
+    for inbound_id in ids:
+        body = {"id": inbound_id, "settings": json.dumps({"clients": [client]}, ensure_ascii=False)}
+        resp = _request(
+            host,
+            "POST",
+            f"/inbounds/updateClient/{client['uuid']}",
+            json_body=body,
+        )
+        try:
+            _check(resp, f"Не удалось обновить клиента в inbound {inbound_id}")
+        except PanelError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise PanelError("; ".join(errors))
+
+
+def upsert_client(
+    host: dict[str, Any],
+    *,
+    email: str,
+    expiry_ms: int,
+    client_uuid: str = "",
+    sub_token: str = "",
+) -> dict[str, Any]:
+    """Создаёт или обновляет клиента во всех inbound'ах хоста."""
+    ids = _inbound_ids(host)
+    existing = get_client(host, email)
+    client_uuid = client_uuid or (existing or {}).get("uuid") or str(uuid.uuid4())
+    sub_token = (
+        sub_token
+        or (existing or {}).get("subId")
+        or (existing or {}).get("subscription")
+        or secrets.token_hex(12)
+    )
+    payload = _client_payload(
+        email=email,
+        client_uuid=client_uuid,
+        sub_token=sub_token,
+        expiry_ms=expiry_ms,
+        flow=(host.get("flow") or "").strip(),
+        existing=existing,
+    )
+    created = existing is None
+
+    if created:
+        body = {"client": payload, "inboundIds": ids}
+        resp = _request(host, "POST", "/clients/add", json_body=body)
+        try:
+            _check(resp, "Не удалось создать клиента")
+        except PanelError:
+            _add_client_fallback(host, payload, ids)
+    else:
+        body = dict(payload)
+        body["inboundIds"] = ids
+        resp = _request(
+            host,
+            "POST",
+            f"/clients/update/{requests.utils.quote(email, safe='')}",
+            json_body=body,
+        )
+        try:
+            _check(resp, "Не удалось обновить клиента")
+        except PanelError:
+            _update_client_fallback(host, payload, ids)
+
+    return {
+        "uuid": client_uuid,
+        "sub_token": sub_token,
+        "expiry_ms": int(expiry_ms),
+        "created": created,
+        "email": email,
+        "flow": payload.get("flow") or "",
+    }
+
+
+def delete_client(host: dict[str, Any], email: str, client_uuid: str = "") -> bool:
+    try:
+        resp = _request(host, "POST", f"/clients/del/{requests.utils.quote(email, safe='')}")
+        if resp.status_code in (200, 201):
+            try:
+                data = resp.json()
+                if data.get("success") is not False:
+                    return True
+            except ValueError:
+                return True
+    except PanelError:
+        pass
+    client = get_client(host, email)
+    client_uuid = client_uuid or (client or {}).get("uuid") or ""
+    if not client_uuid:
+        return False
+    for inbound_id in _inbound_ids(host):
+        try:
+            resp = _request(
+                host,
+                "POST",
+                f"/inbounds/{inbound_id}/delClient/{client_uuid}",
+            )
+            if resp.status_code in (200, 201):
+                return True
+        except PanelError:
+            continue
+    return False
+
+
+def expiry_from_client(client: dict[str, Any]) -> str | None:
+    raw = client.get("expiryTime")
+    try:
+        ms = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if ms <= 0:
+        return None
+    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat(timespec="seconds")
+
+
+def ms_from_iso(value: str) -> int:
+    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return int(dt.timestamp() * 1000)
+
+
+def add_months(base: datetime, months: int) -> datetime:
+    """Прибавляет месяцы, сохраняя корректное число дней (30 дней на месяц)."""
+    return base + timedelta(days=30 * int(months))

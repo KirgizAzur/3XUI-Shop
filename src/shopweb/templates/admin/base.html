@@ -1,0 +1,86 @@
+{% from "macros/icons.html" import icon %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Админ-панель{% endblock %} — {{ brand_name }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="page-admin">
+<div class="bg-aurora" aria-hidden="true"></div>
+<div class="admin-shell">
+  <aside class="admin-sidebar" id="adminSidebar">
+    <a class="brand admin-brand" href="{{ url_for('admin.dashboard') }}">
+      <span class="brand-mark">{{ icon('shield', 20) }}</span>
+      <span class="brand-text"><strong>{{ brand_name }}</strong><small>Админ-панель</small></span>
+    </a>
+
+    <nav class="admin-nav">
+      <span class="admin-nav-label">Управление</span>
+      {% for item in nav %}
+        <a class="admin-nav-link {{ 'is-active' if active == item.endpoint }}" href="{{ url_for(item.endpoint) }}">
+          {{ icon(item.icon, 18) }} <span>{{ item.label }}</span>
+          {% if item.endpoint == 'admin.orders' and stats is defined and stats.pending_orders %}
+            <span class="nav-count">{{ stats.pending_orders }}</span>
+          {% endif %}
+          {% if item.endpoint == 'admin.tickets' and stats is defined and stats.open_tickets %}
+            <span class="nav-count warn">{{ stats.open_tickets }}</span>
+          {% endif %}
+        </a>
+      {% endfor %}
+    </nav>
+
+    <div class="admin-sidebar-bottom">
+      <a class="admin-nav-link" href="{{ url_for('public.index') }}" target="_blank" rel="noopener">{{ icon('external', 18) }} <span>Открыть сайт</span></a>
+      <div class="admin-user">
+        <span class="avatar">{{ (current_user.name or current_user.email)[0]|upper }}</span>
+        <div><strong>{{ current_user.name or 'Администратор' }}</strong><span>{{ current_user.email }}</span></div>
+      </div>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="admin-logout" type="submit">{{ icon('logout', 16) }} Выйти</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <button class="mobile-toggle admin-mobile-toggle" type="button" data-sidebar-toggle aria-label="Меню">
+        {{ icon('menu', 22) }}
+      </button>
+      <div class="admin-topbar-title">
+        <h1>{% block page_title %}Админ-панель{% endblock %}</h1>
+        <span>{% block page_subtitle %}{% endblock %}</span>
+      </div>
+      <div class="admin-topbar-actions">
+        {% block page_actions %}{% endblock %}
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="toast-stack admin-toasts" data-toasts>
+          {% for category, message in messages %}
+            <div class="toast toast-{{ category if category in ['success','danger','warning','info'] else 'info' }}" role="status">
+              <span class="toast-icon">{{ icon('check', 17) if category == 'success' else icon('alert', 17) }}</span>
+              <span>{{ message }}</span>
+              <button type="button" class="toast-close" data-toast-close aria-label="Закрыть">{{ icon('x', 14) }}</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="admin-content">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+<div class="sidebar-backdrop" data-sidebar-backdrop></div>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

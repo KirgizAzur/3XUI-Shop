@@ -1,0 +1,57 @@
+[project]
+name = "3xui-shop"
+version = "1.0.0"
+description = "Сайт продажи VPN-подписок 3x-ui: регистрация, тарифы, оплата и админ-панель"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "Flask==3.1.1",
+    "Flask-WTF==1.2.1",
+    "waitress>=3.0,<4",
+    "requests>=2.32,<3",
+    "qrcode[pil]>=8.2,<9",
+    "cryptography>=41",
+    "python-dotenv>=1.1,<2",
+    "tzdata>=2024.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+3xui-shop = "shopweb.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+"shopweb" = [
+    "templates/*.html",
+    "templates/*/*.html",
+    "templates/*/*/*.html",
+    "static/css/*.css",
+    "static/js/*.js",
+    "static/img/*",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

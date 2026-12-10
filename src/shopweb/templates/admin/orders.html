@@ -1,0 +1,51 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/ui.html" import pager %}
+
+{% block title %}Заказы{% endblock %}
+{% block page_title %}Заказы{% endblock %}
+{% block page_subtitle %}{{ total }} всего{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head orders-filter">
+    <form class="search-form" method="get" action="{{ url_for('admin.orders') }}">
+      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+      <span class="search-icon">{{ icon('receipt', 16) }}</span>
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Номер заказа, e-mail или имя">
+      <button class="btn btn-soft btn-sm" type="submit">Найти</button>
+    </form>
+    <div class="filter-row compact">
+      <a class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.orders') }}">Все</a>
+      {% for value, label in [('created','Ожидают'),('awaiting_confirmation','На проверке'),('paid','Оплачены'),('completed','Завершены'),('failed','Ошибки'),('cancelled','Отменены')] %}
+        <a class="filter-chip {{ 'is-active' if status == value }}" href="{{ url_for('admin.orders', status=value) }}">{{ label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if orders %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Заказ</th><th>Клиент</th><th>Состав</th><th>Сумма</th><th>Оплата</th><th>Статус</th><th>Дата</th><th></th></tr></thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a></td>
+              <td><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><br><span class="muted small">{{ order.user_name or '' }}</span></td>
+              <td>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}<br><span class="muted small">{{ order.host_name or '' }}</span></td>
+              <td>{{ order.total|money }}</td>
+              <td>{{ order.payment_method|method }}</td>
+              <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+              <td>{{ order.created_at|dt }}</td>
+              <td><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pager('admin.orders', page, pages, {'q': q, 'status': status}) }}
+  {% else %}
+    <div class="empty-inline">Заказов с такими параметрами нет.</div>
+  {% endif %}
+</div>
+{% endblock %}

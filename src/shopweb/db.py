@@ -1,0 +1,1568 @@
+"""Слой хранения данных: SQLite, пользователи, тарифы, заказы, ключи.
+
+Приложение полностью веб-ориентировано: телеграм-идентификаторы не
+используются. Первый зарегистрированный пользователь становится
+администратором (это проверяется атомарно при регистрации).
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+import sqlite3
+from collections.abc import Iterable
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from .config import DB_PATH
+from .crypto import decrypt, encrypt
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Подключение и инициализация
+# ---------------------------------------------------------------------------
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@contextmanager
+def connect():
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 30000")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _rows(cur: sqlite3.Cursor) -> list[dict[str, Any]]:
+    return [dict(row) for row in cur.fetchall()]
+
+
+def _one(cur: sqlite3.Cursor) -> dict[str, Any] | None:
+    row = cur.fetchone()
+    return dict(row) if row else None
+
+
+SENSITIVE_SETTINGS = {
+    "yookassa_secret_key",
+    "cryptobot_token",
+    "heleket_api_key",
+    "platega_api_key",
+}
+
+DEFAULT_SETTINGS: dict[str, str] = {    # Бренд и сайт
+    "brand_name": "3XUI Shop",
+    "brand_tagline": "VPN без границ — быстро, приватно, надёжно",
+    "brand_domain": "",
+    "support_email": "",
+    "support_telegram": "",
+    "announcement": "",
+    "registration_enabled": "1",
+    "maintenance_mode": "0",
+    "timezone": "Europe/Moscow",
+    "currency": "RUB",
+    # Платежи
+    "balance_enabled": "1",
+    "manual_enabled": "0",
+    "manual_details": (
+        "Переведите {amount} ₽ на карту 0000 0000 0000 0000.\n"
+        "В комментарии укажите номер заказа: {order_id}.\n"
+        "После оплаты нажмите «Я оплатил» — администратор подтвердит платёж."
+    ),
+    "yookassa_enabled": "0",
+    "yookassa_shop_id": "",
+    "yookassa_secret_key": "",
+    "yookassa_receipts": "0",
+    "cryptobot_enabled": "0",
+    "cryptobot_token": "",
+    "heleket_enabled": "0",
+    "heleket_merchant_id": "",
+    "heleket_api_key": "",
+    "platega_enabled": "0",
+    "platega_merchant_id": "",
+    "platega_api_key": "",
+    "usdt_rub_rate": "",
+    # Рефералы
+    "referrals_enabled": "1",
+    "referral_percent": "10",
+    # Контент
+    "hero_title": "Интернет без границ",
+    "hero_subtitle": (
+        "Оформите подписку за пару минут: выберите тариф, оплатите удобным "
+        "способом и подключитесь на любом устройстве."
+    ),
+    "terms_text": (
+        "1. Сервис предоставляет доступ к VPN-подписке на оплаченный период.\n"
+        "2. Запрещено использовать сервис для противоправных действий.\n"
+        "3. Возврат средств возможен в течение 24 часов, если подписка не "
+        "использовалась.\n"
+        "4. Администрация вправе приостановить доступ при нарушении правил.\n"
+        "5. Продолжая пользоваться сервисом, вы принимаете эти условия."
+    ),
+    "privacy_text": (
+        "Мы храним только данные, необходимые для работы сервиса: e-mail, "
+        "хэш пароля, историю оплат и срок действия подписки.\n\n"
+        "Мы не храним историю посещений и не передаём персональные данные "
+        "третьим лицам, кроме платёжных систем, необходимых для проведения "
+        "оплаты.\n\n"
+        "Пароли хранятся в виде необратимого хэша. Платёжные секреты и "
+        "API-токены панели шифруются в базе данных."
+    ),
+}
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    email               TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash       TEXT NOT NULL,
+    name                TEXT,
+    is_admin            INTEGER NOT NULL DEFAULT 0,
+    is_banned           INTEGER NOT NULL DEFAULT 0,
+    balance             REAL NOT NULL DEFAULT 0,
+    referral_code       TEXT UNIQUE,
+    referred_by         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    referral_balance    REAL NOT NULL DEFAULT 0,
+    created_at          TEXT NOT NULL,
+    last_login_at       TEXT,
+    password_changed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash  TEXT PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    ip          TEXT,
+    user_agent  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS hosts (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                TEXT NOT NULL UNIQUE,
+    panel_url           TEXT NOT NULL,
+    api_token           TEXT,
+    inbound_ids         TEXT NOT NULL DEFAULT '',
+    subscription_base   TEXT,
+    server_label        TEXT,
+    flag                TEXT DEFAULT '🌍',
+    flow                TEXT DEFAULT '',
+    verify_tls          INTEGER NOT NULL DEFAULT 0,
+    is_active           INTEGER NOT NULL DEFAULT 1,
+    sort_order          INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS plans (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    months      INTEGER NOT NULL,
+    price       REAL NOT NULL,
+    old_price   REAL,
+    features    TEXT,
+    badge       TEXT,
+    is_active   INTEGER NOT NULL DEFAULT 1,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plans_host ON plans(host_id);
+
+CREATE TABLE IF NOT EXISTS vpn_keys (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    client_uuid TEXT NOT NULL,
+    sub_token   TEXT,
+    email       TEXT NOT NULL UNIQUE,
+    expiry_at   TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    comment     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_keys_user ON vpn_keys(user_id);
+CREATE INDEX IF NOT EXISTS idx_keys_host ON vpn_keys(host_id);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    public_id       TEXT NOT NULL UNIQUE,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL DEFAULT 'purchase',
+    plan_id         INTEGER REFERENCES plans(id) ON DELETE SET NULL,
+    host_id         INTEGER REFERENCES hosts(id) ON DELETE SET NULL,
+    key_id          INTEGER REFERENCES vpn_keys(id) ON DELETE SET NULL,
+    months          INTEGER NOT NULL DEFAULT 0,
+    amount          REAL NOT NULL DEFAULT 0,
+    discount        REAL NOT NULL DEFAULT 0,
+    total           REAL NOT NULL DEFAULT 0,
+    promo_code      TEXT,
+    payment_method  TEXT,
+    status          TEXT NOT NULL DEFAULT 'created',
+    payment_id      TEXT,
+    payment_url     TEXT,
+    email           TEXT,
+    error           TEXT,
+    referral_paid   INTEGER NOT NULL DEFAULT 0,
+    balance_credited INTEGER NOT NULL DEFAULT 0,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    paid_at         TEXT,
+    completed_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_payment ON orders(payment_id) WHERE payment_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+
+CREATE TABLE IF NOT EXISTS transactions (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_id  TEXT NOT NULL UNIQUE,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    order_id    INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    kind        TEXT NOT NULL DEFAULT 'purchase',
+    amount      REAL NOT NULL,
+    currency    TEXT NOT NULL DEFAULT 'RUB',
+    method      TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'paid',
+    meta        TEXT,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_user ON transactions(user_id);
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    code        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    kind        TEXT NOT NULL DEFAULT 'percent',
+    value       REAL NOT NULL,
+    max_uses    INTEGER,
+    used_count  INTEGER NOT NULL DEFAULT 0,
+    per_user    INTEGER NOT NULL DEFAULT 1,
+    active      INTEGER NOT NULL DEFAULT 1,
+    valid_until TEXT,
+    comment     TEXT,
+    created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS promo_usages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    promo_id    INTEGER NOT NULL REFERENCES promo_codes(id) ON DELETE CASCADE,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    order_id    INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    created_at  TEXT NOT NULL,
+    UNIQUE(promo_id, order_id)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject     TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'open',
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id   INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    is_admin    INTEGER NOT NULL DEFAULT 0,
+    body        TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ticket_messages ON ticket_messages(ticket_id);
+"""
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) -> None:
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    _ensure_column(conn, "hosts", "verify_tls", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "hosts", "flow", "TEXT DEFAULT ''")
+    _ensure_column(conn, "orders", "referral_paid", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "orders", "balance_credited", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "orders", "public_id", "TEXT")
+    _ensure_column(conn, "users", "referral_balance", "REAL NOT NULL DEFAULT 0")
+
+
+def init_db() -> None:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with connect() as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        conn.executescript(SCHEMA)
+        _migrate(conn)
+        for key, value in DEFAULT_SETTINGS.items():
+            conn.execute(
+                "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+                (key, value),
+            )
+    logger.info("База данных готова: %s", DB_PATH)
+
+
+# ---------------------------------------------------------------------------
+# Настройки
+# ---------------------------------------------------------------------------
+
+def get_settings() -> dict[str, str]:
+    with connect() as conn:
+        cur = conn.execute("SELECT key, value FROM settings")
+        result: dict[str, str] = {}
+        for row in cur.fetchall():
+            value = row["value"] if row["value"] is not None else ""
+            if row["key"] in SENSITIVE_SETTINGS:
+                value = decrypt(value) or ""
+            result[row["key"]] = value
+        return result
+
+
+def get_setting(key: str, default: str = "") -> str:
+    with connect() as conn:
+        cur = conn.execute("SELECT value FROM settings WHERE key = ?", (key,))
+        row = cur.fetchone()
+        if row is None or row["value"] is None:
+            return default
+        value = str(row["value"])
+        if key in SENSITIVE_SETTINGS:
+            value = decrypt(value) or ""
+        return value
+
+
+def set_setting(key: str, value: str) -> None:
+    stored = encrypt(value) if key in SENSITIVE_SETTINGS else value
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, stored),
+        )
+
+
+def set_settings(values: dict[str, str]) -> None:
+    with connect() as conn:
+        for key, value in values.items():
+            stored = encrypt(value) if key in SENSITIVE_SETTINGS else (value or "")
+            conn.execute(
+                "INSERT INTO settings (key, value) VALUES (?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, stored),
+            )
+
+
+def setting_bool(key: str, default: bool = False) -> bool:
+    raw = get_setting(key, "1" if default else "0").strip().lower()
+    return raw in {"1", "true", "yes", "on", "да"}
+
+
+# ---------------------------------------------------------------------------
+# Пользователи
+# ---------------------------------------------------------------------------
+
+def _new_referral_code() -> str:
+    return secrets.token_hex(4)
+
+
+def count_users() -> int:
+    with connect() as conn:
+        return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+
+
+def create_user(
+    email: str,
+    password_hash: str,
+    name: str = "",
+    referred_by_code: str = "",
+) -> tuple[dict[str, Any] | None, bool]:
+    """Создаёт пользователя. Возвращает (user, is_first_admin).
+
+    Первый зарегистрированный пользователь становится администратором.
+    Проверка и вставка выполняются в одной EXCLUSIVE-транзакции, чтобы два
+    одновременных запроса не создали двух администраторов.
+    """
+    email = email.strip().lower()
+    now = utcnow()
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        referrer = None
+        if referred_by_code:
+            row = conn.execute(
+                "SELECT id FROM users WHERE referral_code = ? COLLATE NOCASE",
+                (referred_by_code.strip(),),
+            ).fetchone()
+            if row:
+                referrer = int(row["id"])
+        total = int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+        is_admin = 1 if total == 0 else 0
+        code = _new_referral_code()
+        for _ in range(20):
+            exists = conn.execute(
+                "SELECT 1 FROM users WHERE referral_code = ?", (code,)
+            ).fetchone()
+            if not exists:
+                break
+            code = _new_referral_code()
+        try:
+            cur = conn.execute(
+                """
+                INSERT INTO users
+                    (email, password_hash, name, is_admin, referral_code,
+                     referred_by, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (email, password_hash, name.strip() or email.split("@")[0],
+                 is_admin, code, referrer, now, now),
+            )
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            return None, False
+        user_id = int(cur.lastrowid)
+        conn.commit()
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        return dict(row), bool(is_admin)
+
+
+def get_user(user_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)))
+
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (email.strip(),))
+        )
+
+
+def get_user_by_referral(code: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(conn.execute("SELECT * FROM users WHERE referral_code = ?", (code.strip(),)))
+
+
+def list_users(q: str = "", page: int = 1, per_page: int = 25) -> tuple[list[dict[str, Any]], int]:
+    page = max(1, int(page or 1))
+    per_page = min(100, max(5, int(per_page or 25)))
+    offset = (page - 1) * per_page
+    where, params = "", []
+    if q.strip():
+        like = f"%{q.strip()}%"
+        where = "WHERE email LIKE ? OR name LIKE ? OR CAST(id AS TEXT) LIKE ?"
+        params = [like, like, like]
+    with connect() as conn:
+        total = int(conn.execute(f"SELECT COUNT(*) FROM users {where}", params).fetchone()[0])
+        rows = _rows(
+            conn.execute(
+                f"""
+                SELECT u.*,
+                       (SELECT COUNT(*) FROM vpn_keys k WHERE k.user_id = u.id) AS keys_count,
+                       (SELECT COALESCE(SUM(total), 0) FROM orders o
+                         WHERE o.user_id = u.id AND o.status = 'completed'
+                           AND o.kind = 'purchase') AS spent_total
+                FROM users u {where}
+                ORDER BY u.id DESC LIMIT ? OFFSET ?
+                """,
+                [*params, per_page, offset],
+            )
+        )
+    return rows, total
+
+
+def update_user(user_id: int, **fields: Any) -> bool:
+    allowed = {"name", "email", "is_admin", "is_banned", "balance", "password_hash", "password_changed_at"}
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return False
+    sets = ", ".join(f"{key} = ?" for key in updates)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE users SET {sets} WHERE id = ?", [*updates.values(), user_id])
+        return cur.rowcount > 0
+
+
+def touch_login(user_id: int) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (utcnow(), user_id))
+
+
+def adjust_balance(user_id: int, delta: float) -> float | None:
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT balance FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            return None
+        new_balance = round(float(row["balance"]) + float(delta), 2)
+        if new_balance < -0.0001:
+            return None
+        conn.execute("UPDATE users SET balance = ? WHERE id = ?", (new_balance, user_id))
+        return new_balance
+
+
+def set_balance(user_id: int, value: float) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET balance = ? WHERE id = ?", (round(float(value), 2), user_id)
+        )
+        return cur.rowcount > 0
+
+
+def referral_credit(user_id: int, amount: float) -> None:
+    if amount <= 0:
+        return
+    with connect() as conn:
+        conn.execute(
+            "UPDATE users SET balance = balance + ?, referral_balance = referral_balance + ? WHERE id = ?",
+            (round(amount, 2), round(amount, 2), user_id),
+        )
+
+
+def referrals_for(user_id: int) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT u.id, u.email, u.name, u.created_at,
+                       (SELECT COALESCE(SUM(total), 0) FROM orders o
+                         WHERE o.user_id = u.id AND o.status = 'completed'
+                           AND o.kind = 'purchase') AS spent
+                FROM users u WHERE u.referred_by = ?
+                ORDER BY u.id DESC
+                """,
+                (user_id,),
+            )
+        )
+
+
+# ---------------------------------------------------------------------------
+# Сессии
+# ---------------------------------------------------------------------------
+
+def create_session(token_hash: str, user_id: int, days: int, ip: str, user_agent: str) -> None:
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=max(1, days))
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, ip, user_agent) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (token_hash, user_id, now.isoformat(timespec="seconds"),
+             expires.isoformat(timespec="seconds"), ip[:64], user_agent[:255]),
+        )
+
+
+def get_session(token_hash: str) -> dict[str, Any] | None:
+    now = utcnow()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT s.token_hash, s.expires_at, u.*
+            FROM sessions s JOIN users u ON u.id = s.user_id
+            WHERE s.token_hash = ? AND s.expires_at > ?
+            """,
+            (token_hash, now),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def delete_session(token_hash: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+def delete_user_sessions(user_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+
+def cleanup_sessions(days: int = 45) -> int:
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM sessions WHERE expires_at < ?", (cutoff,))
+        return cur.rowcount
+
+
+# ---------------------------------------------------------------------------
+# Хосты и тарифы
+# ---------------------------------------------------------------------------
+
+def create_host(
+    name: str,
+    panel_url: str,
+    api_token: str,
+    inbound_ids: str,
+    subscription_base: str = "",
+    server_label: str = "",
+    flag: str = "🌍",
+    is_active: int = 1,
+    sort_order: int = 0,
+    verify_tls: int = 0,
+    flow: str = "",
+) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO hosts (name, panel_url, api_token, inbound_ids,
+                               subscription_base, server_label, flag, flow,
+                               verify_tls, is_active, sort_order, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                name.strip(), panel_url.strip().rstrip("/"), encrypt(api_token.strip()),
+                inbound_ids.strip(), subscription_base.strip().rstrip("/"),
+                server_label.strip(), (flag or "🌍").strip(), flow.strip(),
+                int(verify_tls), int(is_active), int(sort_order), utcnow(),
+            ),
+        )
+        return int(cur.lastrowid)
+
+
+def update_host(host_id: int, **fields: Any) -> bool:
+    allowed = {
+        "name", "panel_url", "api_token", "inbound_ids", "subscription_base",
+        "server_label", "flag", "is_active", "sort_order", "verify_tls", "flow",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if "api_token" in updates:
+        updates["api_token"] = encrypt(str(updates["api_token"]).strip())
+    if "panel_url" in updates:
+        updates["panel_url"] = str(updates["panel_url"]).strip().rstrip("/")
+    if "subscription_base" in updates:
+        updates["subscription_base"] = str(updates["subscription_base"]).strip().rstrip("/")
+    if not updates:
+        return False
+    sets = ", ".join(f"{key} = ?" for key in updates)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE hosts SET {sets} WHERE id = ?", [*updates.values(), host_id])
+        return cur.rowcount > 0
+
+
+def delete_host(host_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM hosts WHERE id = ?", (host_id,))
+
+
+def get_host(host_id: int, *, decrypt_token: bool = True) -> dict[str, Any] | None:
+    with connect() as conn:
+        host = _one(conn.execute("SELECT * FROM hosts WHERE id = ?", (host_id,)))
+    if host and decrypt_token:
+        host["api_token"] = decrypt(host.get("api_token")) or ""
+    return host
+
+
+def list_hosts(active_only: bool = False, *, decrypt_token: bool = False) -> list[dict[str, Any]]:
+    query = "SELECT * FROM hosts"
+    if active_only:
+        query += " WHERE is_active = 1"
+    query += " ORDER BY sort_order, id"
+    with connect() as conn:
+        hosts = _rows(conn.execute(query))
+    for host in hosts:
+        host["inbound_list"] = parse_inbound_ids(host.get("inbound_ids"))
+        host["api_token_set"] = bool(host.get("api_token"))
+        if decrypt_token:
+            host["api_token"] = decrypt(host.get("api_token")) or ""
+        else:
+            host["api_token"] = ""
+    return hosts
+
+
+def parse_inbound_ids(raw: str | None) -> list[int]:
+    result: list[int] = []
+    for part in (raw or "").replace(";", ",").split(","):
+        part = part.strip()
+        if part.isdigit():
+            value = int(part)
+            if value not in result:
+                result.append(value)
+    return result
+
+
+def create_plan(
+    host_id: int,
+    name: str,
+    months: int,
+    price: float,
+    old_price: float | None = None,
+    features: str = "",
+    badge: str = "",
+    is_active: int = 1,
+    sort_order: int = 0,
+) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO plans (host_id, name, months, price, old_price, features,
+                               badge, is_active, sort_order, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                int(host_id), name.strip(), int(months), round(float(price), 2),
+                (round(float(old_price), 2) if old_price else None),
+                features.strip(), badge.strip(), int(is_active), int(sort_order), utcnow(),
+            ),
+        )
+        return int(cur.lastrowid)
+
+
+def update_plan(plan_id: int, **fields: Any) -> bool:
+    allowed = {"host_id", "name", "months", "price", "old_price", "features",
+               "badge", "is_active", "sort_order"}
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return False
+    if "price" in updates:
+        updates["price"] = round(float(updates["price"]), 2)
+    if "old_price" in updates:
+        updates["old_price"] = round(float(updates["old_price"]), 2) if updates["old_price"] else None
+    if "months" in updates:
+        updates["months"] = int(updates["months"])
+    sets = ", ".join(f"{key} = ?" for key in updates)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE plans SET {sets} WHERE id = ?", [*updates.values(), plan_id])
+        return cur.rowcount > 0
+
+
+def delete_plan(plan_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM plans WHERE id = ?", (plan_id,))
+
+
+def get_plan(plan_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute(
+                """
+                SELECT p.*, h.name AS host_name, h.server_label, h.flag,
+                       h.is_active AS host_active, h.subscription_base
+                FROM plans p JOIN hosts h ON h.id = p.host_id
+                WHERE p.id = ?
+                """,
+                (plan_id,),
+            )
+        )
+
+
+def list_plans(active_only: bool = True) -> list[dict[str, Any]]:
+    query = """
+        SELECT p.*, h.name AS host_name, h.server_label, h.flag,
+               h.is_active AS host_active, h.sort_order AS host_sort
+        FROM plans p JOIN hosts h ON h.id = p.host_id
+    """
+    if active_only:
+        query += " WHERE p.is_active = 1 AND h.is_active = 1"
+    query += " ORDER BY h.sort_order, h.id, p.sort_order, p.months, p.price"
+    with connect() as conn:
+        return _rows(conn.execute(query))
+
+
+def plans_by_host(active_only: bool = True) -> list[dict[str, Any]]:
+    plans = list_plans(active_only=active_only)
+    grouped: dict[int, dict[str, Any]] = {}
+    for plan in plans:
+        host_id = int(plan["host_id"])
+        group = grouped.setdefault(
+            host_id,
+            {
+                "host_id": host_id,
+                "host_name": plan["host_name"],
+                "server_label": plan.get("server_label") or "",
+                "flag": plan.get("flag") or "🌍",
+                "plans": [],
+            },
+        )
+        group["plans"].append(plan)
+    return list(grouped.values())
+
+
+# ---------------------------------------------------------------------------
+# Ключи
+# ---------------------------------------------------------------------------
+
+def create_key(
+    user_id: int,
+    host_id: int,
+    client_uuid: str,
+    sub_token: str,
+    email: str,
+    expiry_at: str,
+    comment: str = "",
+) -> int:
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO vpn_keys (user_id, host_id, client_uuid, sub_token, email,
+                                  expiry_at, created_at, updated_at, comment)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, host_id, client_uuid, sub_token, email, expiry_at, now, now, comment),
+        )
+        return int(cur.lastrowid)
+
+
+def update_key(key_id: int, **fields: Any) -> bool:
+    allowed = {"client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id"}
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return False
+    updates["updated_at"] = utcnow()
+    sets = ", ".join(f"{key} = ?" for key in updates)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE vpn_keys SET {sets} WHERE id = ?", [*updates.values(), key_id])
+        return cur.rowcount > 0
+
+
+def delete_key(key_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM vpn_keys WHERE id = ?", (key_id,))
+
+
+def get_key(key_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        key = _one(
+            conn.execute(
+                """
+                SELECT k.*, h.name AS host_name, h.server_label, h.flag,
+                       h.panel_url, h.subscription_base
+                FROM vpn_keys k JOIN hosts h ON h.id = k.host_id
+                WHERE k.id = ?
+                """,
+                (key_id,),
+            )
+        )
+    if key:
+        key["is_active"] = (key.get("expiry_at") or "") > utcnow()
+        key["days_left"] = days_left(key.get("expiry_at"))
+        key["progress"] = _key_progress(key)
+    return key
+
+
+def get_key_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(conn.execute("SELECT * FROM vpn_keys WHERE email = ?", (email,)))
+
+
+def user_keys(user_id: int) -> list[dict[str, Any]]:
+    now = utcnow()
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                """
+                SELECT k.*, h.name AS host_name, h.server_label, h.flag,
+                       h.subscription_base
+                FROM vpn_keys k JOIN hosts h ON h.id = k.host_id
+                WHERE k.user_id = ?
+                ORDER BY k.expiry_at DESC, k.id DESC
+                """,
+                (user_id,),
+            )
+        )
+    for row in rows:
+        row["is_active"] = (row.get("expiry_at") or "") > now
+        row["days_left"] = days_left(row.get("expiry_at"))
+        row["progress"] = _key_progress(row)
+    return rows
+
+
+def _key_progress(row: dict[str, Any]) -> int:
+    try:
+        created = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
+        expiry = datetime.fromisoformat(str(row.get("expiry_at")).replace("Z", "+00:00"))
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        total = (expiry - created).total_seconds()
+        left = (expiry - datetime.now(timezone.utc)).total_seconds()
+        if total <= 0:
+            return 0
+        return max(0, min(100, int(left / total * 100)))
+    except (ValueError, TypeError):
+        return 0
+
+
+def all_keys(q: str = "", page: int = 1, per_page: int = 30) -> tuple[list[dict[str, Any]], int]:
+    page = max(1, int(page or 1))
+    per_page = min(100, max(5, int(per_page or 30)))
+    offset = (page - 1) * per_page
+    where, params = "", []
+    if q.strip():
+        like = f"%{q.strip()}%"
+        where = "WHERE k.email LIKE ? OR u.email LIKE ? OR h.name LIKE ?"
+        params = [like, like, like]
+    now = utcnow()
+    with connect() as conn:
+        total = int(
+            conn.execute(
+                f"SELECT COUNT(*) FROM vpn_keys k JOIN users u ON u.id = k.user_id "
+                f"JOIN hosts h ON h.id = k.host_id {where}",
+                params,
+            ).fetchone()[0]
+        )
+        rows = _rows(
+            conn.execute(
+                f"""
+                SELECT k.*, u.email AS user_email, h.name AS host_name, h.flag
+                FROM vpn_keys k JOIN users u ON u.id = k.user_id
+                JOIN hosts h ON h.id = k.host_id {where}
+                ORDER BY k.id DESC LIMIT ? OFFSET ?
+                """,
+                [*params, per_page, offset],
+            )
+        )
+    for row in rows:
+        row["is_active"] = (row.get("expiry_at") or "") > now
+        row["days_left"] = days_left(row.get("expiry_at"))
+        row["progress"] = _key_progress(row)
+    return rows, total
+
+
+def keys_for_host(host_id: int) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(conn.execute("SELECT * FROM vpn_keys WHERE host_id = ?", (host_id,)))
+
+
+def days_left(expiry_at: str | None) -> int:
+    if not expiry_at:
+        return 0
+    try:
+        dt = datetime.fromisoformat(expiry_at)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = dt - datetime.now(timezone.utc)
+        return max(0, int(delta.total_seconds() // 86400))
+    except Exception:
+        return 0
+
+
+# ---------------------------------------------------------------------------
+# Заказы и транзакции
+# ---------------------------------------------------------------------------
+
+ORDER_STATUS_LABELS = {
+    "created": "Ожидает оплаты",
+    "awaiting_payment": "Ожидает оплаты",
+    "awaiting_confirmation": "Ожидает подтверждения",
+    "paid": "Оплачен",
+    "provisioning": "Выдаём подписку",
+    "completed": "Завершён",
+    "failed": "Ошибка",
+    "cancelled": "Отменён",
+    "expired": "Истёк",
+}
+
+ORDER_STATUS_BADGES = {
+    "created": "warning",
+    "awaiting_payment": "warning",
+    "awaiting_confirmation": "info",
+    "paid": "info",
+    "provisioning": "info",
+    "completed": "success",
+    "failed": "danger",
+    "cancelled": "muted",
+    "expired": "muted",
+}
+
+
+def create_order(
+    *,
+    user_id: int,
+    kind: str,
+    amount: float,
+    discount: float,
+    total: float,
+    plan_id: int | None = None,
+    host_id: int | None = None,
+    key_id: int | None = None,
+    months: int = 0,
+    promo_code: str = "",
+    email: str = "",
+    payment_method: str = "",
+    status: str = "created",
+    payment_id: str | None = None,
+    payment_url: str | None = None,
+) -> dict[str, Any]:
+    public_id = "ord_" + secrets.token_hex(8)
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO orders
+                (public_id, user_id, kind, plan_id, host_id, key_id, months,
+                 amount, discount, total, promo_code, payment_method, status,
+                 payment_id, payment_url, email, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                public_id, user_id, kind, plan_id, host_id, key_id, int(months),
+                round(float(amount), 2), round(float(discount), 2), round(float(total), 2),
+                promo_code or "", payment_method or "", status, payment_id, payment_url,
+                email or "", now, now,
+            ),
+        )
+        order_id = int(cur.lastrowid)
+    return get_order(order_id) or {}
+
+
+def get_order(order_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute(
+                """
+                SELECT o.*, u.email AS user_email, u.name AS user_name,
+                       p.name AS plan_name, h.name AS host_name, h.flag,
+                       h.server_label
+                FROM orders o
+                JOIN users u ON u.id = o.user_id
+                LEFT JOIN plans p ON p.id = o.plan_id
+                LEFT JOIN hosts h ON h.id = o.host_id
+                WHERE o.id = ?
+                """,
+                (order_id,),
+            )
+        )
+
+
+def get_order_by_public_id(public_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT id FROM orders WHERE public_id = ?", (public_id,)).fetchone()
+    return get_order(int(row["id"])) if row else None
+
+
+def get_order_by_payment_id(payment_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT id FROM orders WHERE payment_id = ?", (payment_id,)).fetchone()
+    return get_order(int(row["id"])) if row else None
+
+
+def update_order(order_id: int, **fields: Any) -> bool:
+    allowed = {
+        "status", "payment_method", "payment_id", "payment_url", "error",
+        "paid_at", "completed_at", "referral_paid", "email", "discount", "total",
+        "balance_credited", "key_id", "amount",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return False
+    updates["updated_at"] = utcnow()
+    sets = ", ".join(f"{key} = ?" for key in updates)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE orders SET {sets} WHERE id = ?", [*updates.values(), order_id])
+        return cur.rowcount > 0
+
+
+def mark_order_paid(order_id: int, payment_id: str | None = None, method: str | None = None) -> bool:
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE orders
+            SET status = 'paid',
+                paid_at = COALESCE(paid_at, ?),
+                updated_at = ?,
+                payment_id = COALESCE(?, payment_id),
+                payment_method = COALESCE(?, payment_method),
+                error = NULL
+            WHERE id = ? AND status IN ('created', 'awaiting_payment', 'awaiting_confirmation', 'cancelled')
+            """,
+            (now, now, payment_id, method, order_id),
+        )
+        return cur.rowcount > 0
+
+
+def claim_order(order_id: int) -> bool:
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE orders SET status = 'provisioning', updated_at = ? "
+            "WHERE id = ? AND status IN ('paid', 'failed')",
+            (now, order_id),
+        )
+        return cur.rowcount > 0
+
+
+def complete_order(order_id: int) -> None:
+    now = utcnow()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ?, error = NULL "
+            "WHERE id = ?",
+            (now, now, order_id),
+        )
+
+
+def fail_order(order_id: int, error: str) -> None:
+    now = utcnow()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE orders SET status = 'failed', error = ?, updated_at = ? WHERE id = ?",
+            (str(error)[:500], now, order_id),
+        )
+
+
+def cancel_order(order_id: int) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE orders SET status = 'cancelled', updated_at = ? "
+            "WHERE id = ? AND status IN ('created', 'awaiting_payment', 'awaiting_confirmation')",
+            (utcnow(), order_id),
+        )
+        return cur.rowcount > 0
+
+
+def user_orders(user_id: int, limit: int = 50) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT o.*, p.name AS plan_name, h.name AS host_name, h.flag
+                FROM orders o
+                LEFT JOIN plans p ON p.id = o.plan_id
+                LEFT JOIN hosts h ON h.id = o.host_id
+                WHERE o.user_id = ?
+                ORDER BY o.id DESC LIMIT ?
+                """,
+                (user_id, limit),
+            )
+        )
+
+
+def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30):
+    page = max(1, int(page or 1))
+    per_page = min(100, max(5, int(per_page or 30)))
+    offset = (page - 1) * per_page
+    clauses, params = [], []
+    if status:
+        clauses.append("o.status = ?")
+        params.append(status)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append("(o.public_id LIKE ? OR u.email LIKE ? OR u.name LIKE ?)")
+        params.extend([like, like, like])
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    with connect() as conn:
+        total = int(
+            conn.execute(
+                f"SELECT COUNT(*) FROM orders o JOIN users u ON u.id = o.user_id {where}",
+                params,
+            ).fetchone()[0]
+        )
+        rows = _rows(
+            conn.execute(
+                f"""
+                SELECT o.*, u.email AS user_email, u.name AS user_name,
+                       p.name AS plan_name, h.name AS host_name, h.flag
+                FROM orders o JOIN users u ON u.id = o.user_id
+                LEFT JOIN plans p ON p.id = o.plan_id
+                LEFT JOIN hosts h ON h.id = o.host_id
+                {where}
+                ORDER BY o.id DESC LIMIT ? OFFSET ?
+                """,
+                [*params, per_page, offset],
+            )
+        )
+    return rows, total
+
+
+def record_transaction(
+    *,
+    payment_id: str,
+    user_id: int,
+    order_id: int | None,
+    kind: str,
+    amount: float,
+    method: str,
+    status: str = "paid",
+    currency: str = "RUB",
+    meta: str = "",
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO transactions
+                (payment_id, user_id, order_id, kind, amount, currency, method, status, meta, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(payment_id) DO UPDATE SET
+                status = excluded.status, amount = excluded.amount, method = excluded.method
+            """,
+            (payment_id, user_id, order_id, kind, round(float(amount), 2),
+             currency, method, status, meta, utcnow()),
+        )
+
+
+def credit_topup(order_id: int) -> bool:
+    """Идемпотентно зачисляет пополнение на баланс. True — зачислено сейчас."""
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT user_id, total, balance_credited FROM orders WHERE id = ?", (order_id,)
+        ).fetchone()
+        if not row or int(row["balance_credited"]):
+            return False
+        conn.execute("UPDATE orders SET balance_credited = 1 WHERE id = ?", (order_id,))
+        conn.execute(
+            "UPDATE users SET balance = balance + ? WHERE id = ?",
+            (round(float(row["total"]), 2), int(row["user_id"])),
+        )
+        return True
+
+
+def user_transactions(user_id: int, limit: int = 100) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                "SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                (user_id, limit),
+            )
+        )
+
+
+def list_transactions(page: int = 1, per_page: int = 40):
+    page = max(1, int(page or 1))
+    offset = (page - 1) * per_page
+    with connect() as conn:
+        total = int(conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0])
+        rows = _rows(
+            conn.execute(
+                """
+                SELECT t.*, u.email AS user_email
+                FROM transactions t JOIN users u ON u.id = t.user_id
+                ORDER BY t.id DESC LIMIT ? OFFSET ?
+                """,
+                (per_page, offset),
+            )
+        )
+    return rows, total
+
+
+# ---------------------------------------------------------------------------
+# Промокоды
+# ---------------------------------------------------------------------------
+
+def create_promo(
+    code: str,
+    kind: str,
+    value: float,
+    max_uses: int | None,
+    per_user: int,
+    valid_until: str | None,
+    comment: str = "",
+) -> bool:
+    try:
+        with connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO promo_codes (code, kind, value, max_uses, per_user,
+                                         valid_until, comment, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (code.strip().upper(), kind, round(float(value), 2), max_uses,
+                 max(1, int(per_user)), valid_until, comment.strip(), utcnow()),
+            )
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def list_promos() -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT p.*,
+                       (SELECT COUNT(*) FROM promo_usages pu WHERE pu.promo_id = p.id) AS usages
+                FROM promo_codes p ORDER BY p.id DESC
+                """
+            )
+        )
+
+
+def get_promo(code: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute("SELECT * FROM promo_codes WHERE code = ? COLLATE NOCASE", (code.strip(),))
+        )
+
+
+def toggle_promo(promo_id: int, active: bool) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE promo_codes SET active = ? WHERE id = ?", (1 if active else 0, promo_id))
+
+
+def delete_promo(promo_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM promo_codes WHERE id = ?", (promo_id,))
+
+
+def check_promo(code: str, user_id: int, amount: float) -> tuple[dict[str, Any] | None, float, str]:
+    """Возвращает (promo, discount, error)."""
+    code = (code or "").strip()
+    if not code:
+        return None, 0.0, ""
+    promo = get_promo(code)
+    if not promo:
+        return None, 0.0, "Промокод не найден"
+    if not promo.get("active"):
+        return None, 0.0, "Промокод больше не действует"
+    if promo.get("valid_until") and str(promo["valid_until"]) < utcnow():
+        return None, 0.0, "Срок действия промокода истёк"
+    if promo.get("max_uses") is not None and int(promo["used_count"]) >= int(promo["max_uses"]):
+        return None, 0.0, "Лимит использований промокода исчерпан"
+    with connect() as conn:
+        used = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM promo_usages WHERE promo_id = ? AND user_id = ?",
+                (promo["id"], user_id),
+            ).fetchone()[0]
+        )
+    if used >= int(promo.get("per_user") or 1):
+        return None, 0.0, "Вы уже использовали этот промокод"
+    if promo["kind"] == "percent":
+        discount = amount * float(promo["value"]) / 100.0
+    else:
+        discount = float(promo["value"])
+    discount = round(max(0.0, min(discount, amount)), 2)
+    return promo, discount, ""
+
+
+def redeem_promo(promo_id: int, user_id: int, order_id: int) -> None:
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        exists = conn.execute(
+            "SELECT 1 FROM promo_usages WHERE promo_id = ? AND order_id = ?",
+            (promo_id, order_id),
+        ).fetchone()
+        if exists:
+            return
+        conn.execute(
+            "INSERT INTO promo_usages (promo_id, user_id, order_id, created_at) VALUES (?, ?, ?, ?)",
+            (promo_id, user_id, order_id, utcnow()),
+        )
+        conn.execute("UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ?", (promo_id,))
+        row = conn.execute(
+            "SELECT max_uses, used_count FROM promo_codes WHERE id = ?", (promo_id,)
+        ).fetchone()
+        if row and row["max_uses"] is not None and int(row["used_count"]) >= int(row["max_uses"]):
+            conn.execute("UPDATE promo_codes SET active = 0 WHERE id = ?", (promo_id,))
+
+
+# ---------------------------------------------------------------------------
+# Статистика
+# ---------------------------------------------------------------------------
+
+def admin_stats() -> dict[str, Any]:
+    now = utcnow()
+    today = datetime.now(timezone.utc).date().isoformat()
+    month_start = datetime.now(timezone.utc).replace(day=1).date().isoformat()
+    with connect() as conn:
+        def scalar(sql: str, params: Iterable[Any] = ()) -> float:
+            row = conn.execute(sql, tuple(params)).fetchone()
+            return float(row[0] or 0) if row else 0.0
+
+        return {
+            "users": int(scalar("SELECT COUNT(*) FROM users")),
+            "users_today": int(scalar("SELECT COUNT(*) FROM users WHERE created_at LIKE ?", (f"{today}%",))),
+            "keys": int(scalar("SELECT COUNT(*) FROM vpn_keys")),
+            "active_keys": int(scalar("SELECT COUNT(*) FROM vpn_keys WHERE expiry_at > ?", (now,))),
+            "orders": int(scalar("SELECT COUNT(*) FROM orders")),
+            "orders_today": int(scalar("SELECT COUNT(*) FROM orders WHERE created_at LIKE ?", (f"{today}%",))),
+            "revenue": scalar(
+                "SELECT COALESCE(SUM(total), 0) FROM orders WHERE kind = 'purchase' AND status = 'completed'"
+            ),
+            "revenue_today": scalar(
+                "SELECT COALESCE(SUM(total), 0) FROM orders "
+                "WHERE kind = 'purchase' AND status = 'completed' AND completed_at LIKE ?",
+                (f"{today}%",),
+            ),
+            "revenue_month": scalar(
+                "SELECT COALESCE(SUM(total), 0) FROM orders "
+                "WHERE kind = 'purchase' AND status = 'completed' AND completed_at >= ?",
+                (month_start,),
+            ),
+            "topups": scalar(
+                "SELECT COALESCE(SUM(total), 0) FROM orders WHERE kind = 'topup' AND status = 'completed'"
+            ),
+            "refunds": scalar("SELECT COALESCE(SUM(total), 0) FROM orders WHERE status = 'cancelled'"),
+            "pending_orders": int(
+                scalar(
+                    "SELECT COUNT(*) FROM orders WHERE status IN "
+                    "('created','awaiting_payment','awaiting_confirmation','paid','provisioning')"
+                )
+            ),
+            "failed_orders": int(scalar("SELECT COUNT(*) FROM orders WHERE status = 'failed'")),
+            "open_tickets": int(scalar("SELECT COUNT(*) FROM tickets WHERE status = 'open'")),
+        }
+
+
+def revenue_series(days: int = 30) -> list[dict[str, Any]]:
+    start = (datetime.now(timezone.utc).date() - timedelta(days=days - 1)).isoformat()
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                """
+                SELECT substr(COALESCE(completed_at, created_at), 1, 10) AS day,
+                       COUNT(*) AS orders, COALESCE(SUM(total), 0) AS amount
+                FROM orders
+                WHERE kind = 'purchase' AND status = 'completed'
+                  AND substr(COALESCE(completed_at, created_at), 1, 10) >= ?
+                GROUP BY day ORDER BY day
+                """,
+                (start,),
+            )
+        )
+    by_day = {row["day"]: row for row in rows}
+    series = []
+    for i in range(days):
+        day = (datetime.now(timezone.utc).date() - timedelta(days=days - 1 - i)).isoformat()
+        item = by_day.get(day)
+        series.append(
+            {
+                "day": day,
+                "orders": int(item["orders"]) if item else 0,
+                "amount": float(item["amount"]) if item else 0.0,
+            }
+        )
+    return series
+
+
+def recent_orders(limit: int = 10) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT o.*, u.email AS user_email, p.name AS plan_name,
+                       h.name AS host_name, h.flag
+                FROM orders o JOIN users u ON u.id = o.user_id
+                LEFT JOIN plans p ON p.id = o.plan_id
+                LEFT JOIN hosts h ON h.id = o.host_id
+                ORDER BY o.id DESC LIMIT ?
+                """,
+                (limit,),
+            )
+        )
+
+
+# ---------------------------------------------------------------------------
+# Поддержка
+# ---------------------------------------------------------------------------
+
+def create_ticket(user_id: int, subject: str, body: str) -> int:
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO tickets (user_id, subject, status, created_at, updated_at) VALUES (?, ?, 'open', ?, ?)",
+            (user_id, subject.strip()[:200], now, now),
+        )
+        ticket_id = int(cur.lastrowid)
+        conn.execute(
+            "INSERT INTO ticket_messages (ticket_id, user_id, is_admin, body, created_at) "
+            "VALUES (?, ?, 0, ?, ?)",
+            (ticket_id, user_id, body.strip()[:5000], now),
+        )
+        return ticket_id
+
+
+def get_ticket(ticket_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute(
+                """
+                SELECT t.*, u.email AS user_email, u.name AS user_name
+                FROM tickets t JOIN users u ON u.id = t.user_id
+                WHERE t.id = ?
+                """,
+                (ticket_id,),
+            )
+        )
+
+
+def ticket_messages(ticket_id: int) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT m.*, u.email AS user_email, u.name AS user_name
+                FROM ticket_messages m JOIN users u ON u.id = m.user_id
+                WHERE m.ticket_id = ? ORDER BY m.id
+                """,
+                (ticket_id,),
+            )
+        )
+
+
+def add_ticket_message(ticket_id: int, user_id: int, body: str, is_admin: bool) -> None:
+    now = utcnow()
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO ticket_messages (ticket_id, user_id, is_admin, body, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (ticket_id, user_id, 1 if is_admin else 0, body.strip()[:5000], now),
+        )
+        conn.execute(
+            "UPDATE tickets SET updated_at = ?, status = CASE WHEN ? = 1 THEN 'answered' ELSE status END "
+            "WHERE id = ?",
+            (now, 1 if is_admin else 0, ticket_id),
+        )
+
+
+def set_ticket_status(ticket_id: int, status: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?",
+            (status, utcnow(), ticket_id),
+        )
+
+
+def user_tickets(user_id: int) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT t.*, (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS messages
+                FROM tickets t WHERE t.user_id = ? ORDER BY t.id DESC
+                """,
+                (user_id,),
+            )
+        )
+
+
+def list_tickets(status: str = "", page: int = 1, per_page: int = 30):
+    page = max(1, int(page or 1))
+    offset = (page - 1) * per_page
+    where, params = "", []
+    if status:
+        where = "WHERE t.status = ?"
+        params = [status]
+    with connect() as conn:
+        total = int(
+            conn.execute(f"SELECT COUNT(*) FROM tickets t {where}", params).fetchone()[0]
+        )
+        rows = _rows(
+            conn.execute(
+                f"""
+                SELECT t.*, u.email AS user_email, u.name AS user_name,
+                       (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS messages
+                FROM tickets t JOIN users u ON u.id = t.user_id
+                {where}
+                ORDER BY t.id DESC LIMIT ? OFFSET ?
+                """,
+                [*params, per_page, offset],
+            )
+        )
+    return rows, total

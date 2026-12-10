@@ -1,0 +1,77 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Тарифы{% endblock %}
+{% block page_title %}Тарифы{% endblock %}
+{% block page_subtitle %}Цены и сроки для каждого сервера{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head"><h3>{{ icon('plus', 18) }} Новый тариф</h3></div>
+  {% if hosts %}
+    <form method="post" action="{{ url_for('admin.plan_create') }}" class="form-grid plan-create-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field"><span>Сервер</span>
+        <select class="input" name="host_id" required>
+          {% for host in hosts %}<option value="{{ host.id }}">{{ host.flag }} {{ host.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Например: 1 месяц"></label>
+      <label class="field"><span>Месяцев</span><input class="input" type="number" name="months" min="1" max="60" value="1" required></label>
+      <label class="field"><span>Цена, ₽</span><input class="input" type="number" name="price" min="0" step="0.01" required placeholder="299"></label>
+      <label class="field"><span>Старая цена, ₽</span><input class="input" type="number" name="old_price" min="0" step="0.01" placeholder="399"></label>
+      <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" maxlength="24" placeholder="Хит"></label>
+      <label class="field field-wide"><span>Что входит (по одному пункту на строку)</span><textarea class="input textarea" name="features" rows="3" placeholder="До 5 устройств&#10;Без ограничений трафика&#10;Поддержка 24/7"></textarea></label>
+      <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="0" min="0" max="999"></label>
+      <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" checked><span><strong>Активен</strong><small>Показывать на сайте</small></span></label>
+      <button class="btn btn-primary" type="submit">{{ icon('plus', 16) }} Создать</button>
+    </form>
+  {% else %}
+    <div class="empty-inline">Сначала добавьте сервер. <a href="{{ url_for('admin.host_new') }}">Добавить сервер</a></div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Все тарифы</h3><span class="muted small">{{ plans|length }} шт.</span></div>
+  {% if plans %}
+    <div class="plan-admin-list">
+      {% for plan in plans %}
+        <details class="plan-admin-item">
+          <summary>
+            <span class="host-flag">{{ plan.flag }}</span>
+            <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {{ plan.months }} мес.</small></span>
+            <span class="plan-admin-price">{{ plan.price|money }}{% if plan.old_price %} <s>{{ plan.old_price|money }}</s>{% endif %}</span>
+            <span class="badge badge-{{ 'success' if plan.is_active else 'muted' }}">{{ 'Активен' if plan.is_active else 'Выключен' }}</span>
+            {{ icon('chevron-down', 16) }}
+          </summary>
+          <form method="post" action="{{ url_for('admin.plan_update', plan_id=plan.id) }}" class="form-grid plan-create-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field"><span>Сервер</span>
+              <select class="input" name="host_id">
+                {% for host in hosts %}<option value="{{ host.id }}" {{ 'selected' if host.id == plan.host_id }}>{{ host.flag }} {{ host.name }}</option>{% endfor %}
+              </select>
+            </label>
+            <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required></label>
+            <label class="field"><span>Месяцев</span><input class="input" type="number" name="months" value="{{ plan.months }}" min="1" max="60" required></label>
+            <label class="field"><span>Цена, ₽</span><input class="input" type="number" name="price" value="{{ plan.price }}" min="0" step="0.01" required></label>
+            <label class="field"><span>Старая цена</span><input class="input" type="number" name="old_price" value="{{ plan.old_price or '' }}" min="0" step="0.01"></label>
+            <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" value="{{ plan.badge or '' }}" maxlength="24"></label>
+            <label class="field field-wide"><span>Что входит</span><textarea class="input textarea" name="features" rows="3">{{ plan.features or '' }}</textarea></label>
+            <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="{{ plan.sort_order }}" min="0" max="999"></label>
+            <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" {{ 'checked' if plan.is_active }}><span><strong>Активен</strong></span></label>
+            <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button>
+          </form>
+          <div class="plan-delete">
+            <form method="post" action="{{ url_for('admin.plan_delete', plan_id=plan.id) }}" data-confirm="Удалить тариф «{{ plan.name }}»?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 14) }} Удалить тариф</button>
+            </form>
+          </div>
+        </details>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-inline">Тарифов пока нет.</div>
+  {% endif %}
+</div>
+{% endblock %}

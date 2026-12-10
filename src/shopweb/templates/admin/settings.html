@@ -1,0 +1,136 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Настройки{% endblock %}
+{% block page_title %}Настройки{% endblock %}
+{% block page_subtitle %}Бренд, оплата, контент и рефералы{% endblock %}
+
+{% block content %}
+<div class="settings-tabs">
+  <a class="{{ 'is-active' if tab == 'general' }}" href="{{ url_for('admin.settings', tab='general') }}">{{ icon('settings', 16) }} Общие</a>
+  <a class="{{ 'is-active' if tab == 'payments' }}" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('card', 16) }} Платежи</a>
+  <a class="{{ 'is-active' if tab == 'content' }}" href="{{ url_for('admin.settings', tab='content') }}">{{ icon('edit', 16) }} Контент</a>
+  <a class="{{ 'is-active' if tab == 'referral' }}" href="{{ url_for('admin.settings', tab='referral') }}">{{ icon('gift', 16) }} Рефералы</a>
+</div>
+
+{% if tab == 'general' %}
+  <form method="post" action="{{ url_for('admin.settings', tab='general') }}" class="panel form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="general">
+    <div class="panel-head"><h3>{{ icon('globe', 18) }} Бренд и сайт</h3></div>
+    <div class="form-grid-2">
+      <label class="field"><span>Название бренда</span><input class="input" type="text" name="brand_name" value="{{ settings.get('brand_name') }}" required maxlength="60"></label>
+      <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
+    </div>
+    <div class="form-grid-2">
+      <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
+      <label class="field"><span>Часовой пояс</span>
+        <select class="input" name="timezone">
+          {% for tz in ['Europe/Moscow','Asia/Novosibirsk','Asia/Almaty','Asia/Tbilisi','Asia/Yerevan','Asia/Dubai','Europe/Berlin','Europe/Warsaw','UTC'] %}
+            <option value="{{ tz }}" {{ 'selected' if settings.get('timezone') == tz }}>{{ tz }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="form-grid-2">
+      <label class="field"><span>E-mail поддержки</span><input class="input" type="email" name="support_email" value="{{ settings.get('support_email') }}" placeholder="support@example.com"></label>
+      <label class="field"><span>Ссылка на поддержку (Telegram и т.п.)</span><input class="input" type="url" name="support_telegram" value="{{ settings.get('support_telegram') }}" placeholder="https://t.me/..."></label>
+    </div>
+    <label class="field"><span>Объявление на сайте</span><textarea class="input textarea" name="announcement" rows="2" maxlength="300" placeholder="Например: сегодня скидка 20% на годовые тарифы">{{ settings.get('announcement') }}</textarea></label>
+    <div class="form-grid-2">
+      <label class="checkbox checkbox-card"><input type="checkbox" name="registration_enabled" {{ 'checked' if settings.get('registration_enabled') == '1' }}><span><strong>Регистрация открыта</strong><small>Новые пользователи могут создавать аккаунты</small></span></label>
+      <label class="checkbox checkbox-card"><input type="checkbox" name="maintenance_mode" {{ 'checked' if settings.get('maintenance_mode') == '1' }}><span><strong>Режим обслуживания</strong><small>Сайт закрыт для всех, кроме админов</small></span></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
+  </form>
+{% elif tab == 'payments' %}
+  <form method="post" action="{{ url_for('admin.settings', tab='payments') }}" class="form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="payments">
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('wallet', 18) }} Внутренний баланс и ручная оплата</h3></div>
+      <div class="form-grid-2">
+        <label class="checkbox checkbox-card"><input type="checkbox" name="balance_enabled" {{ 'checked' if settings.get('balance_enabled') == '1' }}><span><strong>Оплата с баланса</strong><small>Мгновенная оплата тарифов</small></span></label>
+        <label class="checkbox checkbox-card"><input type="checkbox" name="manual_enabled" {{ 'checked' if settings.get('manual_enabled') == '1' }}><span><strong>Ручной перевод</strong><small>Оплата по реквизитам с подтверждением</small></span></label>
+      </div>
+      <label class="field"><span>Реквизиты и инструкция</span><textarea class="input textarea" name="manual_details" rows="5">{{ settings.get('manual_details') }}</textarea><span class="field-hint">Доступны подстановки: <code>{amount}</code>, <code>{order_id}</code>, <code>{email}</code>.</span></label>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('card', 18) }} ЮKassa</h3><label class="switch"><input type="checkbox" name="yookassa_enabled" {{ 'checked' if settings.get('yookassa_enabled') == '1' }}><span></span></label></div>
+      <div class="form-grid-2">
+        <label class="field"><span>Shop ID</span><input class="input" type="text" name="yookassa_shop_id" value="{{ settings.get('yookassa_shop_id') }}"></label>
+        <label class="field"><span>Секретный ключ</span><input class="input" type="password" name="yookassa_secret_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('yookassa_secret_key') else 'Не задан' }}" autocomplete="off"></label>
+      </div>
+      <label class="checkbox"><input type="checkbox" name="yookassa_receipts" {{ 'checked' if settings.get('yookassa_receipts') == '1' }}><span>Формировать чек (54-ФЗ) на e-mail клиента</span></label>
+      <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/yookassa</code> — укажите этот адрес в личном кабинете ЮKassa (событие payment.succeeded).</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('coin', 18) }} CryptoBot</h3><label class="switch"><input type="checkbox" name="cryptobot_enabled" {{ 'checked' if settings.get('cryptobot_enabled') == '1' }}><span></span></label></div>
+      <label class="field"><span>API-токен Crypto Pay</span><input class="input" type="password" name="cryptobot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('cryptobot_token') else 'Не задан' }}" autocomplete="off"></label>
+      <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/cryptobot</code> — включите в настройках приложения Crypto Pay.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('coin', 18) }} Heleket</h3><label class="switch"><input type="checkbox" name="heleket_enabled" {{ 'checked' if settings.get('heleket_enabled') == '1' }}><span></span></label></div>
+      <div class="form-grid-2">
+        <label class="field"><span>Merchant ID</span><input class="input" type="text" name="heleket_merchant_id" value="{{ settings.get('heleket_merchant_id') }}"></label>
+        <label class="field"><span>API-ключ</span><input class="input" type="password" name="heleket_api_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('heleket_api_key') else 'Не задан' }}" autocomplete="off"></label>
+      </div>
+      <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/heleket</code></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('qr', 18) }} Platega</h3><label class="switch"><input type="checkbox" name="platega_enabled" {{ 'checked' if settings.get('platega_enabled') == '1' }}><span></span></label></div>
+      <div class="form-grid-2">
+        <label class="field"><span>Merchant ID</span><input class="input" type="text" name="platega_merchant_id" value="{{ settings.get('platega_merchant_id') }}"></label>
+        <label class="field"><span>API-ключ (X-Secret)</span><input class="input" type="password" name="platega_api_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('platega_api_key') else 'Не задан' }}" autocomplete="off"></label>
+      </div>
+      <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/platega</code></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('refresh', 18) }} Курс для криптовалют</h3></div>
+      <label class="field"><span>Резервный курс USDT/RUB</span><input class="input" type="number" name="usdt_rub_rate" value="{{ settings.get('usdt_rub_rate') }}" min="1" step="0.01" placeholder="90"><span class="field-hint">Используется, если не удалось получить курс с CoinGecko. Пусто — 90 ₽.</span></label>
+    </div>
+
+    <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">{{ icon('check', 16) }} Сохранить настройки оплаты</button></div>
+  </form>
+{% elif tab == 'content' %}
+  <form method="post" action="{{ url_for('admin.settings', tab='content') }}" class="panel form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="content">
+    <div class="panel-head"><h3>{{ icon('edit', 18) }} Главная страница</h3></div>
+    <label class="field"><span>Заголовок hero</span><input class="input" type="text" name="hero_title" value="{{ settings.get('hero_title') }}" maxlength="120"><span class="field-hint">Последнее слово выделяется градиентом.</span></label>
+    <label class="field"><span>Подзаголовок</span><textarea class="input textarea" name="hero_subtitle" rows="3" maxlength="400">{{ settings.get('hero_subtitle') }}</textarea></label>
+    <div class="form-grid-2">
+      <label class="field"><span>Условия использования</span><textarea class="input textarea" name="terms_text" rows="14">{{ settings.get('terms_text') }}</textarea></label>
+      <label class="field"><span>Политика конфиденциальности</span><textarea class="input textarea" name="privacy_text" rows="14">{{ settings.get('privacy_text') }}</textarea></label>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
+  </form>
+{% else %}
+  <form method="post" action="{{ url_for('admin.settings', tab='referral') }}" class="panel form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="referral">
+    <div class="panel-head"><h3>{{ icon('gift', 18) }} Реферальная программа</h3></div>
+    <label class="checkbox checkbox-card"><input type="checkbox" name="referrals_enabled" {{ 'checked' if settings.get('referrals_enabled') == '1' }}><span><strong>Включить реферальную программу</strong><small>Пользователи получают ссылку и процент с покупок приглашённых</small></span></label>
+    <label class="field"><span>Процент вознаграждения</span><input class="input" type="number" name="referral_percent" value="{{ settings.get('referral_percent') }}" min="0" max="100" step="0.5"><span class="field-hint">Начисляется на баланс пригласившего после успешной покупки.</span></label>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
+  </form>
+{% endif %}
+
+{% if tab == 'payments' and payment_methods %}
+  <div class="panel">
+    <div class="panel-head"><h3>Доступно клиентам сейчас</h3></div>
+    <div class="available-methods">
+      {% for method in payment_methods %}
+        <span class="available-method">{{ icon(method.icon, 15) }} {{ method.name }}</span>
+      {% endfor %}
+    </div>
+    <p class="field-hint">Если ни один способ не включён, оформление заказа будет недоступно.</p>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Заказ {{ order.public_id }}{% endblock %}
+{% block page_title %}Заказ {{ order.public_id }}{% endblock %}
+{% block page_subtitle %}{{ order.created_at|dt }} · {{ order.user_email }}{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.orders') }}">{{ icon('arrow-left', 15) }} К заказам</a>
+{% endblock %}
+
+{% block content %}
+<div class="order-admin-head">
+  <div class="status-banner status-{{ order.status|status_badge }}">
+    <span class="status-banner-icon">{% if order.status == 'completed' %}{{ icon('check', 22) }}{% elif order.status == 'failed' %}{{ icon('alert', 22) }}{% else %}{{ icon('clock', 22) }}{% endif %}</span>
+    <div class="status-banner-text"><h2>{{ order.status|status }}</h2><p>{{ order.error or ('Подписка выдана' if order.status == 'completed' else 'Обработайте заказ вручную при необходимости') }}</p></div>
+    <span class="order-amount">{{ order.total|money }}</span>
+  </div>
+  <div class="order-admin-actions">
+    {% if order.status in ['created', 'awaiting_payment', 'awaiting_confirmation'] %}
+      <form method="post" action="{{ url_for('admin.order_mark_paid', order_id=order.id) }}" data-confirm="Подтвердить оплату и выдать подписку?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Подтвердить оплату</button>
+      </form>
+    {% endif %}
+    {% if order.status in ['failed', 'paid'] %}
+      <form method="post" action="{{ url_for('admin.order_retry', order_id=order.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Повторить выдачу</button>
+      </form>
+    {% endif %}
+    {% if order.status in ['created', 'awaiting_payment', 'awaiting_confirmation'] %}
+      <form method="post" action="{{ url_for('admin.order_cancel', order_id=order.id) }}" data-confirm="Отменить заказ?">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost" type="submit">Отменить</button>
+      </form>
+    {% endif %}
+    <a class="btn btn-ghost" href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ icon('user', 15) }} Пользователь</a>
+  </div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel">
+    <div class="panel-head"><h3>Информация</h3></div>
+    <dl class="info-list info-list-wide">
+      <div><dt>Номер</dt><dd class="mono">{{ order.public_id }}</dd></div>
+      <div><dt>Пользователь</dt><dd><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a></dd></div>
+      <div><dt>Тип</dt><dd>{{ 'Покупка' if order.kind == 'purchase' else 'Пополнение' }}</dd></div>
+      <div><dt>Тариф</dt><dd>{{ order.plan_name or '—' }}</dd></div>
+      <div><dt>Сервер</dt><dd>{{ order.host_name or '—' }}</dd></div>
+      <div><dt>Срок</dt><dd>{{ order.months }} мес.</dd></div>
+      <div><dt>Сумма</dt><dd>{{ order.amount|money }}</dd></div>
+      <div><dt>Скидка</dt><dd>{{ order.discount|money }}{% if order.promo_code %} · {{ order.promo_code }}{% endif %}</dd></div>
+      <div><dt>Итого</dt><dd><strong>{{ order.total|money }}</strong></dd></div>
+      <div><dt>Способ</dt><dd>{{ order.payment_method|method }}</dd></div>
+      <div><dt>Payment ID</dt><dd class="mono small">{{ order.payment_id or '—' }}</dd></div>
+      <div><dt>Чек на e-mail</dt><dd>{{ order.email or '—' }}</dd></div>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h3>История</h3></div>
+    <ol class="timeline">
+      <li class="done"><span></span><div><strong>Создан</strong><small>{{ order.created_at|dt }}</small></div></li>
+      <li class="{{ 'done' if order.paid_at }}"><span></span><div><strong>Оплачен</strong><small>{{ order.paid_at|dt if order.paid_at else '—' }}</small></div></li>
+      <li class="{{ 'done' if order.completed_at }}"><span></span><div><strong>Выдан</strong><small>{{ order.completed_at|dt if order.completed_at else '—' }}</small></div></li>
+    </ol>
+    {% if order.error %}
+      <div class="callout callout-danger">{{ icon('alert', 18) }}<div><strong>Ошибка</strong><span>{{ order.error }}</span></div></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if key %}
+  <div class="panel">
+    <div class="panel-head"><h3>{{ icon('key', 18) }} Выданная подписка</h3></div>
+    <div class="success-key">
+      <span class="host-flag big">{{ key.flag }}</span>
+      <div><strong>{{ key.host_name }}</strong><span class="mono small">{{ key.email }}</span><span>до {{ key.expiry_at|dt }}</span></div>
+      <a class="btn btn-soft" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 15) }} Открыть</a>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

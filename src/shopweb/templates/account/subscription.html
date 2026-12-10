@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Подписка {{ key.host_name }} — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('account.subscriptions') }}">Мои подписки</a> {{ icon('chevron-left', 12) }} <span>{{ key.host_name }}</span></div>
+    <div class="account-top">
+      <div>
+        <div class="key-title-row">
+          <span class="host-flag big">{{ key.flag }}</span>
+          <div>
+            <h1>{{ key.host_name }}</h1>
+            <p>{{ key.server_label or 'VPN-сервер' }} · {{ key.email }}</p>
+          </div>
+          <span class="status-pill {{ 'status-success' if key.is_active else 'status-muted' }}"><i></i> {{ 'Активна' if key.is_active else 'Истекла' }}</span>
+        </div>
+      </div>
+      <a class="btn btn-ghost" href="{{ url_for('account.subscriptions') }}">{{ icon('arrow-left', 16) }} Все подписки</a>
+    </div>
+
+    <div class="subscription-layout">
+      <div class="subscription-main">
+        <div class="card connection-card-lg">
+          <div class="card-head">
+            <h3>{{ icon('link', 18) }} Ссылка подписки</h3>
+            <span class="badge badge-success">Готова к использованию</span>
+          </div>
+          {% if link %}
+            <div class="copy-row big">
+              <input class="input mono" readonly value="{{ link }}" data-copy-value>
+              <button class="btn btn-primary" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
+            </div>
+            <p class="field-hint">Вставьте ссылку в приложение или отсканируйте QR-код. Обновление серверов происходит автоматически.</p>
+            <div class="app-links">
+              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
+                <span class="app-icon">H</span>
+                <span><strong>Happ</strong><small>iOS · Android · macOS</small></span>
+                {{ icon('external', 14) }}
+              </a>
+              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
+                <span class="app-icon">V</span>
+                <span><strong>v2rayTun</strong><small>iOS · Android · Windows</small></span>
+                {{ icon('external', 14) }}
+              </a>
+              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
+                <span class="app-icon">S</span>
+                <span><strong>Streisand</strong><small>iOS · macOS</small></span>
+                {{ icon('external', 14) }}
+              </a>
+            </div>
+          {% else %}
+            <div class="callout callout-warning">
+              {{ icon('alert', 18) }}
+              <div><strong>Ссылка ещё не готова</strong><span>Администратору нужно указать базу подписки в настройках сервера. Обратитесь в поддержку.</span></div>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>{{ icon('qr', 18) }} QR-код для быстрого подключения</h3></div>
+          <div class="qr-block">
+            {% if link %}
+              <img class="qr-image" src="{{ url_for('account.subscription_qr', key_id=key.id) }}" alt="QR-код подписки" width="196" height="196">
+              <div>
+                <strong>Отсканируйте камерой телефона</strong>
+                <p>Или откройте приложение и выберите «Добавить подписку» → «Сканировать QR».</p>
+                <a class="btn btn-soft btn-sm" href="{{ url_for('account.subscription_qr', key_id=key.id) }}" download="subscription-qr.png">{{ icon('download', 15) }} Скачать QR</a>
+              </div>
+            {% else %}
+              <p class="muted">QR-код появится после настройки ссылки.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card" id="extend">
+          <div class="card-head">
+            <h3>{{ icon('refresh', 18) }} Продлить подписку</h3>
+            <span class="muted small">Срок добавится к текущему</span>
+          </div>
+          {% if is_owner %}
+            {% if plans %}
+              <div class="extend-grid">
+                {% for plan in plans %}
+                  <a class="extend-option" href="{{ url_for('account.checkout', plan_id=plan.id, key_id=key.id) }}">
+                    <span class="extend-months">{{ plan.months }} мес.</span>
+                    <span class="extend-price">{{ plan.price|money }}</span>
+                    <span class="extend-action">Продлить {{ icon('arrow-right', 14) }}</span>
+                  </a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="muted">Для этого сервера пока нет тарифов продления.</p>
+            {% endif %}
+          {% else %}
+            <p class="muted">Это подписка другого пользователя. Продление доступно её владельцу.</p>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>{{ icon('info', 18) }} Как подключиться</h3></div>
+          <div class="howto-steps">
+            <div class="howto-step">
+              <span class="howto-num">1</span>
+              <div><strong>Установите приложение</strong><p>Happ, v2rayTun или Streisand — любое из перечисленных выше.</p></div>
+            </div>
+            <div class="howto-step">
+              <span class="howto-num">2</span>
+              <div><strong>Добавьте подписку</strong><p>Нажмите «+» и выберите «Из буфера обмена» или отсканируйте QR.</p></div>
+            </div>
+            <div class="howto-step">
+              <span class="howto-num">3</span>
+              <div><strong>Подключитесь</strong><p>Выберите сервер и нажмите «Подключиться». Готово!</p></div>
+            </div>
+          </div>
+          {% if settings.get('support_telegram') %}
+            <a class="muted-link" href="{{ settings.get('support_telegram') }}" target="_blank" rel="noopener">Нужна помощь? Напишите нам {{ icon('external', 13) }}</a>
+          {% else %}
+            <a class="muted-link" href="{{ url_for('account.support') }}">Нужна помощь? Откройте обращение в поддержку</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <aside class="subscription-side">
+        <div class="card info-card">
+          <h3>Информация</h3>
+          <dl class="info-list">
+            <div><dt>Сервер</dt><dd>{{ key.host_name }}</dd></div>
+            <div><dt>Локация</dt><dd>{{ key.server_label or '—' }}</dd></div>
+            <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
+            <div><dt>Осталось</dt><dd>{{ key.days_left }} дн.</dd></div>
+            <div><dt>Идентификатор</dt><dd class="mono small">{{ key.email }}</dd></div>
+            <div><dt>Создана</dt><dd>{{ key.created_at|dt }}</dd></div>
+          </dl>
+        </div>
+        <div class="card tip-card">
+          {{ icon('zap', 20) }}
+          <h3>Совет</h3>
+          <p>Сохраните ссылку подписки в надёжном месте. По ней можно восстановить доступ на новом устройстве.</p>
+        </div>
+        {% if is_admin %}
+          <div class="card">
+            <h3>Администратор</h3>
+            <p class="muted small">Вы можете управлять этим ключом в админ-панели.</p>
+            <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.keys', q=key.email) }}">Открыть в админке</a>
+          </div>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% from "macros/icons.html" import icon %}
+{% macro plan_card(plan, group, featured=false) -%}
+<article class="plan-card {{ 'is-featured' if featured else '' }}">
+  {% if plan.badge %}
+    <span class="plan-badge">{{ plan.badge }}</span>
+  {% elif featured %}
+    <span class="plan-badge">Выбор клиентов</span>
+  {% endif %}
+  <div class="plan-top">
+    <div class="plan-name">{{ plan.name }}</div>
+    <div class="plan-months">{{ plan.months }} {{ 'месяц' if plan.months == 1 else ('месяца' if plan.months in [2,3,4] else 'месяцев') }}</div>
+  </div>
+  <div class="plan-price">
+    <span class="price-now">{{ plan.price|money }}</span>
+    {% if plan.old_price and plan.old_price > plan.price %}
+      <span class="price-old">{{ plan.old_price|money }}</span>
+    {% endif %}
+  </div>
+  <div class="plan-per-month">
+    {% if plan.discount_percent %}<span class="save">{{ '−' ~ plan.discount_percent ~ '%' }}</span>{% endif %}
+    {{ plan.per_month|money }} / мес
+  </div>
+  <ul class="plan-features">
+    {% set feature_list = plan.features|features %}
+    {% if feature_list %}
+      {% for feature in feature_list[:6] %}
+        <li>{{ icon('check', 15) }} <span>{{ feature }}</span></li>
+      {% endfor %}
+    {% else %}
+      <li>{{ icon('check', 15) }} <span>Срок подписки {{ plan.months }} мес.</span></li>
+      <li>{{ icon('check', 15) }} <span>Сервер: {{ group.host_name }}</span></li>
+      <li>{{ icon('check', 15) }} <span>Все популярные протоколы</span></li>
+      <li>{{ icon('check', 15) }} <span>Поддержка в личном кабинете</span></li>
+    {% endif %}
+  </ul>
+  <a class="btn {{ 'btn-primary' if featured else 'btn-soft' }} btn-block plan-cta"
+     href="{% if current_user %}{{ url_for('account.checkout', plan_id=plan.id) }}{% else %}{{ url_for('auth.register', next=url_for('account.checkout', plan_id=plan.id)) }}{% endif %}">
+    Выбрать тариф {{ icon('arrow-right', 16) }}
+  </a>
+  <div class="plan-note">{{ icon('lock', 13) }} Мгновенная выдача после оплаты</div>
+</article>
+{%- endmacro %}

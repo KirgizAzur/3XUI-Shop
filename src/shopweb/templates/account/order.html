@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Заказ {{ order.public_id }} — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('account.dashboard') }}">Личный кабинет</a> {{ icon('chevron-left', 12) }} <span>Заказ</span></div>
+
+    <div class="order-layout" data-order-poll data-status-url="{{ url_for('account.order_status', public_id=order.public_id) }}">
+      <div class="order-main">
+        <div class="status-banner status-{{ order.status|status_badge }}">
+          <span class="status-banner-icon">
+            {% if order.status == 'completed' %}{{ icon('check', 24) }}
+            {% elif order.status in ['failed', 'cancelled'] %}{{ icon('alert', 24) }}
+            {% else %}{{ icon('clock', 24) }}{% endif %}
+          </span>
+          <div class="status-banner-text">
+            <h1>{{ order.status|status }}</h1>
+            <p>
+              {% if order.status == 'completed' %}
+                Оплата получена, подписка активна.
+              {% elif order.status == 'failed' %}
+                {{ order.error or 'Не удалось выдать подписку. Напишите в поддержку — мы поможем.' }}
+              {% elif order.status == 'awaiting_confirmation' %}
+                Вы отметили оплату. Администратор проверит платёж и активирует подписку.
+              {% elif order.status == 'cancelled' %}
+                Заказ отменён.
+              {% elif order.status == 'created' and order.payment_method != 'manual' %}
+                Перейдите к оплате. После подтверждения подписка активируется автоматически.
+              {% else %}
+                Ожидаем поступление оплаты.
+              {% endif %}
+            </p>
+          </div>
+          <span class="order-amount">{{ order.total|money }}</span>
+        </div>
+
+        {% if order.status == 'completed' and key %}
+          <div class="card success-card">
+            <div class="card-head"><h3>{{ icon('key', 18) }} Ваша подписка готова</h3></div>
+            <div class="success-key">
+              <span class="host-flag big">{{ key.flag }}</span>
+              <div>
+                <strong>{{ key.host_name }}</strong>
+                <span>Действует до {{ key.expiry_at|dt }}</span>
+              </div>
+              <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть подписку {{ icon('arrow-right', 15) }}</a>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if order.status in ['created', 'awaiting_payment'] and order.payment_method != 'manual' and order.payment_url and is_owner %}
+          <div class="card pay-now-card">
+            <div>
+              <h3>Оплата не завершена</h3>
+              <p>Если вы уже оплатили, нажмите «Проверить оплату». Платёж может занять до минуты.</p>
+            </div>
+            <div class="pay-now-actions">
+              <a class="btn btn-primary btn-lg" href="{{ order.payment_url }}" target="_blank" rel="noopener">Перейти к оплате {{ icon('external', 16) }}</a>
+              <form method="post" action="{{ url_for('account.order_check', public_id=order.public_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost" type="submit">{{ icon('refresh', 16) }} Проверить оплату</button>
+              </form>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if order.payment_method == 'manual' and order.status in ['created', 'awaiting_payment', 'awaiting_confirmation'] and is_owner %}
+          <div class="card manual-card">
+            <div class="card-head"><h3>{{ icon('manual', 18) }} Реквизиты для перевода</h3><span class="badge badge-warning">Ручное подтверждение</span></div>
+            <pre class="manual-details">{{ manual_details }}</pre>
+            <div class="manual-actions">
+              {% if order.status == 'awaiting_confirmation' %}
+                <span class="status-inline">{{ icon('clock', 16) }} Ожидает проверки администратором</span>
+              {% else %}
+                <form method="post" action="{{ url_for('account.order_i_paid', public_id=order.public_id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Я оплатил</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('account.order_cancel', public_id=order.public_id) }}" data-confirm="Отменить заказ?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Отменить</button>
+              </form>
+            </div>
+            <p class="field-hint">Обычно подтверждение занимает до 30 минут в рабочее время.</p>
+          </div>
+        {% endif %}
+
+        <div class="card">
+          <div class="card-head"><h3>Детали заказа</h3></div>
+          <dl class="info-list info-list-wide">
+            <div><dt>Номер заказа</dt><dd class="mono">{{ order.public_id }}</dd></div>
+            <div><dt>Создан</dt><dd>{{ order.created_at|dt }}</dd></div>
+            <div><dt>Тип</dt><dd>{{ 'Покупка подписки' if order.kind == 'purchase' else 'Пополнение баланса' }}</dd></div>
+            {% if order.plan_name %}<div><dt>Тариф</dt><dd>{{ order.plan_name }}</dd></div>{% endif %}
+            {% if order.host_name %}<div><dt>Сервер</dt><dd>{{ order.host_name }}</dd></div>{% endif %}
+            <div><dt>Способ оплаты</dt><dd>{{ order.payment_method|method }}</dd></div>
+            <div><dt>Сумма</dt><dd>{{ order.amount|money }}</dd></div>
+            {% if order.discount %}<div><dt>Скидка</dt><dd>−{{ order.discount|money }}{% if order.promo_code %} ({{ order.promo_code }}){% endif %}</dd></div>{% endif %}
+            <div><dt>Итого</dt><dd><strong>{{ order.total|money }}</strong></dd></div>
+            {% if order.paid_at %}<div><dt>Оплачен</dt><dd>{{ order.paid_at|dt }}</dd></div>{% endif %}
+          </dl>
+        </div>
+
+        {% if order.status == 'completed' and order.kind == 'topup' %}
+          <div class="callout callout-success">{{ icon('check', 18) }}<div><strong>Баланс пополнен на {{ order.total|money }}</strong><span>Можете оплачивать подписки с баланса.</span></div><a class="btn btn-soft btn-sm" href="{{ url_for('public.tariffs') }}">К тарифам</a></div>
+        {% endif %}
+      </div>
+
+      <aside class="order-side">
+        <div class="card timeline-card">
+          <h3>Статус заказа</h3>
+          <ol class="timeline">
+            <li class="done"><span></span><div><strong>Заказ создан</strong><small>{{ order.created_at|dt }}</small></div></li>
+            <li class="{{ 'done' if order.paid_at }}"><span></span><div><strong>Оплата получена</strong><small>{{ order.paid_at|dt if order.paid_at else 'Ожидается' }}</small></div></li>
+            <li class="{{ 'done' if order.status == 'completed' }}"><span></span><div><strong>Подписка выдана</strong><small>{{ order.completed_at|dt if order.completed_at else 'После оплаты' }}</small></div></li>
+          </ol>
+          {% if order.status in ['created', 'awaiting_payment', 'awaiting_confirmation', 'paid', 'provisioning'] %}
+            <div class="poll-note">{{ icon('refresh', 14) }} Статус обновляется автоматически</div>
+          {% endif %}
+        </div>
+        <div class="card support-mini">
+          {{ icon('chat', 20) }}
+          <h3>Возник вопрос?</h3>
+          <p>Поможем с оплатой и подключением.</p>
+          <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('account.support') }}">Написать в поддержку</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

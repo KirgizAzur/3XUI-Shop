@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Поддержка — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>Поддержка</h1>
+        <p>Обычно отвечаем в течение 15 минут в рабочее время.</p>
+      </div>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    <div class="support-layout">
+      <div class="card">
+        <div class="card-head"><h3>Мои обращения</h3><span class="muted small">{{ tickets|length }} всего</span></div>
+        {% if tickets %}
+          <div class="ticket-list">
+            {% for ticket in tickets %}
+              <a class="ticket-row" href="{{ url_for('account.ticket', ticket_id=ticket.id) }}">
+                <span class="ticket-icon">{{ icon('chat', 18) }}</span>
+                <span class="ticket-main">
+                  <strong>{{ ticket.subject }}</strong>
+                  <small>{{ ticket.created_at|dt }} · {{ ticket.messages }} сообщ.</small>
+                </span>
+                <span class="badge badge-{{ 'success' if ticket.status == 'answered' else ('muted' if ticket.status == 'closed' else 'info') }}">
+                  {{ 'Есть ответ' if ticket.status == 'answered' else ('Закрыт' if ticket.status == 'closed' else 'Открыт') }}
+                </span>
+                {{ icon('arrow-right', 15) }}
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-inline">Обращений пока нет. Если нужна помощь — создайте первое.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('plus', 18) }} Новое обращение</h3></div>
+        <form method="post" action="{{ url_for('account.support_new') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field">
+            <span>Тема</span>
+            <input class="input" type="text" name="subject" required maxlength="200" placeholder="Например: не подключается приложение">
+          </label>
+          <label class="field">
+            <span>Описание</span>
+            <textarea class="input textarea" name="body" required maxlength="5000" rows="6" placeholder="Опишите проблему: устройство, приложение, что происходит. Если оплата — укажите номер заказа."></textarea>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">{{ icon('send', 16) }} Отправить</button>
+        </form>
+        <p class="field-hint">Не отправляйте пароли и данные карт в поддержку.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

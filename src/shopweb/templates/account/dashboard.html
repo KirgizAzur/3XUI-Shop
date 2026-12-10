@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Личный кабинет — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>Привет, {{ user.name or user.email.split('@')[0] }}!</h1>
+        <p>Здесь всё для управления подпиской и оплатой.</p>
+      </div>
+      <div class="account-balance">
+        <span>Баланс</span>
+        <strong>{{ user.balance|money }}</strong>
+        <a href="{{ url_for('account.balance') }}">Пополнить {{ icon('plus', 14) }}</a>
+      </div>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    {% if request.args.get('welcome') %}
+      <div class="callout callout-success">
+        {{ icon('sparkles', 20) }}
+        <div><strong>Добро пожаловать!</strong><span>Выберите тариф — подписка активируется сразу после оплаты.</span></div>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('public.tariffs') }}">К тарифам</a>
+      </div>
+    {% endif %}
+
+    {% if is_admin %}
+      <div class="callout">
+        {{ icon('shield', 20) }}
+        <div><strong>Вы администратор</strong><span>Управляйте серверами, тарифами и заказами в панели.</span></div>
+        <a class="btn btn-soft btn-sm" href="{{ url_for('admin.dashboard') }}">Открыть админ-панель</a>
+      </div>
+    {% endif %}
+
+    <div class="metric-grid metric-grid-4">
+      <div class="metric-card">
+        <span class="metric-icon">{{ icon('key', 18) }}</span>
+        <div><strong>{{ active_keys|length }}</strong><span>активных подписок</span></div>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">{{ icon('clock', 18) }}</span>
+        <div>
+          <strong>{% if nearest %}{{ nearest.days_left }} дн.{% else %}—{% endif %}</strong>
+          <span>до окончания</span>
+        </div>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">{{ icon('wallet', 18) }}</span>
+        <div><strong>{{ user.balance|money }}</strong><span>на балансе</span></div>
+      </div>
+      <div class="metric-card">
+        <span class="metric-icon">{{ icon('receipt', 18) }}</span>
+        <div><strong>{{ spent|money }}</strong><span>всего оплачено</span></div>
+      </div>
+    </div>
+
+    <div class="account-grid">
+      <div class="account-main">
+        {% if nearest %}
+          <div class="card subscription-hero">
+            <div class="sub-hero-head">
+              <div class="sub-hero-title">
+                <span class="host-flag big">{{ nearest.flag }}</span>
+                <div>
+                  <span class="sub-label">Ваша подписка</span>
+                  <h2>{{ nearest.host_name }}</h2>
+                  <span class="sub-server">{{ nearest.server_label or 'Высокоскоростной сервер' }}</span>
+                </div>
+              </div>
+              <span class="status-pill status-success"><i></i> Активна</span>
+            </div>
+            <div class="sub-progress">
+              <div class="sub-progress-info">
+                <span>Осталось {{ nearest.days_left }} дн.</span>
+                <span>до {{ nearest.expiry_at|dt }}</span>
+              </div>
+              <div class="progress"><i style="width: {{ nearest.progress }}%"></i></div>
+            </div>
+            <div class="sub-hero-actions">
+              <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=nearest.id) }}">{{ icon('link', 16) }} Открыть подписку</a>
+              <a class="btn btn-ghost" href="{{ url_for('account.subscription', key_id=nearest.id) }}">Продлить</a>
+            </div>
+          </div>
+        {% else %}
+          <div class="card empty-card">
+            <span class="empty-icon">{{ icon('shield', 30) }}</span>
+            <h2>Подписка ещё не оформлена</h2>
+            <p>Выберите тариф — мы автоматически создадим ключ и покажем ссылку для подключения.</p>
+            <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 16) }}</a>
+            <span class="empty-hint">Оплата картой, СБП, криптовалютой или с баланса</span>
+          </div>
+        {% endif %}
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Последние заказы</h3>
+            <a class="muted-link" href="{{ url_for('account.transactions') }}">Все транзакции</a>
+          </div>
+          {% if orders %}
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Заказ</th><th>Тариф</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                  {% for order in orders %}
+                    <tr>
+                      <td><a class="mono" href="{{ url_for('account.order', public_id=order.public_id) }}">{{ order.public_id }}</a><br><span class="muted small">{{ order.created_at|dt }}</span></td>
+                      <td>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}</td>
+                      <td>{{ order.total|money }}</td>
+                      <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+                      <td><a class="icon-link" href="{{ url_for('account.order', public_id=order.public_id) }}" aria-label="Открыть заказ">{{ icon('arrow-right', 16) }}</a></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="empty-inline">Заказов пока нет. <a href="{{ url_for('public.tariffs') }}">Выбрать тариф</a></div>
+          {% endif %}
+        </div>
+      </div>
+
+      <aside class="account-side">
+        <div class="card quick-card">
+          <h3>Быстрые действия</h3>
+          <a class="quick-link" href="{{ url_for('public.tariffs') }}">
+            <span class="quick-icon">{{ icon('plus', 17) }}</span>
+            <span><strong>Купить подписку</strong><small>Все серверы и тарифы</small></span>
+            {{ icon('arrow-right', 15) }}
+          </a>
+          <a class="quick-link" href="{{ url_for('account.balance') }}">
+            <span class="quick-icon">{{ icon('wallet', 17) }}</span>
+            <span><strong>Пополнить баланс</strong><small>От {{ topup_min|money }}</small></span>
+            {{ icon('arrow-right', 15) }}
+          </a>
+          <a class="quick-link" href="{{ url_for('account.support') }}">
+            <span class="quick-icon">{{ icon('chat', 17) }}</span>
+            <span><strong>Написать в поддержку</strong><small>Ответим в кабинете</small></span>
+            {{ icon('arrow-right', 15) }}
+          </a>
+        </div>
+
+        {% if settings.get('referrals_enabled') == '1' and user.referral_code %}
+          <div class="card referral-mini">
+            <span class="quick-icon">{{ icon('gift', 18) }}</span>
+            <h3>Приглашайте друзей</h3>
+            <p>Получайте {{ settings.get('referral_percent') or 10 }}% с каждой их покупки на баланс.</p>
+            <div class="copy-row">
+              <input class="input" readonly value="{{ url_for('auth.register', ref=user.referral_code, _external=True) }}" data-copy-value>
+              <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev">{{ icon('copy', 15) }}</button>
+            </div>
+            <a class="muted-link" href="{{ url_for('account.referrals') }}">Статистика приглашений</a>
+          </div>
+        {% endif %}
+
+        <div class="card support-mini">
+          <span class="quick-icon">{{ icon('chat', 18) }}</span>
+          <h3>Нужна помощь?</h3>
+          <p>Поможем с настройкой приложения, оплатой и продлением.</p>
+          <a class="btn btn-soft btn-block btn-sm" href="{{ url_for('account.support') }}">Открыть поддержку</a>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

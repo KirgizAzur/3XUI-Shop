@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/plans.html" import plan_card %}
+
+{% block title %}Тарифы — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>Тарифы</span></div>
+    <div class="page-hero-grid">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Оплата на сайте</div>
+        <h1>Тарифы и подписки</h1>
+        <p>Выберите срок и сервер. Один ключ объединяет все локации и протоколы, а продление сохраняет доступ без перенастройки.</p>
+      </div>
+      <div class="page-hero-points">
+        <span>{{ icon('check', 15) }} Мгновенная активация</span>
+        <span>{{ icon('check', 15) }} Без Telegram</span>
+        <span>{{ icon('check', 15) }} Помощь с настройкой</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    {% if groups %}
+      <div class="filter-row">
+        <a class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
+        {% for group in groups %}
+          <a class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
+             href="{{ url_for('public.tariffs', host=group.host_id) }}">
+            {{ group.flag }} {{ group.host_name }}
+          </a>
+        {% endfor %}
+      </div>
+
+      {% for group in groups %}
+        {% if not selected_host or selected_host == group.host_id %}
+          <div class="host-group">
+            <div class="host-head">
+              <span class="host-flag">{{ group.flag }}</span>
+              <div>
+                <strong>{{ group.host_name }}</strong>
+                <span>{{ group.server_label or 'Высокоскоростной сервер' }}</span>
+              </div>
+              <span class="host-pill">Доступен</span>
+            </div>
+            <div class="plan-grid">
+              {% for plan in group.plans %}
+                {{ plan_card(plan, group, featured=(loop.index == 2 and group.plans|length >= 2)) }}
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endfor %}
+
+      <div class="tariff-foot">
+        {{ icon('info', 16) }}
+        <span>Цены указаны в рублях. Оплата картой, СБП, криптовалютой или с баланса. Чек приходит на e-mail.</span>
+      </div>
+    {% else %}
+      <div class="empty-state empty-large">
+        <span class="empty-icon">{{ icon('tag', 30) }}</span>
+        <h3>Тарифы пока не добавлены</h3>
+        <p>Вернитесь чуть позже или зарегистрируйтесь — мы сообщим о запуске.</p>
+        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Создать аккаунт</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="guarantee-grid">
+      <div class="guarantee-item">
+        <span class="feature-icon">{{ icon('refresh', 20) }}</span>
+        <div><strong>Продление без потерь</strong><span>Новый срок прибавляется к текущему.</span></div>
+      </div>
+      <div class="guarantee-item">
+        <span class="feature-icon">{{ icon('lock', 20) }}</span>
+        <div><strong>Безопасная оплата</strong><span>Данные карты не попадают на наш сервер.</span></div>
+      </div>
+      <div class="guarantee-item">
+        <span class="feature-icon">{{ icon('chat', 20) }}</span>
+        <div><strong>Поддержка 24/7</strong><span>Поможем с подключением и оплатой.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

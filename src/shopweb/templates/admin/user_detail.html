@@ -1,0 +1,127 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/ui.html" import pager %}
+
+{% block title %}{{ target.email }}{% endblock %}
+{% block page_title %}{{ target.name or target.email }}{% endblock %}
+{% block page_subtitle %}ID #{{ target.id }} · зарегистрирован {{ target.created_at|dt }}{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.users') }}">{{ icon('arrow-left', 15) }} Назад</a>
+{% endblock %}
+
+{% block content %}
+<div class="user-header card">
+  <span class="avatar lg">{{ (target.name or target.email)[0]|upper }}</span>
+  <div class="user-header-main">
+    <h2>{{ target.name or 'Без имени' }} {% if target.is_admin %}<span class="badge badge-accent">Администратор</span>{% endif %} {% if target.is_banned %}<span class="badge badge-danger">Заблокирован</span>{% endif %}</h2>
+    <a href="mailto:{{ target.email }}">{{ target.email }}</a>
+    <span class="muted small">Последний вход: {{ target.last_login_at|dt }}</span>
+  </div>
+  <div class="user-header-actions">
+    <form method="post" action="{{ url_for('admin.user_ban', user_id=target.id) }}" data-confirm="{{ 'Разблокировать пользователя?' if target.is_banned else 'Заблокировать пользователя?' }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm" type="submit">{{ icon('lock', 15) }} {{ 'Разблокировать' if target.is_banned else 'Заблокировать' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.user_admin', user_id=target.id) }}" data-confirm="Изменить права администратора?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm" type="submit">{{ icon('shield', 15) }} {{ 'Снять админа' if target.is_admin else 'Сделать админом' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.user_logout', user_id=target.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm" type="submit">{{ icon('logout', 15) }} Завершить сессии</button>
+    </form>
+  </div>
+</div>
+
+<div class="metric-grid metric-grid-4">
+  <div class="metric-card admin-metric"><span class="metric-icon">{{ icon('wallet', 18) }}</span><div><strong>{{ target.balance|money }}</strong><span>баланс</span></div></div>
+  <div class="metric-card admin-metric"><span class="metric-icon">{{ icon('key', 18) }}</span><div><strong>{{ keys|length }}</strong><span>подписок</span></div></div>
+  <div class="metric-card admin-metric"><span class="metric-icon">{{ icon('receipt', 18) }}</span><div><strong>{{ orders|selectattr('status','equalto','completed')|list|length }}</strong><span>оплаченных заказов</span></div></div>
+  <div class="metric-card admin-metric"><span class="metric-icon">{{ icon('gift', 18) }}</span><div><strong>{{ target.referral_balance|money }}</strong><span>реферальный доход</span></div></div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel">
+    <div class="panel-head"><h3>Изменить баланс</h3></div>
+    <form method="post" action="{{ url_for('admin.user_balance', user_id=target.id) }}" class="form-grid-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field"><span>Сумма (+ пополнить, − списать)</span><input class="input" type="number" name="amount" step="0.01" placeholder="500 или -200" required></label>
+      <label class="field"><span>Комментарий</span><input class="input" type="text" name="comment" maxlength="200" placeholder="Например: бонус"></label>
+      <button class="btn btn-primary" type="submit">Применить</button>
+    </form>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h3>Сбросить пароль</h3></div>
+    <form method="post" action="{{ url_for('admin.user_password', user_id=target.id) }}" class="form-grid-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field"><span>Новый пароль</span><input class="input" type="text" name="password" minlength="8" placeholder="Минимум 8 символов" required></label>
+      <button class="btn btn-soft" type="submit">Сменить пароль</button>
+    </form>
+    <p class="field-hint">Пароль будет показан здесь, поэтому передайте его пользователю безопасным способом.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Подписки</h3><a class="muted-link" href="{{ url_for('admin.keys', q=target.email) }}">Все подписки</a></div>
+  {% if keys %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Сервер</th><th>Email клиента</th><th>Действует до</th><th>Осталось</th><th></th></tr></thead>
+        <tbody>
+          {% for key in keys %}
+            <tr>
+              <td>{{ key.flag }} {{ key.host_name }}</td>
+              <td class="mono small">{{ key.email }}</td>
+              <td>{{ key.expiry_at|dt }}</td>
+              <td>{{ key.days_left }} дн.</td>
+              <td><a class="icon-link" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener" title="Открыть">{{ icon('external', 15) }}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-inline">У пользователя нет подписок.</div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Заказы</h3></div>
+  {% if orders %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Заказ</th><th>Тариф</th><th>Сумма</th><th>Статус</th><th>Дата</th><th></th></tr></thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td class="mono small">{{ order.public_id }}</td>
+              <td>{{ order.plan_name or ('Пополнение' if order.kind == 'topup' else '—') }}</td>
+              <td>{{ order.total|money }}</td>
+              <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+              <td>{{ order.created_at|dt }}</td>
+              <td><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-inline">Заказов нет.</div>
+  {% endif %}
+</div>
+
+{% if tickets %}
+  <div class="panel">
+    <div class="panel-head"><h3>Обращения</h3></div>
+    <div class="ticket-list">
+      {% for ticket in tickets %}
+        <a class="ticket-row" href="{{ url_for('admin.ticket_detail', ticket_id=ticket.id) }}">
+          <span class="ticket-icon">{{ icon('chat', 18) }}</span>
+          <span class="ticket-main"><strong>{{ ticket.subject }}</strong><small>{{ ticket.created_at|dt }}</small></span>
+          <span class="badge badge-{{ 'success' if ticket.status == 'answered' else ('muted' if ticket.status == 'closed' else 'info') }}">{{ ticket.status }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

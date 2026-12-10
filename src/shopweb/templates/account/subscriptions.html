@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Мои подписки — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>Мои подписки</h1>
+        <p>Ссылки для подключения, срок действия и продление.</p>
+      </div>
+      <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">{{ icon('plus', 16) }} Новая подписка</a>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    {% if keys %}
+      <div class="key-grid">
+        {% for key in keys %}
+          <article class="key-card {{ 'is-expired' if not key.is_active }}">
+            <div class="key-card-head">
+              <span class="host-flag">{{ key.flag }}</span>
+              <div class="key-card-title">
+                <strong>{{ key.host_name }}</strong>
+                <span>{{ key.server_label or 'VPN-сервер' }}</span>
+              </div>
+              <span class="status-pill {{ 'status-success' if key.is_active else 'status-muted' }}">
+                <i></i> {{ 'Активна' if key.is_active else 'Истекла' }}
+              </span>
+            </div>
+            <div class="key-meta">
+              <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
+              <div><span>Осталось</span><strong>{{ key.days_left }} дн.</strong></div>
+            </div>
+            <div class="progress"><i style="width: {{ key.progress }}%"></i></div>
+            <div class="key-link-row">
+              {% if key.link %}
+                <input class="input mono" readonly value="{{ key.link }}" data-copy-value>
+                <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev" aria-label="Скопировать">{{ icon('copy', 15) }}</button>
+              {% else %}
+                <span class="muted small">Ссылка появится после настройки сервера</span>
+              {% endif %}
+            </div>
+            <div class="key-card-actions">
+              <a class="btn btn-primary btn-sm" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть {{ icon('arrow-right', 14) }}</a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('account.subscription', key_id=key.id) }}#extend">Продлить</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state empty-large">
+        <span class="empty-icon">{{ icon('key', 30) }}</span>
+        <h3>У вас пока нет подписок</h3>
+        <p>Выберите тариф — ключ создастся автоматически после оплаты.</p>
+        <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 16) }}</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

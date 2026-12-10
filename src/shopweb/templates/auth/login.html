@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Вход — {{ brand_name }}{% endblock %}
+{% block body_class %}page-auth{% endblock %}
+
+{% block content %}
+<section class="auth-wrap">
+  <div class="container auth-grid">
+    <aside class="auth-aside">
+      <div class="auth-aside-glow"></div>
+      <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+      <h2>Управляйте подпиской<br>в одном месте</h2>
+      <ul class="auth-points">
+        <li>{{ icon('key', 18) }} Ссылка и QR-код подписки</li>
+        <li>{{ icon('refresh', 18) }} Продление в один клик</li>
+        <li>{{ icon('wallet', 18) }} Баланс и история платежей</li>
+        <li>{{ icon('chat', 18) }} Поддержка прямо на сайте</li>
+      </ul>
+      <div class="auth-aside-card">
+        <span class="pulse-ring small"><span class="pulse-core">{{ icon('shield', 18) }}</span></span>
+        <div><strong>Без Telegram</strong><span>Аккаунт, оплата и ключи — только здесь</span></div>
+      </div>
+    </aside>
+
+    <div class="auth-card">
+      <div class="auth-card-head">
+        <h1>Вход в аккаунт</h1>
+        <p>Рады видеть вас снова</p>
+      </div>
+      <form method="post" action="{{ url_for('auth.login') }}" class="form-stack" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <label class="field">
+          <span>E-mail</span>
+          <div class="input-icon">
+            {{ icon('mail', 17) }}
+            <input type="email" name="email" value="{{ email }}" required autocomplete="email" placeholder="you@example.com">
+          </div>
+        </label>
+        <label class="field">
+          <span>Пароль</span>
+          <div class="input-icon">
+            {{ icon('lock', 17) }}
+            <input type="password" name="password" required autocomplete="current-password" placeholder="••••••••" data-password-input>
+            <button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button>
+          </div>
+        </label>
+        <div class="form-row-between">
+          <label class="checkbox"><input type="checkbox" name="remember" checked><span>Запомнить меня</span></label>
+          <a class="muted-link" href="{{ url_for('auth.forgot') }}">Забыли пароль?</a>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Войти {{ icon('arrow-right', 17) }}</button>
+      </form>
+      <div class="auth-divider"><span>или</span></div>
+      <p class="auth-switch">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
+      <p class="auth-note">{{ icon('lock', 14) }} Пароль хранится только в виде необратимого хэша.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

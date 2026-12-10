@@ -1,0 +1,128 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/ui.html" import pager %}
+
+{% block title %}{{ 'Настройка сервера' if host else 'Новый сервер' }}{% endblock %}
+{% block page_title %}{{ 'Настройка сервера' if host else 'Новый сервер' }}{% endblock %}
+{% block page_subtitle %}{{ host.get('name') if host else 'Подключите панель 3x-ui' }}{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.hosts') }}">{{ icon('arrow-left', 15) }} К серверам</a>
+{% endblock %}
+
+{% block content %}
+{% set editing = host and host.get('id') %}
+{% set is_active_val = host.get('is_active') if host else 1 %}
+{% set verify_val = host.get('verify_tls') if host else 0 %}
+<div class="admin-grid-form">
+  <form class="panel form-panel" method="post" action="{{ url_for('admin.host_update', host_id=host.get('id')) if editing else url_for('admin.host_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="panel-head"><h3>{{ icon('server', 18) }} Параметры панели</h3></div>
+
+    <div class="form-grid-2">
+      <label class="field">
+        <span>Название сервера</span>
+        <input class="input" type="text" name="name" value="{{ host.get('name', '') if host else '' }}" required maxlength="80" placeholder="Например: Амстердам">
+      </label>
+      <label class="field">
+        <span>Локация / описание</span>
+        <input class="input" type="text" name="server_label" value="{{ host.get('server_label', '') if host else '' }}" maxlength="80" placeholder="Нидерланды · 10 Гбит/с">
+      </label>
+    </div>
+
+    <div class="form-grid-2">
+      <label class="field">
+        <span>URL панели 3x-ui</span>
+        <input class="input" type="url" name="panel_url" value="{{ host.get('panel_url', '') if host else '' }}" required placeholder="https://panel.example.com:2053">
+        <span class="field-hint">Без <code>/panel</code> в конце — путь добавится автоматически.</span>
+      </label>
+      <label class="field">
+        <span>Флаг / эмодзи</span>
+        <input class="input" type="text" name="flag" value="{{ host.get('flag', '🌍') if host else '🌍' }}" maxlength="8" placeholder="🇳🇱">
+      </label>
+    </div>
+
+    <label class="field">
+      <span>API-токен</span>
+      <div class="input-icon">
+        {{ icon('key', 17) }}
+        <input class="input" type="password" name="api_token" value="{{ host.get('api_token', '') if host else '' }}" placeholder="{{ 'Оставьте пустым, чтобы не менять' if editing else 'Токен из настроек API панели' }}" autocomplete="off">
+        <button type="button" class="input-action" data-toggle-password aria-label="Показать токен">{{ icon('eye', 17) }}</button>
+      </div>
+      <span class="field-hint">Хранится в базе в зашифрованном виде.</span>
+    </label>
+
+    <div class="form-grid-2">
+      <label class="field">
+        <span>ID inbound'ов</span>
+        <input class="input" type="text" name="inbound_ids" value="{{ host.get('inbound_ids', '') if host else '' }}" required placeholder="1, 2, 5">
+        <span class="field-hint">Через запятую. Клиент будет создан сразу во всех указанных inbound'ах.</span>
+      </label>
+      <label class="field">
+        <span>flow (для VLESS Reality)</span>
+        <input class="input" type="text" name="flow" value="{{ host.get('flow', '') if host else '' }}" placeholder="xtls-rprx-vision">
+        <span class="field-hint">Оставьте пустым, если не используете flow.</span>
+      </label>
+    </div>
+
+    <label class="field">
+      <span>База ссылки подписки</span>
+      <input class="input" type="text" name="subscription_base" value="{{ host.get('subscription_base', '') if host else '' }}" placeholder="https://sub.example.com/sub/{token}">
+      <span class="field-hint">Плейсхолдер <code>{token}</code> подставит токен клиента. Если оставить пустым, ссылка будет собрана как <code>origin/sub/&lt;token&gt;</code>.</span>
+    </label>
+
+    <div class="form-grid-3">
+      <label class="field">
+        <span>Сортировка</span>
+        <input class="input" type="number" name="sort_order" value="{{ host.get('sort_order', 0) if host else 0 }}" min="0" max="999">
+      </label>
+      <label class="checkbox checkbox-card">
+        <input type="checkbox" name="is_active" {{ 'checked' if is_active_val in [1, '1', 'on', True, 'true'] }}>
+        <span><strong>Активен</strong><small>Показывать тарифы на сайте</small></span>
+      </label>
+      <label class="checkbox checkbox-card">
+        <input type="checkbox" name="verify_tls" {{ 'checked' if verify_val in [1, '1', 'on', True, 'true'] }}>
+        <span><strong>Проверять TLS</strong><small>Только для валидных сертификатов</small></span>
+      </label>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} {{ 'Сохранить' if editing else 'Добавить сервер' }}</button>
+      {% if editing %}
+        <button class="btn btn-ghost" type="button" data-test-host="{{ host.get('id') }}" data-test-url="{{ url_for('admin.host_test', host_id=host.get('id')) }}" data-test-target="hostTestResult">{{ icon('refresh', 16) }} Проверить подключение</button>
+      {% endif %}
+    </div>
+    {% if editing %}<div class="host-test-result" id="hostTestResult"></div>{% endif %}
+  </form>
+
+  <aside class="admin-side-stack">
+    <div class="panel">
+      <div class="panel-head"><h3>{{ icon('link', 18) }} Подсказка</h3></div>
+      <p class="muted small">Ссылка подписки должна открываться в браузере и отдавать конфигурацию. Проверьте её после сохранения, открыв подписку пользователя.</p>
+      <p class="muted small">Если панель использует самоподписанный сертификат, отключите «Проверять TLS».</p>
+    </div>
+    {% if editing %}
+      <div class="panel">
+        <div class="panel-head"><h3>Тарифы сервера</h3><a class="muted-link" href="{{ url_for('admin.plans') }}">Все</a></div>
+        {% if host.plans %}
+          <div class="simple-list">
+            {% for plan in host.plans %}
+              <div class="simple-row"><span>{{ plan.name }}</span><strong>{{ plan.price|money }}</strong></div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="empty-inline">Тарифов нет. <a href="{{ url_for('admin.plans') }}">Создать</a></div>
+        {% endif %}
+      </div>
+      <div class="panel danger-panel">
+        <div class="panel-head"><h3>{{ icon('trash', 18) }} Удаление</h3></div>
+        <p class="muted small">Удалятся тарифы и записи подписок. Клиенты в панели 3x-ui останутся — удалите их вручную при необходимости.</p>
+        <form method="post" action="{{ url_for('admin.host_delete', host_id=host.get('id')) }}" data-confirm="Удалить сервер без возможности восстановления?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="yes">
+          <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 15) }} Удалить сервер</button>
+        </form>
+      </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

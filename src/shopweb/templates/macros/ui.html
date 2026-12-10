@@ -1,0 +1,19 @@
+{% macro pager(endpoint, page, pages, params={}) -%}
+  {% if pages > 1 %}
+    <nav class="pagination" aria-label="Страницы">
+      {% if page > 1 %}
+        <a class="page-btn" href="{{ url_for(endpoint, page=page-1, **params) }}">←</a>
+      {% endif %}
+      {% for p in range(1, pages + 1) %}
+        {% if p == 1 or p == pages or (p >= page - 2 and p <= page + 2) %}
+          <a class="page-btn {{ 'is-active' if p == page }}" href="{{ url_for(endpoint, page=p, **params) }}">{{ p }}</a>
+        {% elif p == page - 3 or p == page + 3 %}
+          <span class="page-gap">…</span>
+        {% endif %}
+      {% endfor %}
+      {% if page < pages %}
+        <a class="page-btn" href="{{ url_for(endpoint, page=page+1, **params) }}">→</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+{%- endmacro %}

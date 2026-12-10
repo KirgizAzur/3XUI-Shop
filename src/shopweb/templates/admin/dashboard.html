@@ -1,0 +1,138 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Обзор{% endblock %}
+{% block page_title %}Обзор{% endblock %}
+{% block page_subtitle %}Ключевые показатели магазина{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('settings', 15) }} Настройки</a>
+  <a class="btn btn-primary btn-sm" href="{{ url_for('admin.plans') }}">{{ icon('plus', 15) }} Новый тариф</a>
+{% endblock %}
+
+{% block content %}
+{% if steps and not (steps|selectattr('done')|list|length == steps|length) %}
+  <div class="onboarding">
+    <div class="onboarding-head">
+      <span class="onboarding-icon">{{ icon('sparkles', 20) }}</span>
+      <div><strong>Быстрый старт</strong><span>Осталось несколько шагов, чтобы начать продажи.</span></div>
+    </div>
+    <div class="onboarding-steps">
+      {% for step in steps %}
+        <a class="onboarding-step {{ 'is-done' if step.done }}" href="{{ step.url }}">
+          <span class="step-check">{{ icon('check', 15) if step.done else loop.index }}</span>
+          <span><strong>{{ step.title }}</strong><small>{{ step.text }}</small></span>
+          {{ icon('arrow-right', 14) }}
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="metric-grid metric-grid-4">
+  <div class="metric-card admin-metric featured">
+    <span class="metric-icon">{{ icon('wallet', 18) }}</span>
+    <div><strong>{{ stats.revenue|money }}</strong><span>выручка за всё время</span></div>
+    <span class="metric-trend">{{ stats.revenue_month|money }} за месяц</span>
+  </div>
+  <div class="metric-card admin-metric">
+    <span class="metric-icon">{{ icon('receipt', 18) }}</span>
+    <div><strong>{{ stats.orders_today }}</strong><span>заказов сегодня</span></div>
+    <span class="metric-sub">{{ stats.orders }} всего</span>
+  </div>
+  <div class="metric-card admin-metric">
+    <span class="metric-icon">{{ icon('users', 18) }}</span>
+    <div><strong>{{ stats.users }}</strong><span>пользователей</span></div>
+    <span class="metric-sub">+{{ stats.users_today }} сегодня</span>
+  </div>
+  <div class="metric-card admin-metric">
+    <span class="metric-icon">{{ icon('key', 18) }}</span>
+    <div><strong>{{ stats.active_keys }}</strong><span>активных подписок</span></div>
+    <span class="metric-sub">{{ stats['keys'] }} всего</span>
+  </div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel chart-panel">
+    <div class="panel-head">
+      <div><h3>Выручка за 30 дней</h3><span>{{ stats.revenue_today|money }} сегодня</span></div>
+      <span class="badge badge-success">Продажи</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas data-chart data-series='{{ series|tojson }}' height="220"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h3>Требует внимания</h3></div>
+    <div class="attention-list">
+      <a href="{{ url_for('admin.orders', status='awaiting_confirmation') }}" class="attention-row">
+        <span class="attention-icon warning">{{ icon('clock', 17) }}</span>
+        <span><strong>Ожидают подтверждения</strong><small>Ручные переводы</small></span>
+        <b>{{ stats.pending_orders }}</b>
+      </a>
+      <a href="{{ url_for('admin.orders', status='failed') }}" class="attention-row">
+        <span class="attention-icon danger">{{ icon('alert', 17) }}</span>
+        <span><strong>Ошибки выдачи</strong><small>Нужно повторить</small></span>
+        <b>{{ stats.failed_orders }}</b>
+      </a>
+      <a href="{{ url_for('admin.tickets') }}" class="attention-row">
+        <span class="attention-icon info">{{ icon('chat', 17) }}</span>
+        <span><strong>Открытые обращения</strong><small>Поддержка</small></span>
+        <b>{{ stats.open_tickets }}</b>
+      </a>
+    </div>
+    <div class="panel-foot">
+      <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.backup') }}">{{ icon('download', 15) }} Скачать бэкап базы</a>
+    </div>
+  </div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel">
+    <div class="panel-head">
+      <h3>Последние заказы</h3>
+      <a class="muted-link" href="{{ url_for('admin.orders') }}">Все заказы</a>
+    </div>
+    {% if orders %}
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>Заказ</th><th>Клиент</th><th>Сумма</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            {% for order in orders %}
+              <tr>
+                <td><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a><br><span class="muted small">{{ order.created_at|dt }}</span></td>
+                <td>{{ order.user_email }}<br><span class="muted small">{{ order.plan_name or 'Пополнение' }}</span></td>
+                <td>{{ order.total|money }}</td>
+                <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+                <td><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-inline">Заказов пока нет.</div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h3>Серверы</h3>
+      <a class="muted-link" href="{{ url_for('admin.hosts') }}">Управлять</a>
+    </div>
+    {% if hosts %}
+      <div class="server-list">
+        {% for host in hosts %}
+          <a class="server-row" href="{{ url_for('admin.host_edit', host_id=host.id) }}">
+            <span class="host-flag">{{ host.flag }}</span>
+            <span><strong>{{ host.name }}</strong><small>{{ host.server_label or host.panel_url }}</small></span>
+            <span class="badge badge-{{ 'success' if host.is_active else 'muted' }}">{{ 'Онлайн' if host.is_active else 'Выкл.' }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-inline">Серверы не добавлены. <a href="{{ url_for('admin.hosts') }}">Добавить</a></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

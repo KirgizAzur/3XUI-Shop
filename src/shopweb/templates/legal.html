@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}{{ title }} — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="page-hero page-hero-small">
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>{{ title }}</span></div>
+    <h1>{{ title }}</h1>
+    <p>Документ действует для всех пользователей сервиса {{ brand_name }}.</p>
+  </div>
+</section>
+<section class="section section-tight">
+  <div class="container narrow">
+    <article class="card prose-card">
+      {% if text %}
+        <div class="prose">{{ text }}</div>
+      {% else %}
+        <p>Документ ещё не заполнен администратором.</p>
+      {% endif %}
+    </article>
+  </div>
+</section>
+{% endblock %}

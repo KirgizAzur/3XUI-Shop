@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/ui.html" import pager %}
+
+{% block title %}Пользователи{% endblock %}
+{% block page_title %}Пользователи{% endblock %}
+{% block page_subtitle %}{{ total }} зарегистрировано{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.export_users') }}">{{ icon('download', 15) }} CSV</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <form class="search-form" method="get" action="{{ url_for('admin.users') }}">
+      <span class="search-icon">{{ icon('users', 16) }}</span>
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Поиск по e-mail, имени или ID">
+      <button class="btn btn-soft btn-sm" type="submit">Найти</button>
+      {% if q %}<a class="muted-link" href="{{ url_for('admin.users') }}">Сбросить</a>{% endif %}
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>ID</th><th>Пользователь</th><th>Баланс</th><th>Подписки</th><th>Оплачено</th><th>Роль</th><th>Статус</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td class="mono">#{{ user.id }}</td>
+            <td>
+              <a class="table-user" href="{{ url_for('admin.user_detail', user_id=user.id) }}">
+                <span class="avatar sm">{{ (user.name or user.email)[0]|upper }}</span>
+                <span><strong>{{ user.name or 'Без имени' }}</strong><small>{{ user.email }}</small></span>
+              </a>
+            </td>
+            <td>{{ user.balance|money }}</td>
+            <td>{{ user.keys_count }}</td>
+            <td>{{ user.spent_total|money }}</td>
+            <td>{% if user.is_admin %}<span class="badge badge-accent">Админ</span>{% else %}<span class="badge badge-muted">Клиент</span>{% endif %}</td>
+            <td>{% if user.is_banned %}<span class="badge badge-danger">Заблокирован</span>{% else %}<span class="badge badge-success">Активен</span>{% endif %}</td>
+            <td><a class="icon-link" href="{{ url_for('admin.user_detail', user_id=user.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager('admin.users', page, pages, {'q': q}) }}
+</div>
+{% endblock %}

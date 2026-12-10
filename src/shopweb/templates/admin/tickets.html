@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/ui.html" import pager %}
+
+{% block title %}Поддержка{% endblock %}
+{% block page_title %}Обращения{% endblock %}
+{% block page_subtitle %}{{ total }} всего{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div class="filter-row compact">
+      <a class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.tickets') }}">Все</a>
+      <a class="filter-chip {{ 'is-active' if status == 'open' }}" href="{{ url_for('admin.tickets', status='open') }}">Открытые</a>
+      <a class="filter-chip {{ 'is-active' if status == 'answered' }}" href="{{ url_for('admin.tickets', status='answered') }}">С ответом</a>
+      <a class="filter-chip {{ 'is-active' if status == 'closed' }}" href="{{ url_for('admin.tickets', status='closed') }}">Закрытые</a>
+    </div>
+  </div>
+  {% if tickets %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>#</th><th>Тема</th><th>Пользователь</th><th>Сообщений</th><th>Статус</th><th>Обновлено</th><th></th></tr></thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td class="mono">#{{ ticket.id }}</td>
+              <td><a href="{{ url_for('admin.ticket_detail', ticket_id=ticket.id) }}">{{ ticket.subject }}</a></td>
+              <td><a href="{{ url_for('admin.user_detail', user_id=ticket.user_id) }}">{{ ticket.user_email }}</a></td>
+              <td>{{ ticket.messages }}</td>
+              <td><span class="badge badge-{{ 'success' if ticket.status == 'answered' else ('muted' if ticket.status == 'closed' else 'info') }}">{{ 'Есть ответ' if ticket.status == 'answered' else ('Закрыт' if ticket.status == 'closed' else 'Открыт') }}</span></td>
+              <td>{{ ticket.updated_at|dt }}</td>
+              <td><a class="icon-link" href="{{ url_for('admin.ticket_detail', ticket_id=ticket.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pager('admin.tickets', page, pages, {'status': status}) }}
+  {% else %}
+    <div class="empty-inline">Обращений нет.</div>
+  {% endif %}
+</div>
+{% endblock %}

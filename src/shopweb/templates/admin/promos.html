@@ -1,0 +1,65 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Промокоды{% endblock %}
+{% block page_title %}Промокоды{% endblock %}
+{% block page_subtitle %}Скидки для новых и постоянных клиентов{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head"><h3>{{ icon('plus', 18) }} Новый промокод</h3></div>
+  <form method="post" action="{{ url_for('admin.promo_create') }}" class="form-grid plan-create-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field"><span>Код</span><input class="input mono" type="text" name="code" required maxlength="32" placeholder="WELCOME10" style="text-transform: uppercase"></label>
+    <label class="field"><span>Тип</span>
+      <select class="input" name="kind">
+        <option value="percent">Процент</option>
+        <option value="amount">Фиксированная сумма, ₽</option>
+      </select>
+    </label>
+    <label class="field"><span>Значение</span><input class="input" type="number" name="value" min="0.01" step="0.01" required placeholder="10"></label>
+    <label class="field"><span>Лимит использований</span><input class="input" type="number" name="max_uses" min="1" placeholder="Без лимита"></label>
+    <label class="field"><span>На пользователя</span><input class="input" type="number" name="per_user" min="1" value="1"></label>
+    <label class="field"><span>Действует до</span><input class="input" type="date" name="valid_until"></label>
+    <label class="field field-wide"><span>Комментарий</span><input class="input" type="text" name="comment" maxlength="200" placeholder="Для какой аудитории"></label>
+    <button class="btn btn-primary" type="submit">{{ icon('plus', 16) }} Создать</button>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head"><h3>Все промокоды</h3></div>
+  {% if promos %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Код</th><th>Скидка</th><th>Использований</th><th>Лимит</th><th>Действует до</th><th>Статус</th><th>Действия</th></tr></thead>
+        <tbody>
+          {% for promo in promos %}
+            <tr>
+              <td class="mono"><strong>{{ promo.code }}</strong>{% if promo.comment %}<br><span class="muted small">{{ promo.comment }}</span>{% endif %}</td>
+              <td>{% if promo.kind == 'percent' %}{{ promo.value|int }}%{% else %}{{ promo.value|money }}{% endif %}</td>
+              <td>{{ promo.used_count }} / {{ promo.usages }}</td>
+              <td>{{ promo.max_uses or '∞' }}</td>
+              <td>{{ promo.valid_until|dt if promo.valid_until else 'бессрочно' }}</td>
+              <td><span class="badge badge-{{ 'success' if promo.active else 'muted' }}">{{ 'Активен' if promo.active else 'Выключен' }}</span></td>
+              <td>
+                <div class="inline-actions">
+                  <form method="post" action="{{ url_for('admin.promo_toggle', promo_id=promo.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-ghost btn-xs" type="submit">{{ 'Выключить' if promo.active else 'Включить' }}</button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin.promo_delete', promo_id=promo.id) }}" data-confirm="Удалить промокод?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-danger btn-xs" type="submit">Удалить</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-inline">Промокодов пока нет.</div>
+  {% endif %}
+</div>
+{% endblock %}

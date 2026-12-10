@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Настройки — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>Настройки профиля</h1>
+        <p>Данные аккаунта, пароль и активные сессии.</p>
+      </div>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    <div class="settings-grid">
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('user', 18) }} Профиль</h3></div>
+        <form method="post" action="{{ url_for('account.profile') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="profile">
+          <label class="field">
+            <span>Имя</span>
+            <input class="input" type="text" name="name" value="{{ user.name or '' }}" maxlength="80" autocomplete="name">
+          </label>
+          <label class="field">
+            <span>E-mail</span>
+            <input class="input" type="email" name="email" value="{{ user.email }}" required autocomplete="email">
+            <span class="field-hint">Используется для входа и чеков об оплате.</span>
+          </label>
+          <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('lock', 18) }} Пароль</h3></div>
+        <form method="post" action="{{ url_for('account.profile') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="password">
+          <label class="field">
+            <span>Текущий пароль</span>
+            <div class="input-icon">{{ icon('lock', 17) }}<input type="password" name="current_password" required autocomplete="current-password"></div>
+          </label>
+          <label class="field">
+            <span>Новый пароль</span>
+            <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
+          </label>
+          <label class="field">
+            <span>Повторите новый пароль</span>
+            <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password2" required autocomplete="new-password"></div>
+          </label>
+          <button type="submit" class="btn btn-soft">Изменить пароль</button>
+          <span class="field-hint">После смены пароля все другие сессии будут завершены.</span>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('shield', 18) }} Безопасность</h3></div>
+        <p class="muted">Если вы входили с чужого устройства или считаете, что пароль мог утечь, завершите все сессии и смените пароль.</p>
+        <form method="post" action="{{ url_for('account.profile') }}" data-confirm="Завершить все другие сессии?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="logout_all">
+          <button type="submit" class="btn btn-ghost">{{ icon('logout', 16) }} Завершить все сессии</button>
+        </form>
+        <div class="info-list">
+          <div><dt>Аккаунт создан</dt><dd>{{ user.created_at|dt }}</dd></div>
+          <div><dt>Последний вход</dt><dd>{{ user.last_login_at|dt }}</dd></div>
+          <div><dt>ID пользователя</dt><dd class="mono">#{{ user.id }}</dd></div>
+          <div><dt>Роль</dt><dd>{{ 'Администратор' if user.is_admin else 'Пользователь' }}</dd></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('chat', 18) }} Поддержка</h3></div>
+        <p class="muted">Вопрос по оплате, подключению или возврату? Напишите нам — ответим в личном кабинете.</p>
+        <a class="btn btn-soft" href="{{ url_for('account.support') }}">Открыть поддержку</a>
+        {% if settings.get('support_email') %}
+          <p class="field-hint">Или напишите на <a href="mailto:{{ settings.get('support_email') }}">{{ settings.get('support_email') }}</a></p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

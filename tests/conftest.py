@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+import os
+import tempfile
+from pathlib import Path
+
+# Переменные окружения должны быть заданы до импорта shopweb.
+_TEST_DATA = Path(tempfile.mkdtemp(prefix="shopweb-tests-"))
+os.environ["SHOP_SECRET_KEY"] = "test-secret-key-0123456789abcdef"
+os.environ["SHOP_DATA_DIR"] = str(_TEST_DATA)
+os.environ["SHOP_PUBLIC_URL"] = "https://shop.test"
+os.environ["SHOP_BEHIND_PROXY"] = "false"
+
+import pytest  # noqa: E402
+
+from shopweb import create_app, db  # noqa: E402
+
+
+def _reset_db() -> None:
+    for suffix in ("", "-wal", "-shm"):
+        path = Path(str(db.DB_PATH) + suffix)
+        if path.exists():
+            try:
+                path.unlink()
+            except PermissionError:
+                pass
+    db.init_db()
+
+
+@pytest.fixture()
+def app():
+    _reset_db()
+    from shopweb import auth
+
+    auth._hits.clear()
+    application = create_app()
+    application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+    return application
+
+
+@pytest.fixture()
+def client(app):
+    return app.test_client()
+
+
+@pytest.fixture()
+def host_with_plan():
+    host_id = db.create_host(
+        "Test Host",
+        "https://127.0.0.1:2053",
+        "test-token",
+        "1",
+        subscription_base="https://sub.test/sub/{token}",
+        server_label="Нидерланды",
+        flag="🇳🇱",
+    )
+    plan_id = db.create_plan(host_id, "1 месяц", 1, 299.0, 399.0, "До 5 устройств\nБез лимитов")
+    return host_id, plan_id
+
+
+def register(client, email="user@test.local", password="StrongPass1", name="Тест"):
+    return client.post(
+        "/register",
+        data={
+            "name": name,
+            "email": email,
+            "password": password,
+            "password2": password,
+            "terms": "on",
+        },
+        follow_redirects=True,
+    )
+
+
+def login(client, email="user@test.local", password="StrongPass1"):
+    return client.post(
+        "/login",
+        data={"email": email, "password": password},
+        follow_redirects=True,
+    )

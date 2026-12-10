@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}История операций — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>История операций</h1>
+        <p>Покупки, пополнения и корректировки баланса.</p>
+      </div>
+      <a class="btn btn-ghost" href="{{ url_for('account.balance') }}">{{ icon('wallet', 16) }} К балансу</a>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    <div class="card">
+      {% if items %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Дата</th><th>Тип</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Заказ</th></tr></thead>
+            <tbody>
+              {% for item in items %}
+                <tr>
+                  <td>{{ item.created_at|dt }}</td>
+                  <td>
+                    {% if item.kind == 'topup' %}<span class="type-cell"><span class="type-icon success">{{ icon('plus', 14) }}</span> Пополнение</span>
+                    {% elif item.kind == 'purchase' %}<span class="type-cell"><span class="type-icon">{{ icon('key', 14) }}</span> Покупка</span>
+                    {% else %}<span class="type-cell"><span class="type-icon">{{ icon('settings', 14) }}</span> Корректировка</span>{% endif %}
+                  </td>
+                  <td class="{{ 'amount-plus' if item.kind == 'topup' or (item.kind == 'adjustment' and item.amount > 0) else 'amount-minus' }}">
+                    {% if item.kind == 'topup' %}+{% elif item.kind == 'adjustment' %}{{ '+' if item.amount > 0 else '−' }}{% else %}−{% endif %}{{ item.amount|abs|money }}
+                  </td>
+                  <td>{{ item.method }}</td>
+                  <td><span class="badge badge-{{ 'success' if item.status == 'paid' else 'muted' }}">{{ 'Оплачено' if item.status == 'paid' else item.status }}</span></td>
+                  <td class="mono small">{{ item.meta or '—' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('receipt', 28) }}</span>
+          <h3>Операций пока нет</h3>
+          <p>Здесь появятся все ваши покупки и пополнения.</p>
+          <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">Выбрать тариф</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

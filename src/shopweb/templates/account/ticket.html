@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}{{ ticket.subject }} — Поддержка — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('account.support') }}">Поддержка</a> {{ icon('chevron-left', 12) }} <span>Обращение #{{ ticket.id }}</span></div>
+    <div class="account-top compact">
+      <div>
+        <h1>{{ ticket.subject }}</h1>
+        <p>Создано {{ ticket.created_at|dt }} · статус: {{ 'закрыт' if ticket.status == 'closed' else ('есть ответ' if ticket.status == 'answered' else 'открыт') }}</p>
+      </div>
+      <a class="btn btn-ghost" href="{{ url_for('account.support') }}">{{ icon('arrow-left', 16) }} К списку</a>
+    </div>
+
+    <div class="ticket-layout">
+      <div class="card ticket-chat">
+        <div class="chat-messages">
+          {% for message in messages %}
+            <div class="chat-message {{ 'is-admin' if message.is_admin else 'is-user' }}">
+              <span class="chat-avatar">{{ 'A' if message.is_admin else (message.user_name or message.user_email)[0]|upper }}</span>
+              <div class="chat-bubble">
+                <div class="chat-meta">
+                  <strong>{{ 'Поддержка' if message.is_admin else 'Вы' }}</strong>
+                  <span>{{ message.created_at|dt }}</span>
+                </div>
+                <div class="chat-text">{{ message.body }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if ticket.status != 'closed' %}
+          <form method="post" action="{{ url_for('account.ticket_reply', ticket_id=ticket.id) }}" class="chat-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <textarea class="input textarea" name="body" rows="3" required placeholder="Напишите сообщение…"></textarea>
+            <div class="chat-form-actions">
+              <button type="submit" class="btn btn-primary">{{ icon('send', 16) }} Отправить</button>
+            </div>
+          </form>
+          <form method="post" action="{{ url_for('account.ticket_close', ticket_id=ticket.id) }}" data-confirm="Закрыть обращение?">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-ghost btn-sm">Закрыть обращение</button>
+          </form>
+        {% else %}
+          <div class="callout">{{ icon('info', 18) }}<div><strong>Обращение закрыто</strong><span>Если проблема вернулась, создайте новое обращение.</span></div></div>
+        {% endif %}
+      </div>
+
+      <aside>
+        <div class="card info-card">
+          <h3>Информация</h3>
+          <dl class="info-list">
+            <div><dt>Номер</dt><dd>#{{ ticket.id }}</dd></div>
+            <div><dt>Статус</dt><dd>{{ 'Закрыт' if ticket.status == 'closed' else ('Есть ответ' if ticket.status == 'answered' else 'Открыт') }}</dd></div>
+            <div><dt>Создано</dt><dd>{{ ticket.created_at|dt }}</dd></div>
+            <div><dt>Обновлено</dt><dd>{{ ticket.updated_at|dt }}</dd></div>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

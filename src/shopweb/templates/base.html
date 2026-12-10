@@ -1,0 +1,155 @@
+{% from "macros/icons.html" import icon %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ brand_name }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ settings.get('brand_tagline') or 'VPN-подписки с оплатой на сайте' }}{% endblock %}">
+  <meta name="theme-color" content="#070b16">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="{% block body_class %}page-public{% endblock %}">
+<div class="bg-aurora" aria-hidden="true"></div>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="{{ url_for('public.index') }}" aria-label="{{ brand_name }} — на главную">
+      <span class="brand-mark">{{ icon('shield', 22) }}</span>
+      <span class="brand-text">
+        <strong>{{ brand_name }}</strong>
+        <small>VPN Shop</small>
+      </span>
+    </a>
+
+    <nav class="main-nav" id="mainNav" aria-label="Основная навигация">
+      <a href="{{ url_for('public.tariffs') }}" class="{{ 'is-active' if request.endpoint == 'public.tariffs' }}">Тарифы</a>
+      <a href="{{ url_for('public.index') }}#features">Возможности</a>
+      <a href="{{ url_for('public.index') }}#how">Как подключиться</a>
+      <a href="{{ url_for('public.index') }}#faq">FAQ</a>
+    </nav>
+
+    <div class="header-actions">
+      {% if current_user %}
+        <a class="balance-chip" href="{{ url_for('account.balance') }}" title="Пополнить баланс">
+          {{ icon('wallet', 16) }}
+          <span>{{ current_user.balance|money }}</span>
+          <span class="balance-chip-plus">{{ icon('plus', 13) }}</span>
+        </a>
+        <details class="user-menu">
+          <summary>
+            <span class="avatar">{{ (current_user.name or current_user.email)[0]|upper }}</span>
+            <span class="user-menu-name">{{ current_user.name or current_user.email.split('@')[0] }}</span>
+            {{ icon('chevron-down', 15, 'chev') }}
+          </summary>
+          <div class="user-menu-pop">
+            <div class="user-menu-head">
+              <strong>{{ current_user.name or 'Пользователь' }}</strong>
+              <span>{{ current_user.email }}</span>
+            </div>
+            <a href="{{ url_for('account.dashboard') }}">{{ icon('grid', 16) }} Личный кабинет</a>
+            <a href="{{ url_for('account.subscriptions') }}">{{ icon('key', 16) }} Мои подписки</a>
+            <a href="{{ url_for('account.balance') }}">{{ icon('wallet', 16) }} Баланс</a>
+            <a href="{{ url_for('account.profile') }}">{{ icon('settings', 16) }} Настройки</a>
+            {% if current_user.is_admin %}
+              <a href="{{ url_for('admin.dashboard') }}" class="is-admin-link">{{ icon('shield', 16) }} Админ-панель</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="menu-logout">{{ icon('logout', 16) }} Выйти</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('auth.login') }}">Войти</a>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">
+          Начать <span class="btn-arrow">{{ icon('arrow-right', 15) }}</span>
+        </a>
+      {% endif %}
+      <button class="mobile-toggle" type="button" data-nav-toggle aria-label="Меню" aria-expanded="false">
+        <span class="open-icon">{{ icon('menu', 22) }}</span>
+        <span class="close-icon">{{ icon('x', 22) }}</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+{% if settings.get('announcement') %}
+  <div class="announcement">
+    <div class="container announcement-inner">
+      {{ icon('sparkles', 16) }}
+      <span>{{ settings.get('announcement') }}</span>
+    </div>
+  </div>
+{% endif %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="toast-stack" data-toasts>
+      {% for category, message in messages %}
+        <div class="toast toast-{{ category if category in ['success','danger','warning','info'] else 'info' }}" role="status">
+          <span class="toast-icon">
+            {% if category == 'success' %}{{ icon('check', 17) }}
+            {% elif category == 'danger' %}{{ icon('alert', 17) }}
+            {% elif category == 'warning' %}{{ icon('alert', 17) }}
+            {% else %}{{ icon('info', 17) }}{% endif %}
+          </span>
+          <span>{{ message }}</span>
+          <button type="button" class="toast-close" data-toast-close aria-label="Закрыть">{{ icon('x', 14) }}</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main class="site-main">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="{{ url_for('public.index') }}">
+        <span class="brand-mark">{{ icon('shield', 20) }}</span>
+        <span class="brand-text"><strong>{{ brand_name }}</strong><small>VPN Shop</small></span>
+      </a>
+      <p>Быстрый и приватный интернет на всех устройствах. Оплата на сайте — без ботов и мессенджеров.</p>
+      {% if settings.get('support_email') %}
+        <a class="footer-mail" href="mailto:{{ settings.get('support_email') }}">{{ icon('mail', 15) }} {{ settings.get('support_email') }}</a>
+      {% endif %}
+    </div>
+    <div class="footer-col">
+      <h4>Сервис</h4>
+      <a href="{{ url_for('public.tariffs') }}">Тарифы</a>
+      <a href="{{ url_for('public.index') }}#how">Как подключиться</a>
+      <a href="{{ url_for('public.index') }}#faq">Вопросы и ответы</a>
+      {% if current_user %}<a href="{{ url_for('account.support') }}">Поддержка</a>{% endif %}
+    </div>
+    <div class="footer-col">
+      <h4>Документы</h4>
+      <a href="{{ url_for('public.terms') }}">Условия использования</a>
+      <a href="{{ url_for('public.privacy') }}">Конфиденциальность</a>
+      {% if settings.get('support_telegram') %}
+        <a href="{{ settings.get('support_telegram') }}" target="_blank" rel="noopener">Связаться с нами</a>
+      {% endif %}
+    </div>
+    <div class="footer-col">
+      <h4>Оплата</h4>
+      <div class="pay-badges">
+        <span>МИР</span><span>Visa</span><span>Mastercard</span><span>СБП</span><span>USDT</span>
+      </div>
+      <div class="footer-secure">{{ icon('lock', 14) }} Платежи защищены</div>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© {{ current_year }} {{ brand_name }}. Все права защищены.</span>
+    <span class="footer-status"><i class="dot"></i> Сервис работает</span>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

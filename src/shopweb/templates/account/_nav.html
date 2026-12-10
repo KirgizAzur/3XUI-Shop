@@ -1,0 +1,9 @@
+{% set ep = request.endpoint %}
+<nav class="account-nav" aria-label="Разделы кабинета">
+  <a class="{{ 'is-active' if ep == 'account.dashboard' }}" href="{{ url_for('account.dashboard') }}">Обзор</a>
+  <a class="{{ 'is-active' if ep in ['account.subscriptions', 'account.subscription'] }}" href="{{ url_for('account.subscriptions') }}">Подписки</a>
+  <a class="{{ 'is-active' if ep in ['account.balance', 'account.transactions'] }}" href="{{ url_for('account.balance') }}">Баланс</a>
+  <a class="{{ 'is-active' if ep == 'account.referrals' }}" href="{{ url_for('account.referrals') }}">Рефералы</a>
+  <a class="{{ 'is-active' if ep in ['account.support', 'account.ticket'] }}" href="{{ url_for('account.support') }}">Поддержка</a>
+  <a class="{{ 'is-active' if ep == 'account.profile' }}" href="{{ url_for('account.profile') }}">Настройки</a>
+</nav>

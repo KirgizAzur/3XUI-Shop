@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Баланс — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
+        <h1>Баланс</h1>
+        <p>Пополняйте баланс и оплачивайте подписки в один клик.</p>
+      </div>
+      <a class="btn btn-ghost" href="{{ url_for('account.transactions') }}">{{ icon('receipt', 16) }} История операций</a>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    <div class="balance-layout">
+      <div class="card balance-card">
+        <span class="balance-label">Доступный баланс</span>
+        <strong class="balance-value">{{ user.balance|money }}</strong>
+        <p>Средства не сгорают и работают как предоплата за любые тарифы.</p>
+        <div class="balance-meta">
+          <span>{{ icon('lock', 14) }} Хранится на защищённом счёте</span>
+          <span>{{ icon('refresh', 14) }} Мгновенное зачисление</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('plus', 18) }} Пополнить баланс</h3></div>
+        {% if methods %}
+          <form method="post" action="{{ url_for('account.balance_topup') }}" class="form-stack" data-topup-form>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+              <span class="field-label">Сумма пополнения</span>
+              <div class="amount-presets">
+                {% for preset in [300, 500, 1000, 2000, 5000] %}
+                  <button type="button" class="amount-chip" data-topup-amount="{{ preset }}">{{ preset }} ₽</button>
+                {% endfor %}
+              </div>
+              <div class="input-money">
+                <input class="input" type="number" name="amount" min="{{ topup_min|int }}" max="{{ topup_max|int }}" step="1" value="500" required data-topup-input>
+                <span>₽</span>
+              </div>
+              <span class="field-hint">От {{ topup_min|money }} до {{ topup_max|money }}. Комиссию может взимать платёжная система.</span>
+            </div>
+
+            <div>
+              <span class="field-label">Способ оплаты</span>
+              <div class="pay-methods compact">
+                {% for method in methods %}
+                  <label class="pay-method">
+                    <input type="radio" name="payment_method" value="{{ method.id }}" {{ 'checked' if loop.first }}>
+                    <span class="pay-method-body">
+                      <span class="pay-icon">{{ icon(method.icon, 20) }}</span>
+                      <span class="pay-text"><strong>{{ method.name }}</strong><small>{{ method.description }}</small></span>
+                      <span class="pay-radio"></span>
+                    </span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Пополнить {{ icon('arrow-right', 16) }}</button>
+          </form>
+        {% else %}
+          <div class="callout callout-warning">{{ icon('alert', 18) }}<div><strong>Пополнение недоступно</strong><span>Администратор ещё не настроил платёжные методы.</span></div></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Последние операции</h3><a class="muted-link" href="{{ url_for('account.transactions') }}">Все операции</a></div>
+      {% if recent %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Дата</th><th>Операция</th><th>Сумма</th><th>Способ</th></tr></thead>
+            <tbody>
+              {% for item in recent %}
+                <tr><td>{{ item.created_at|dt }}</td><td>{{ 'Пополнение' if item.kind == 'topup' else ('Покупка' if item.kind == 'purchase' else 'Корректировка') }}</td><td>{{ item.amount|money }}</td><td>{{ item.method }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">Операций пока не было. Первое пополнение появится здесь.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

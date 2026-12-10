@@ -1,0 +1,61 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}{{ ticket.subject }}{% endblock %}
+{% block page_title %}{{ ticket.subject }}{% endblock %}
+{% block page_subtitle %}Обращение #{{ ticket.id }} · {{ ticket.user_email }}{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.tickets') }}">{{ icon('arrow-left', 15) }} К списку</a>
+{% endblock %}
+
+{% block content %}
+<div class="ticket-admin-grid">
+  <div class="panel ticket-chat">
+    <div class="chat-messages">
+      {% for message in messages %}
+        <div class="chat-message {{ 'is-admin' if message.is_admin else 'is-user' }}">
+          <span class="chat-avatar">{{ 'A' if message.is_admin else (message.user_name or message.user_email)[0]|upper }}</span>
+          <div class="chat-bubble">
+            <div class="chat-meta"><strong>{{ 'Поддержка' if message.is_admin else message.user_email }}</strong><span>{{ message.created_at|dt }}</span></div>
+            <div class="chat-text">{{ message.body }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% if ticket.status != 'closed' %}
+      <form method="post" action="{{ url_for('admin.ticket_reply', ticket_id=ticket.id) }}" class="chat-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <textarea class="input textarea" name="body" rows="3" required placeholder="Ответ пользователю…"></textarea>
+        <button class="btn btn-primary" type="submit">{{ icon('send', 16) }} Отправить ответ</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <aside class="admin-side-stack">
+    <div class="panel">
+      <div class="panel-head"><h3>Действия</h3></div>
+      <div class="info-list">
+        <div><dt>Пользователь</dt><dd><a href="{{ url_for('admin.user_detail', user_id=ticket.user_id) }}">{{ ticket.user_email }}</a></dd></div>
+        <div><dt>Создано</dt><dd>{{ ticket.created_at|dt }}</dd></div>
+        <div><dt>Обновлено</dt><dd>{{ ticket.updated_at|dt }}</dd></div>
+        <div><dt>Статус</dt><dd>{{ 'Закрыт' if ticket.status == 'closed' else ('Есть ответ' if ticket.status == 'answered' else 'Открыт') }}</dd></div>
+      </div>
+      <form method="post" action="{{ url_for('admin.ticket_status', ticket_id=ticket.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span>Изменить статус</span>
+          <select class="input" name="status">
+            <option value="open" {{ 'selected' if ticket.status == 'open' }}>Открыт</option>
+            <option value="answered" {{ 'selected' if ticket.status == 'answered' }}>Есть ответ</option>
+            <option value="closed" {{ 'selected' if ticket.status == 'closed' }}>Закрыт</option>
+          </select>
+        </label>
+        <button class="btn btn-soft btn-block" type="submit">Применить</button>
+      </form>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Заказы пользователя</h3></div>
+      <a class="btn btn-ghost btn-sm btn-block" href="{{ url_for('admin.orders', q=ticket.user_email) }}">Показать заказы</a>
+    </div>
+  </aside>
+</div>
+{% endblock %}

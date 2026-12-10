@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Оформление — {{ plan.name }} — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="breadcrumbs">
+      <a href="{{ url_for('public.tariffs') }}">Тарифы</a> {{ icon('chevron-left', 12) }}
+      <span>{{ 'Продление' if key else 'Оформление' }}</span>
+    </div>
+    <div class="account-top compact">
+      <div>
+        <h1>{{ 'Продлить подписку' if key else 'Оформление подписки' }}</h1>
+        <p>Остался последний шаг — выберите способ оплаты.</p>
+      </div>
+      <span class="secure-note">{{ icon('lock', 15) }} Безопасная оплата</span>
+    </div>
+
+    <div class="checkout-layout">
+      <form method="post" action="{{ url_for('account.checkout_submit', plan_id=plan.id) }}" class="checkout-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if key %}<input type="hidden" name="key_id" value="{{ key.id }}">{% endif %}
+
+        <div class="card">
+          <div class="card-head"><h3>{{ icon('card', 18) }} Способ оплаты</h3></div>
+          {% if methods %}
+            <div class="pay-methods">
+              {% for method in methods %}
+                <label class="pay-method">
+                  <input type="radio" name="payment_method" value="{{ method.id }}" {{ 'checked' if loop.first }}>
+                  <span class="pay-method-body">
+                    <span class="pay-icon">{{ icon(method.icon, 21) }}</span>
+                    <span class="pay-text"><strong>{{ method.name }}</strong><small>{{ method.description }}</small></span>
+                    {% if method.id == 'balance' %}<span class="pay-balance">{{ user.balance|money }}</span>{% endif %}
+                    {% if method.badge %}<span class="pay-badge">{{ method.badge }}</span>{% endif %}
+                    <span class="pay-radio"></span>
+                  </span>
+                </label>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="callout callout-warning">
+              {{ icon('alert', 18) }}
+              <div><strong>Оплата временно недоступна</strong><span>Администратор ещё не подключил платёжные методы. Напишите в поддержку.</span></div>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h3>{{ icon('mail', 18) }} Чек и промокод</h3></div>
+          <label class="field">
+            <span>E-mail для чека</span>
+            <div class="input-icon">{{ icon('mail', 17) }}<input type="email" name="email" value="{{ user.email }}" required autocomplete="email"></div>
+          </label>
+          <label class="field">
+            <span>Промокод <small>если есть</small></span>
+            <div class="input-icon">{{ icon('gift', 17) }}<input type="text" name="promo_code" value="{{ promo }}" placeholder="Например, WELCOME10" autocomplete="off"></div>
+            <span class="field-hint">Скидка применится автоматически при создании заказа.</span>
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" {{ 'disabled' if not methods }}>
+          {{ 'Перейти к оплате' if methods else 'Оплата недоступна' }} {{ icon('arrow-right', 17) }}
+        </button>
+        <p class="checkout-legal">Нажимая кнопку, вы принимаете <a href="{{ url_for('public.terms') }}" target="_blank" rel="noopener">условия использования</a>. Возврат — в течение 24 часов, если подписка не использовалась.</p>
+      </form>
+
+      <aside class="checkout-summary">
+        <div class="card summary-card">
+          <div class="summary-head">
+            <span class="host-flag">{{ plan.flag }}</span>
+            <div><strong>{{ plan.name }}</strong><span>{{ plan.host_name }}</span></div>
+          </div>
+          <div class="summary-plan">
+            <div><span>Срок</span><strong>{{ plan.months }} мес.</strong></div>
+            <div><span>Сервер</span><strong>{{ plan.host_name }}</strong></div>
+            {% if key %}
+              <div><span>Продление</span><strong>до {{ key.expiry_at|dt }}</strong></div>
+            {% endif %}
+          </div>
+          <div class="summary-total">
+            <div><span>{{ plan.name }}</span><span>{{ plan.price|money }}</span></div>
+            <div class="summary-discount" data-summary-discount hidden><span>Скидка</span><span>—</span></div>
+            <div class="summary-grand"><span>Итого</span><strong>{{ plan.price|money }}</strong></div>
+          </div>
+          <div class="summary-note">{{ icon('zap', 15) }} Подписка активируется автоматически после оплаты</div>
+        </div>
+        <div class="card mini-features">
+          <h4>Что входит</h4>
+          <ul>
+            <li>{{ icon('check', 15) }} Один ключ на все серверы</li>
+            <li>{{ icon('check', 15) }} До 5 устройств</li>
+            <li>{{ icon('check', 15) }} Без ограничений трафика</li>
+            <li>{{ icon('check', 15) }} Поддержка на сайте</li>
+          </ul>
+        </div>
+        <a class="back-link" href="{{ url_for('account.subscription', key_id=key.id) if key else url_for('public.tariffs') }}">{{ icon('arrow-left', 15) }} {{ 'Вернуться к подписке' if key else 'Вернуться к тарифам' }}</a>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

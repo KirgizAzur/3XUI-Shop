@@ -1,0 +1,812 @@
+"""Админ-панель: управление сайтом, тарифами, заказами и пользователями."""
+
+from __future__ import annotations
+
+import csv
+import io
+import logging
+import math
+import secrets
+import sqlite3
+import tempfile
+from datetime import datetime, timedelta, timezone
+
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+
+from .. import auth, config, db, payments, provisioning, xui
+from ..auth import admin_required
+from ..utils import fmt_money
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+logger = logging.getLogger(__name__)
+
+BOOLEAN_SETTINGS = {
+    "registration_enabled", "maintenance_mode", "balance_enabled", "manual_enabled",
+    "yookassa_enabled", "yookassa_receipts", "cryptobot_enabled", "heleket_enabled",
+    "platega_enabled", "referrals_enabled",
+}
+
+GENERAL_KEYS = [
+    "brand_name", "brand_tagline", "brand_domain", "support_email", "support_telegram",
+    "announcement", "timezone", "registration_enabled", "maintenance_mode",
+]
+PAYMENT_KEYS = [
+    "balance_enabled", "manual_enabled", "manual_details", "yookassa_enabled",
+    "yookassa_shop_id", "yookassa_secret_key", "yookassa_receipts", "cryptobot_enabled",
+    "cryptobot_token", "heleket_enabled", "heleket_merchant_id", "heleket_api_key",
+    "platega_enabled", "platega_merchant_id", "platega_api_key", "usdt_rub_rate",
+]
+CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text"]
+REFERRAL_KEYS = ["referrals_enabled", "referral_percent"]
+SECRET_KEYS = {"yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key"}
+
+
+@bp.before_request
+@admin_required
+def guard():
+    return None
+
+
+def _admin_nav() -> list[dict]:
+    return [
+        {"endpoint": "admin.dashboard", "label": "Обзор", "icon": "grid"},
+        {"endpoint": "admin.orders", "label": "Заказы", "icon": "receipt"},
+        {"endpoint": "admin.users", "label": "Пользователи", "icon": "users"},
+        {"endpoint": "admin.keys", "label": "Подписки", "icon": "key"},
+        {"endpoint": "admin.hosts", "label": "Серверы", "icon": "server"},
+        {"endpoint": "admin.plans", "label": "Тарифы", "icon": "tag"},
+        {"endpoint": "admin.promos", "label": "Промокоды", "icon": "gift"},
+        {"endpoint": "admin.tickets", "label": "Поддержка", "icon": "chat"},
+        {"endpoint": "admin.settings", "label": "Настройки", "icon": "settings"},
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Обзор
+# ---------------------------------------------------------------------------
+
+@bp.get("/")
+def dashboard():
+    stats = db.admin_stats()
+    series = db.revenue_series(30)
+    orders = db.recent_orders(8)
+    hosts = db.list_hosts(active_only=False)
+    plans = db.list_plans(active_only=False)
+    configured_payments = any(
+        db.get_setting(key) == "1"
+        for key in ("yookassa_enabled", "cryptobot_enabled", "heleket_enabled", "platega_enabled")
+    )
+    steps = [
+        {"done": bool(hosts), "title": "Подключите сервер 3x-ui",
+         "text": "Укажите URL панели, API-токен и ID inbound'ов.", "url": url_for("admin.hosts")},
+        {"done": bool(plans), "title": "Создайте тарифы",
+         "text": "Добавьте цены и сроки для каждого сервера.", "url": url_for("admin.plans")},
+        {"done": configured_payments or db.get_setting("manual_enabled") == "1",
+         "title": "Настройте оплату",
+         "text": "Подключите ЮKassa, CryptoBot или включите ручной перевод.", "url": url_for("admin.settings", tab="payments")},
+    ]
+    return render_template(
+        "admin/dashboard.html",
+        stats=stats,
+        series=series,
+        orders=orders,
+        hosts=hosts,
+        plans=plans,
+        steps=steps,
+        nav=_admin_nav(),
+        active="admin.dashboard",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Пользователи
+# ---------------------------------------------------------------------------
+
+@bp.get("/users")
+def users():
+    q = (request.args.get("q") or "").strip()
+    page = request.args.get("page", 1, type=int)
+    items, total = db.list_users(q, page)
+    pages = max(1, (total + 24) // 25)
+    return render_template(
+        "admin/users.html", users=items, total=total, page=page, pages=pages, q=q,
+        nav=_admin_nav(), active="admin.users",
+    )
+
+
+@bp.get("/users/<int:user_id>")
+def user_detail(user_id: int):
+    user = db.get_user(user_id)
+    if not user:
+        abort(404)
+    keys = db.user_keys(user_id)
+    orders = db.user_orders(user_id, 30)
+    tickets = db.user_tickets(user_id)
+    return render_template(
+        "admin/user_detail.html", target=user, keys=keys, orders=orders,
+        tickets=tickets, nav=_admin_nav(), active="admin.users",
+    )
+
+
+@bp.post("/users/<int:user_id>/balance")
+def user_balance(user_id: int):
+    user = db.get_user(user_id)
+    if not user:
+        abort(404)
+    try:
+        amount = round(float((request.form.get("amount") or "0").replace(",", ".")), 2)
+    except ValueError:
+        amount = 0
+    comment = (request.form.get("comment") or "").strip()[:200]
+    if not math.isfinite(amount) or not amount:
+        flash("Укажите сумму", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    new_balance = db.adjust_balance(user_id, amount)
+    if new_balance is None:
+        flash("Недостаточно средств для списания", "danger")
+    else:
+        db.record_transaction(
+            payment_id=f"adj:{secrets.token_hex(8)}", user_id=user_id, order_id=None,
+            kind="adjustment", amount=amount, method="admin", meta=comment,
+        )
+        flash(f"Баланс изменён на {fmt_money(amount)}. Текущий: {fmt_money(new_balance)}", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@bp.post("/users/<int:user_id>/ban")
+def user_ban(user_id: int):
+    user = db.get_user(user_id)
+    if not user:
+        abort(404)
+    if int(user["id"]) == int(auth.current_user()["id"]):
+        flash("Нельзя заблокировать самого себя", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    db.update_user(user_id, is_banned=0 if user["is_banned"] else 1)
+    if not user["is_banned"]:
+        db.delete_user_sessions(user_id)
+    flash("Пользователь разблокирован" if user["is_banned"] else "Пользователь заблокирован", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@bp.post("/users/<int:user_id>/admin")
+def user_admin(user_id: int):
+    user = db.get_user(user_id)
+    if not user:
+        abort(404)
+    if user["is_admin"]:
+        if int(user["id"]) == int(auth.current_user()["id"]):
+            flash("Нельзя снять права с самого себя", "danger")
+            return redirect(url_for("admin.user_detail", user_id=user_id))
+        db.update_user(user_id, is_admin=0)
+        flash("Права администратора сняты", "success")
+    else:
+        db.update_user(user_id, is_admin=1)
+        flash("Пользователь назначен администратором", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@bp.post("/users/<int:user_id>/password")
+def user_password(user_id: int):
+    if not db.get_user(user_id):
+        abort(404)
+    password = request.form.get("password") or ""
+    problems = auth.password_problems(password)
+    if problems:
+        for problem in problems:
+            flash(problem, "danger")
+    else:
+        db.update_user(
+            user_id, password_hash=auth.hash_password(password),
+            password_changed_at=db.utcnow(),
+        )
+        db.delete_user_sessions(user_id)
+        flash("Пароль изменён, все сессии пользователя завершены", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@bp.post("/users/<int:user_id>/logout")
+def user_logout(user_id: int):
+    db.delete_user_sessions(user_id)
+    flash("Сессии пользователя завершены", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+# ---------------------------------------------------------------------------
+# Серверы
+# ---------------------------------------------------------------------------
+
+@bp.get("/hosts")
+def hosts():
+    items = db.list_hosts(active_only=False)
+    plans = db.list_plans(active_only=False)
+    for host in items:
+        host["keys_count"] = len(db.keys_for_host(int(host["id"])))
+        host["plans_count"] = sum(1 for plan in plans if int(plan["host_id"]) == int(host["id"]))
+    return render_template(
+        "admin/hosts.html", hosts=items, nav=_admin_nav(), active="admin.hosts"
+    )
+
+
+@bp.get("/hosts/new")
+def host_new():
+    return render_template(
+        "admin/host_form.html", host=None, nav=_admin_nav(), active="admin.hosts"
+    )
+
+
+@bp.post("/hosts")
+def host_create():
+    name = (request.form.get("name") or "").strip()
+    panel_url = (request.form.get("panel_url") or "").strip()
+    api_token = (request.form.get("api_token") or "").strip()
+    inbound_ids = (request.form.get("inbound_ids") or "").strip()
+    errors = []
+    if len(name) < 2:
+        errors.append("Укажите название сервера")
+    if not panel_url.startswith(("http://", "https://")):
+        errors.append("URL панели должен начинаться с http:// или https://")
+    if not api_token:
+        errors.append("Укажите API-токен панели")
+    if not db.parse_inbound_ids(inbound_ids):
+        errors.append("Укажите хотя бы один ID inbound")
+    if errors:
+        for error in errors:
+            flash(error, "danger")
+        return render_template(
+            "admin/host_form.html", host=request.form, nav=_admin_nav(),
+            active="admin.hosts",
+        ), 400
+    try:
+        host_id = db.create_host(
+            name=name,
+            panel_url=panel_url,
+            api_token=api_token,
+            inbound_ids=inbound_ids,
+            subscription_base=(request.form.get("subscription_base") or "").strip(),
+            server_label=(request.form.get("server_label") or "").strip(),
+            flag=(request.form.get("flag") or "🌍").strip(),
+            flow=(request.form.get("flow") or "").strip(),
+            is_active=1 if request.form.get("is_active") else 0,
+            sort_order=request.form.get("sort_order", type=int) or 0,
+            verify_tls=1 if request.form.get("verify_tls") else 0,
+        )
+    except sqlite3.IntegrityError:
+        flash("Сервер с таким названием уже существует", "danger")
+        return render_template(
+            "admin/host_form.html", host=request.form, nav=_admin_nav(),
+            active="admin.hosts",
+        ), 409
+    flash("Сервер добавлен", "success")
+    return redirect(url_for("admin.host_edit", host_id=host_id))
+
+
+@bp.get("/hosts/<int:host_id>")
+def host_edit(host_id: int):
+    host = db.get_host(host_id)
+    if not host:
+        abort(404)
+    host["keys_count"] = len(db.keys_for_host(host_id))
+    host["plans"] = [p for p in db.list_plans(active_only=False) if int(p["host_id"]) == host_id]
+    return render_template(
+        "admin/host_form.html", host=host, nav=_admin_nav(), active="admin.hosts"
+    )
+
+
+@bp.post("/hosts/<int:host_id>")
+def host_update(host_id: int):
+    host = db.get_host(host_id)
+    if not host:
+        abort(404)
+    name = (request.form.get("name") or "").strip()
+    panel_url = (request.form.get("panel_url") or "").strip()
+    api_token = (request.form.get("api_token") or "").strip()
+    inbound_ids = (request.form.get("inbound_ids") or "").strip()
+    errors = []
+    if len(name) < 2:
+        errors.append("Укажите название сервера")
+    if not panel_url.startswith(("http://", "https://")):
+        errors.append("URL панели должен начинаться с http:// или https://")
+    if not db.parse_inbound_ids(inbound_ids):
+        errors.append("Укажите хотя бы один ID inbound")
+    if errors:
+        for error in errors:
+            flash(error, "danger")
+        return redirect(url_for("admin.host_edit", host_id=host_id))
+    fields = {
+        "name": name,
+        "panel_url": panel_url,
+        "inbound_ids": inbound_ids,
+        "subscription_base": (request.form.get("subscription_base") or "").strip(),
+        "server_label": (request.form.get("server_label") or "").strip(),
+        "flag": (request.form.get("flag") or "🌍").strip(),
+        "flow": (request.form.get("flow") or "").strip(),
+        "is_active": 1 if request.form.get("is_active") else 0,
+        "sort_order": request.form.get("sort_order", type=int) or 0,
+        "verify_tls": 1 if request.form.get("verify_tls") else 0,
+    }
+    if api_token:
+        fields["api_token"] = api_token
+    try:
+        db.update_host(host_id, **fields)
+    except sqlite3.IntegrityError:
+        flash("Сервер с таким названием уже существует", "danger")
+        return redirect(url_for("admin.host_edit", host_id=host_id))
+    flash("Настройки сервера сохранены", "success")
+    return redirect(url_for("admin.host_edit", host_id=host_id))
+
+
+@bp.post("/hosts/<int:host_id>/delete")
+def host_delete(host_id: int):
+    host = db.get_host(host_id)
+    if not host:
+        abort(404)
+    keys = db.keys_for_host(host_id)
+    if keys and request.form.get("confirm") != "yes":
+        flash("На сервере есть подписки. Подтвердите удаление ещё раз.", "danger")
+        return redirect(url_for("admin.host_edit", host_id=host_id))
+    db.delete_host(host_id)
+    flash("Сервер удалён вместе с тарифами и записями подписок", "success")
+    return redirect(url_for("admin.hosts"))
+
+
+@bp.get("/hosts/<int:host_id>/test")
+def host_test(host_id: int):
+    host = db.get_host(host_id)
+    if not host:
+        return jsonify({"ok": False, "error": "Сервер не найден"}), 404
+    result = xui.test_connection(host)
+    if result.get("ok"):
+        ids = set(db.parse_inbound_ids(host.get("inbound_ids")))
+        found = {int(item["id"]) for item in result["inbounds"]}
+        missing = sorted(ids - found)
+        result["missing_inbounds"] = missing
+        result["configured_inbounds"] = sorted(ids)
+    return jsonify(result)
+
+
+# ---------------------------------------------------------------------------
+# Тарифы
+# ---------------------------------------------------------------------------
+
+@bp.get("/plans")
+def plans():
+    items = db.list_plans(active_only=False)
+    hosts = db.list_hosts(active_only=False)
+    return render_template(
+        "admin/plans.html", plans=items, hosts=hosts, nav=_admin_nav(), active="admin.plans"
+    )
+
+
+@bp.post("/plans")
+def plan_create():
+    host_id = request.form.get("host_id", type=int)
+    name = (request.form.get("name") or "").strip()
+    months = request.form.get("months", type=int) or 0
+    price = request.form.get("price", type=float)
+    if not host_id or not db.get_host(host_id):
+        flash("Выберите сервер", "danger")
+    elif len(name) < 2:
+        flash("Укажите название тарифа", "danger")
+    elif not 1 <= months <= 60:
+        flash("Срок должен быть от 1 до 60 месяцев", "danger")
+    elif price is None or not math.isfinite(price) or price < 0:
+        flash("Укажите корректную цену", "danger")
+    else:
+        old_price = request.form.get("old_price", type=float)
+        if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
+            old_price = None
+        db.create_plan(
+            host_id=host_id,
+            name=name,
+            months=months,
+            price=price,
+            old_price=old_price,
+            features=(request.form.get("features") or "").strip(),
+            badge=(request.form.get("badge") or "").strip(),
+            is_active=1 if request.form.get("is_active") else 0,
+            sort_order=request.form.get("sort_order", type=int) or 0,
+        )
+        flash("Тариф создан", "success")
+    return redirect(url_for("admin.plans"))
+
+
+@bp.post("/plans/<int:plan_id>")
+def plan_update(plan_id: int):
+    plan = db.get_plan(plan_id)
+    if not plan:
+        abort(404)
+    name = (request.form.get("name") or "").strip()
+    months = request.form.get("months", type=int) or 0
+    price = request.form.get("price", type=float)
+    if len(name) < 2 or not 1 <= months <= 60 or price is None or not math.isfinite(price) or price < 0:
+        flash("Проверьте название, срок и цену", "danger")
+    else:
+        old_price = request.form.get("old_price", type=float)
+        if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
+            old_price = None
+        db.update_plan(
+            plan_id,
+            host_id=request.form.get("host_id", type=int) or plan["host_id"],
+            name=name,
+            months=months,
+            price=price,
+            old_price=old_price,
+            features=(request.form.get("features") or "").strip(),
+            badge=(request.form.get("badge") or "").strip(),
+            is_active=1 if request.form.get("is_active") else 0,
+            sort_order=request.form.get("sort_order", type=int) or 0,
+        )
+        flash("Тариф обновлён", "success")
+    return redirect(url_for("admin.plans"))
+
+
+@bp.post("/plans/<int:plan_id>/delete")
+def plan_delete(plan_id: int):
+    db.delete_plan(plan_id)
+    flash("Тариф удалён", "success")
+    return redirect(url_for("admin.plans"))
+
+
+# ---------------------------------------------------------------------------
+# Заказы
+# ---------------------------------------------------------------------------
+
+@bp.get("/orders")
+def orders():
+    status = (request.args.get("status") or "").strip()
+    q = (request.args.get("q") or "").strip()
+    page = request.args.get("page", 1, type=int)
+    items, total = db.list_orders(status=status, q=q, page=page)
+    pages = max(1, (total + 29) // 30)
+    return render_template(
+        "admin/orders.html", orders=items, total=total, page=page, pages=pages,
+        q=q, status=status, nav=_admin_nav(), active="admin.orders",
+    )
+
+
+@bp.get("/orders/<int:order_id>")
+def order_detail(order_id: int):
+    order = db.get_order(order_id)
+    if not order:
+        abort(404)
+    key = db.get_key(int(order["key_id"])) if order.get("key_id") else None
+    return render_template(
+        "admin/order_detail.html", order=order, key=key, nav=_admin_nav(),
+        active="admin.orders",
+    )
+
+
+@bp.post("/orders/<int:order_id>/mark-paid")
+def order_mark_paid(order_id: int):
+    order = db.get_order(order_id)
+    if not order:
+        abort(404)
+    if order["status"] not in {"created", "awaiting_payment", "awaiting_confirmation"}:
+        flash("Заказ не ожидает оплаты", "warning")
+        return redirect(url_for("admin.order_detail", order_id=order_id))
+    result = provisioning.mark_paid_and_fulfill(
+        order_id,
+        payment_id=order.get("payment_id") or f"manual:{order['public_id']}",
+        method="manual",
+    )
+    if result.get("ok"):
+        flash("Платёж подтверждён, подписка выдана", "success")
+    else:
+        flash(f"Оплата подтверждена, но выдача не удалась: {result.get('error')}", "warning")
+    return redirect(url_for("admin.order_detail", order_id=order_id))
+
+
+@bp.post("/orders/<int:order_id>/retry")
+def order_retry(order_id: int):
+    result = provisioning.retry_provision(order_id)
+    if result.get("ok"):
+        flash("Подписка успешно выдана", "success")
+    else:
+        flash(f"Не удалось выдать подписку: {result.get('error')}", "danger")
+    return redirect(url_for("admin.order_detail", order_id=order_id))
+
+
+@bp.post("/orders/<int:order_id>/cancel")
+def order_cancel(order_id: int):
+    if db.cancel_order(order_id):
+        flash("Заказ отменён", "success")
+    else:
+        flash("Заказ нельзя отменить в текущем статусе", "warning")
+    return redirect(url_for("admin.order_detail", order_id=order_id))
+
+
+# ---------------------------------------------------------------------------
+# Подписки
+# ---------------------------------------------------------------------------
+
+@bp.get("/keys")
+def keys():
+    q = (request.args.get("q") or "").strip()
+    page = request.args.get("page", 1, type=int)
+    items, total = db.all_keys(q, page)
+    pages = max(1, (total + 29) // 30)
+    return render_template(
+        "admin/keys.html", keys=items, total=total, page=page, pages=pages, q=q,
+        nav=_admin_nav(), active="admin.keys",
+    )
+
+
+@bp.post("/keys/<int:key_id>/expiry")
+def key_expiry(key_id: int):
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    days = request.form.get("days", type=int) or 0
+    if not -3650 <= days <= 3650 or days == 0:
+        flash("Укажите число дней (может быть отрицательным)", "danger")
+        return redirect(url_for("admin.keys"))
+    dt = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    new_dt = dt + timedelta(days=days)
+    db.update_key(key_id, expiry_at=new_dt.isoformat(timespec="seconds"))
+    host = db.get_host(int(key["host_id"]))
+    try:
+        xui.upsert_client(
+            host, email=key["email"], expiry_ms=int(new_dt.timestamp() * 1000),
+            client_uuid=key.get("client_uuid") or "", sub_token=key.get("sub_token") or "",
+        )
+        flash("Срок подписки обновлён в базе и в панели", "success")
+    except xui.PanelError as exc:
+        flash(f"В базе срок изменён, но панель вернула ошибку: {exc}", "warning")
+    return redirect(url_for("admin.keys"))
+
+
+@bp.post("/keys/<int:key_id>/sync")
+def key_sync(key_id: int):
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    host = db.get_host(int(key["host_id"]))
+    client = xui.get_client(host, key["email"])
+    if not client:
+        flash("Клиент не найден в панели", "warning")
+    else:
+        expiry = xui.expiry_from_client(client)
+        if expiry:
+            db.update_key(key_id, expiry_at=expiry)
+        flash("Данные синхронизированы с панелью", "success")
+    return redirect(url_for("admin.keys"))
+
+
+@bp.post("/keys/<int:key_id>/delete")
+def key_delete(key_id: int):
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    host = db.get_host(int(key["host_id"]))
+    removed = False
+    try:
+        removed = xui.delete_client(host, key["email"], key.get("client_uuid") or "")
+    except xui.PanelError as exc:
+        logger.warning("Не удалось удалить клиента из панели: %s", exc)
+    if not removed and request.form.get("force") != "yes":
+        flash("Не удалось удалить клиента в панели. Повторите с принудительным удалением.", "warning")
+        return redirect(url_for("admin.user_detail", user_id=int(key["user_id"])))
+    db.delete_key(key_id)
+    flash("Подписка удалена", "success")
+    return redirect(url_for("admin.user_detail", user_id=int(key["user_id"])))
+
+
+# ---------------------------------------------------------------------------
+# Промокоды
+# ---------------------------------------------------------------------------
+
+@bp.get("/promos")
+def promos():
+    return render_template(
+        "admin/promos.html", promos=db.list_promos(), nav=_admin_nav(), active="admin.promos"
+    )
+
+
+@bp.post("/promos")
+def promo_create():
+    code = (request.form.get("code") or "").strip().upper()
+    kind = request.form.get("kind") or "percent"
+    try:
+        value = float((request.form.get("value") or "0").replace(",", "."))
+    except ValueError:
+        value = 0
+    max_uses = request.form.get("max_uses", type=int)
+    per_user = request.form.get("per_user", type=int) or 1
+    valid_until_raw = (request.form.get("valid_until") or "").strip()
+    valid_until = None
+    if valid_until_raw:
+        try:
+            valid_until = datetime.strptime(valid_until_raw, "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc
+            ).isoformat(timespec="seconds")
+        except ValueError:
+            flash("Некорректная дата окончания", "danger")
+            return redirect(url_for("admin.promos"))
+    if not code or len(code) > 32:
+        flash("Укажите код длиной до 32 символов", "danger")
+    elif kind not in {"percent", "amount"}:
+        flash("Некорректный тип скидки", "danger")
+    elif value <= 0 or not math.isfinite(value) or (kind == "percent" and value > 100):
+        flash("Некорректное значение скидки", "danger")
+    elif not db.create_promo(code, kind, value, max_uses, per_user, valid_until,
+                             (request.form.get("comment") or "").strip()):
+        flash("Промокод с таким кодом уже существует", "danger")
+    else:
+        flash("Промокод создан", "success")
+    return redirect(url_for("admin.promos"))
+
+
+@bp.post("/promos/<int:promo_id>/toggle")
+def promo_toggle(promo_id: int):
+    promos_list = db.list_promos()
+    promo = next((p for p in promos_list if int(p["id"]) == promo_id), None)
+    if not promo:
+        abort(404)
+    db.toggle_promo(promo_id, not bool(promo["active"]))
+    flash("Промокод обновлён", "success")
+    return redirect(url_for("admin.promos"))
+
+
+@bp.post("/promos/<int:promo_id>/delete")
+def promo_delete(promo_id: int):
+    db.delete_promo(promo_id)
+    flash("Промокод удалён", "success")
+    return redirect(url_for("admin.promos"))
+
+
+# ---------------------------------------------------------------------------
+# Настройки
+# ---------------------------------------------------------------------------
+
+@bp.route("/settings", methods=["GET", "POST"])
+def settings():
+    tab = request.args.get("tab") or "general"
+    if request.method == "POST":
+        tab = request.form.get("tab") or "general"
+        mapping = {
+            "general": GENERAL_KEYS,
+            "payments": PAYMENT_KEYS,
+            "content": CONTENT_KEYS,
+            "referral": REFERRAL_KEYS,
+        }
+        keys = mapping.get(tab, GENERAL_KEYS)
+        values: dict[str, str] = {}
+        for key in keys:
+            if key in BOOLEAN_SETTINGS:
+                values[key] = "1" if request.form.get(key) else "0"
+            elif key in SECRET_KEYS:
+                submitted = (request.form.get(key) or "").strip()
+                if submitted:
+                    values[key] = submitted
+            else:
+                values[key] = (request.form.get(key) or "").strip()
+        if tab == "referral":
+            try:
+                percent = float(values.get("referral_percent", "0"))
+                if not math.isfinite(percent):
+                    percent = 10.0
+                percent = max(0.0, min(100.0, percent))
+            except ValueError:
+                percent = 10.0
+            values["referral_percent"] = f"{percent:g}"
+        if tab == "payments":
+            raw_rate = (values.get("usdt_rub_rate") or "").strip()
+            if raw_rate:
+                try:
+                    rate = float(raw_rate)
+                    values["usdt_rub_rate"] = f"{rate:g}" if math.isfinite(rate) and rate > 0 else ""
+                except ValueError:
+                    values["usdt_rub_rate"] = ""
+        db.set_settings(values)
+        flash("Настройки сохранены", "success")
+        return redirect(url_for("admin.settings", tab=tab))
+    return render_template(
+        "admin/settings.html", tab=tab, nav=_admin_nav(), active="admin.settings",
+        payment_methods=payments.available_methods(db.get_settings(), {"balance": 100}),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Поддержка
+# ---------------------------------------------------------------------------
+
+@bp.get("/tickets")
+def tickets():
+    status = (request.args.get("status") or "").strip()
+    page = request.args.get("page", 1, type=int)
+    items, total = db.list_tickets(status=status, page=page)
+    pages = max(1, (total + 29) // 30)
+    return render_template(
+        "admin/tickets.html", tickets=items, total=total, page=page, pages=pages,
+        status=status, nav=_admin_nav(), active="admin.tickets",
+    )
+
+
+@bp.get("/tickets/<int:ticket_id>")
+def ticket_detail(ticket_id: int):
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        abort(404)
+    return render_template(
+        "admin/ticket_detail.html", ticket=ticket,
+        messages=db.ticket_messages(ticket_id), nav=_admin_nav(), active="admin.tickets",
+    )
+
+
+@bp.post("/tickets/<int:ticket_id>/reply")
+def ticket_reply(ticket_id: int):
+    ticket = db.get_ticket(ticket_id)
+    if not ticket:
+        abort(404)
+    body = (request.form.get("body") or "").strip()
+    if len(body) < 2:
+        flash("Введите сообщение", "danger")
+    else:
+        db.add_ticket_message(ticket_id, int(auth.current_user()["id"]), body, is_admin=True)
+        flash("Ответ отправлен", "success")
+    return redirect(url_for("admin.ticket_detail", ticket_id=ticket_id))
+
+
+@bp.post("/tickets/<int:ticket_id>/status")
+def ticket_status(ticket_id: int):
+    status = request.form.get("status") or "closed"
+    if status not in {"open", "answered", "closed"}:
+        status = "closed"
+    db.set_ticket_status(ticket_id, status)
+    flash("Статус обращения обновлён", "success")
+    return redirect(url_for("admin.ticket_detail", ticket_id=ticket_id))
+
+
+# ---------------------------------------------------------------------------
+# Бэкап и экспорт
+# ---------------------------------------------------------------------------
+
+@bp.get("/backup")
+def backup():
+    fd, path = tempfile.mkstemp(suffix=".db")
+    import os
+
+    os.close(fd)
+    source = sqlite3.connect(config.DB_PATH)
+    target = sqlite3.connect(path)
+    try:
+        with target:
+            source.backup(target)
+    finally:
+        source.close()
+        target.close()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    response = send_file(path, as_attachment=True, download_name=f"shop-backup-{stamp}.db")
+    response.call_on_close(lambda: os.path.exists(path) and os.remove(path))
+    return response
+
+
+@bp.get("/export/users.csv")
+def export_users():
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT id, email, name, balance, is_admin, is_banned, created_at FROM users ORDER BY id"
+        ).fetchall()
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";")
+    writer.writerow(["id", "email", "name", "balance", "is_admin", "is_banned", "created_at"])
+    for user in rows:
+        writer.writerow([
+            user["id"], user["email"], user["name"] or "", user["balance"] or 0,
+            1 if user["is_admin"] else 0, 1 if user["is_banned"] else 0,
+            user["created_at"] or "",
+        ])
+    data = io.BytesIO(buffer.getvalue().encode("utf-8-sig"))
+    return send_file(data, as_attachment=True, download_name="users.csv", mimetype="text/csv")

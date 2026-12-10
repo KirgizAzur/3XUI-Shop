@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Реферальная программа — {{ brand_name }}{% endblock %}
+
+{% block content %}
+<section class="account-page">
+  <div class="container">
+    <div class="account-top">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Партнёрам</div>
+        <h1>Реферальная программа</h1>
+        <p>Приглашайте друзей и получайте {{ settings.get('referral_percent') or 10 }}% с их покупок на баланс.</p>
+      </div>
+      <span class="status-pill status-success"><i></i> {{ settings.get('referral_percent') or 10 }}% с покупок</span>
+    </div>
+
+    {% include "account/_nav.html" %}
+
+    <div class="metric-grid metric-grid-3">
+      <div class="metric-card"><span class="metric-icon">{{ icon('users', 18) }}</span><div><strong>{{ items|length }}</strong><span>приглашённых</span></div></div>
+      <div class="metric-card"><span class="metric-icon">{{ icon('wallet', 18) }}</span><div><strong>{{ user.referral_balance|money }}</strong><span>заработано всего</span></div></div>
+      <div class="metric-card"><span class="metric-icon">{{ icon('gift', 18) }}</span><div><strong>{{ settings.get('referral_percent') or 10 }}%</strong><span>с каждой покупки</span></div></div>
+    </div>
+
+    <div class="referral-layout">
+      <div class="card referral-link-card">
+        <div class="card-head"><h3>{{ icon('link', 18) }} Ваша ссылка</h3></div>
+        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.</p>
+        <div class="copy-row big">
+          <input class="input mono" readonly value="{{ referral_link }}" data-copy-value>
+          <button class="btn btn-primary" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
+        </div>
+        <div class="referral-code">Ваш код: <code>{{ user.referral_code }}</code></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('info', 18) }} Как это работает</h3></div>
+        <div class="howto-steps">
+          <div class="howto-step"><span class="howto-num">1</span><div><strong>Поделитесь ссылкой</strong><p>Друг регистрируется по вашему коду.</p></div></div>
+          <div class="howto-step"><span class="howto-num">2</span><div><strong>Друг покупает подписку</strong><p>Вы получаете {{ settings.get('referral_percent') or 10 }}% от суммы.</p></div></div>
+          <div class="howto-step"><span class="howto-num">3</span><div><strong>Бонус на балансе</strong><p>Оплачивайте им свои подписки.</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Приглашённые пользователи</h3></div>
+      {% if items %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Пользователь</th><th>Регистрация</th><th>Покупок на сумму</th></tr></thead>
+            <tbody>
+              {% for item in items %}
+                <tr>
+                  <td>{{ item.name or (item.email[:2] ~ '***@' ~ item.email.split('@')[1]) }}</td>
+                  <td>{{ item.created_at|dt }}</td>
+                  <td>{{ item.spent|money }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <span class="empty-icon">{{ icon('users', 28) }}</span>
+          <h3>Пока никого нет</h3>
+          <p>Поделитесь ссылкой — первые приглашения появятся здесь.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

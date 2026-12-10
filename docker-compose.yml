@@ -1,0 +1,27 @@
+services:
+  shop:
+    build: .
+    image: 3xui-shop:latest
+    container_name: 3xui-shop
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SHOP_BIND_HOST: 0.0.0.0
+      SHOP_PORT: "1488"
+      SHOP_DATA_DIR: /data
+      SHOP_DB_PATH: /data/shop.db
+      SHOP_BACKUP_DIR: /data/backups
+    ports:
+      - "${SHOP_PUBLISH_HOST:-127.0.0.1}:${SHOP_PUBLISH_PORT:-1488}:1488"
+    volumes:
+      - shop_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:1488/healthz', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  shop_data:
