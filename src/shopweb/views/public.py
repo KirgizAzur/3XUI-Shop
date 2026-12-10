@@ -13,9 +13,24 @@ bp = Blueprint("public", __name__)
 
 
 def _landing_data() -> dict:
-    groups = db.plans_by_host(active_only=True)
-    plans = [plan for group in groups for plan in group["plans"]]
+    plan_groups = db.plans_by_host(active_only=True)
     hosts = db.list_hosts(active_only=True)
+    by_host = {int(group["host_id"]): group for group in plan_groups}
+    groups = []
+    for host in hosts:
+        groups.append(
+            by_host.get(
+                int(host["id"]),
+                {
+                    "host_id": int(host["id"]),
+                    "host_name": host["name"],
+                    "server_label": host.get("server_label") or "",
+                    "flag": host.get("flag") or "🌍",
+                    "plans": [],
+                },
+            )
+        )
+    plans = [plan for group in groups for plan in group["plans"]]
     cheapest = min((float(p["price"]) for p in plans), default=0)
     stats = db.admin_stats()
     for group in groups:

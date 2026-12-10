@@ -20,10 +20,12 @@ def test_only_one_featured_plan_per_host(app):
 
 def test_landing_has_server_filter_instead_of_all_tariffs_link(app, client, host_with_plan):
     register(client, "serverfilter@test.local")
+    db.create_host("Second Host", "https://second.test", "token2", "1")
     html = client.get("/").get_data(as_text=True)
     assert "data-host-filter" in html
     assert "Все сервера" in html
     assert "Test Host" in html
+    assert "Second Host" in html
     assert "Все тарифы" not in html
 
 
