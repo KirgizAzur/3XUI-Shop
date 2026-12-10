@@ -13,7 +13,7 @@
 #
 #  Переменные:
 #      DOMAIN            домен сайта (пусто — доступ по IP:PORT без Nginx)
-#      LETSENCRYPT_EMAIL e-mail для Let's Encrypt
+#      LETSENCRYPT_EMAIL e-mail для Let's Encrypt (необязателен)
 #      ENABLE_SSL        yes/no (по умолчанию yes при наличии домена)
 #      ENABLE_NGINX      yes/no (по умолчанию yes при наличии домена)
 #      INSTALL_DIR       каталог установки (по умолчанию /opt/3xui-shop)
@@ -311,18 +311,24 @@ EOF
       PUBLIC_URL="http://$DOMAIN$BASE_PATH"
     }
     if [ -n "$LETSENCRYPT_EMAIL" ]; then
-      info "Выпускаю SSL-сертификат Let's Encrypt…"
-      if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect >/dev/null 2>&1; then
-        ok "HTTPS включён"
-        sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=https://'"$DOMAIN$BASE_PATH"'#' "$INSTALL_DIR/.env"
-        sed -i 's#^SHOP_SECURE_COOKIES=.*#SHOP_SECURE_COOKIES=true#' "$INSTALL_DIR/.env"
-        systemctl restart "$SERVICE_NAME"
-        PUBLIC_URL="https://$DOMAIN$BASE_PATH"
-      else
-        ssl_fallback
-      fi
+      info "Выпускаю SSL-сертификат Let's Encrypt для $DOMAIN…"
+      CERTBOT_ARGS=(--nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect)
     else
-      warn "E-mail для Let's Encrypt не указан — пропускаю выпуск сертификата"
+      warn "E-mail для Let's Encrypt не указан — пробую выпустить сертификат без e-mail."
+      warn "Уведомления об истечении сертификата приходить не будут."
+      CERTBOT_ARGS=(--nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect)
+    fi
+    CERTBOT_LOG="/tmp/3xui-shop-certbot.log"
+    if certbot "${CERTBOT_ARGS[@]}" >"$CERTBOT_LOG" 2>&1; then
+      ok "HTTPS включён"
+      sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=https://'"$DOMAIN$BASE_PATH"'#' "$INSTALL_DIR/.env"
+      sed -i 's#^SHOP_SECURE_COOKIES=.*#SHOP_SECURE_COOKIES=true#' "$INSTALL_DIR/.env"
+      systemctl restart "$SERVICE_NAME"
+      PUBLIC_URL="https://$DOMAIN$BASE_PATH"
+    else
+      warn "Certbot не смог выпустить сертификат. Причина:"
+      tail -n 20 "$CERTBOT_LOG" 2>/dev/null || true
+      warn "Проверьте, что домен $DOMAIN указывает на этот сервер и порт 80 открыт."
       ssl_fallback
     fi
   else
