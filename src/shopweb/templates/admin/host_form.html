@@ -113,6 +113,15 @@
           <div class="empty-inline">Тарифов нет. <a href="{{ url_for('admin.plans') }}">Создать</a></div>
         {% endif %}
       </div>
+      <div class="panel danger-panel">
+        <div class="panel-head"><h3>{{ icon('trash', 18) }} Удаление</h3></div>
+        <p class="muted small">Удалятся тарифы и записи подписок. Клиенты в панели 3x-ui останутся — удалите их вручную при необходимости.</p>
+        <form method="post" action="{{ url_for('admin.host_delete', host_id=host.get('id')) }}" data-confirm="Удалить сервер без возможности восстановления?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="yes">
+          <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 15) }} Удалить сервер</button>
+        </form>
+      </div>
     {% endif %}
   </aside>
 </div>

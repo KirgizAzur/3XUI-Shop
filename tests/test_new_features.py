@@ -44,12 +44,12 @@ def test_featured_plan_is_chosen_manually(app, client):
     assert "Избранный" in html
 
 
-def test_admin_host_form_has_no_delete_panel(app, client, host_with_plan):
+def test_admin_host_form_has_delete_panel(app, client, host_with_plan):
     register(client, "hostadmin@test.local")
     host_id, _plan_id = host_with_plan
     html = client.get(f"/admin/hosts/{host_id}").get_data(as_text=True)
-    assert "Удаление" not in html
-    assert "Удалить сервер" not in html
+    assert "Удаление" in html
+    assert "Удалить сервер" in html
 
 
 def test_subscriptions_list_shows_traffic_and_devices(app, client, monkeypatch):
