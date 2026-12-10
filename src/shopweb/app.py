@@ -125,7 +125,7 @@ def create_app() -> Flask:
             "style-src 'self' 'unsafe-inline'; "
             "script-src 'self' https://telegram.org; font-src 'self' data:; "
             "connect-src 'self'; frame-src https://oauth.telegram.org; "
-            "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+            "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https:",
         )
         if request.path.startswith(("/account", "/admin")):
             response.headers.setdefault("Cache-Control", "no-store")
