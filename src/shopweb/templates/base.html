@@ -24,13 +24,6 @@
       </span>
     </a>
 
-    <nav class="main-nav" id="mainNav" aria-label="Основная навигация">
-      <a href="{{ url_for('public.tariffs') }}" class="{{ 'is-active' if request.endpoint == 'public.tariffs' }}">Тарифы</a>
-      <a href="{{ url_for('public.index') }}#features">Возможности</a>
-      <a href="{{ url_for('public.index') }}#how">Как подключиться</a>
-      <a href="{{ url_for('public.index') }}#faq">FAQ</a>
-    </nav>
-
     <div class="header-actions">
       {% if current_user %}
         <a class="balance-chip" href="{{ url_for('account.balance') }}" title="Пополнить баланс">
@@ -68,10 +61,6 @@
           Начать <span class="btn-arrow">{{ icon('arrow-right', 15) }}</span>
         </a>
       {% endif %}
-      <button class="mobile-toggle" type="button" data-nav-toggle aria-label="Меню" aria-expanded="false">
-        <span class="open-icon">{{ icon('menu', 22) }}</span>
-        <span class="close-icon">{{ icon('x', 22) }}</span>
-      </button>
     </div>
   </div>
 </header>

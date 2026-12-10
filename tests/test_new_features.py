@@ -62,6 +62,20 @@ def test_order_sbp_qr_page(app, client):
     assert image.mimetype == "image/png"
 
 
+def test_tariffs_have_no_header_nav_and_trust_badges(app, client):
+    html = client.get("/tariffs").get_data(as_text=True)
+    assert 'class="main-nav"' not in html
+    assert "Мгновенная активация" not in html
+    assert "Telegram не обязателен" not in html
+    assert "Помощь с настройкой" not in html
+
+
+def test_minimum_topup_is_one_ruble():
+    from shopweb.views.account import MIN_TOPUP
+
+    assert MIN_TOPUP == 1.0
+
+
 def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_with_plan):
     response = client.get("/tariffs")
     html = response.get_data(as_text=True)

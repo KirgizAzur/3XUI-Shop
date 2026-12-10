@@ -34,7 +34,7 @@ from ..utils import (
 bp = Blueprint("account", __name__, url_prefix="/account")
 logger = logging.getLogger(__name__)
 
-MIN_TOPUP = 100.0
+MIN_TOPUP = 1.0
 MAX_TOPUP = 100000.0
 
 
