@@ -17,6 +17,31 @@ def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     assert 'class="balance-chip"' in html
 
 
+def test_pending_order_page_does_not_show_technical_expiry(app, client):
+    register(client, "pendingorder@test.local")
+    user = db.get_user_by_email("pendingorder@test.local")
+    host_id = db.create_host("Pending host", "https://panel.test", "token", "1")
+    plan_id = db.create_plan(
+        host_id, "7 дней", 1, 20, duration_value=7, duration_unit="day",
+        start_on_first_use=1,
+    )
+    key_id = db.create_key(
+        int(user["id"]), host_id, "uuid-pending", "pendingtoken",
+        "pending@test.local", "2036-12-07T14:54:24+00:00",
+        pending_activation=1, pending_duration_value=7, pending_duration_unit="day",
+    )
+    order = db.create_order(
+        user_id=int(user["id"]), kind="purchase", amount=20, discount=0, total=20,
+        plan_id=plan_id, host_id=host_id, key_id=key_id, months=1,
+        duration_value=7, duration_unit="day", payment_method="balance",
+        status="completed",
+    )
+    html = client.get(f"/account/order/{order['public_id']}").get_data(as_text=True)
+    assert "срок начнётся после первого подключения" in html
+    assert "7 дней" in html
+    assert "2036" not in html
+
+
 def test_only_one_active_support_ticket(app, client):
     register(client, "supportlimit@test.local")
     user = db.get_user_by_email("supportlimit@test.local")

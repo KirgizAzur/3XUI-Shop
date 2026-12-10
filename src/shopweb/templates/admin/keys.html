@@ -27,9 +27,9 @@
               <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td><a href="{{ url_for('admin.user_detail', user_id=key.user_id) }}">{{ key.user_email }}</a></td>
-              <td>{{ key.expiry_at|dt }}</td>
+              <td>{% if key.is_pending %}После подключения{% else %}{{ key.expiry_at|dt }}{% endif %}</td>
               <td>{{ key.time_left }}</td>
-              <td><span class="badge badge-{{ 'success' if key.is_active else 'muted' }}">{{ 'Активна' if key.is_active else 'Истекла' }}</span></td>
+              <td><span class="badge badge-{{ 'warning' if key.is_pending else ('success' if key.is_active else 'muted') }}">{{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}</span></td>
               <td>
                 <details class="row-actions">
                   <summary class="btn btn-ghost btn-xs">Действия {{ icon('chevron-down', 12) }}</summary>

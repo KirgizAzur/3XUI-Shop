@@ -20,7 +20,11 @@
             <h1>{{ order.status|status }}</h1>
             <p>
               {% if order.status == 'completed' %}
-                Оплата получена, подписка активна.
+                {% if key and key.is_pending %}
+                  Оплата получена. Подписка создана — срок начнётся после первого подключения.
+                {% else %}
+                  Оплата получена, подписка активна.
+                {% endif %}
               {% elif order.status == 'failed' %}
                 {{ order.error or 'Не удалось выдать подписку. Напишите в поддержку — мы поможем.' }}
               {% elif order.status == 'awaiting_confirmation' %}
@@ -43,12 +47,16 @@
 
         {% if order.status == 'completed' and key %}
           <div class="card success-card">
-            <div class="card-head"><h3>{{ icon('key', 18) }} Ваша подписка готова</h3></div>
+            <div class="card-head"><h3>{{ icon('key', 18) }} {{ 'Подписка создана' if key.is_pending else 'Ваша подписка готова' }}</h3></div>
             <div class="success-key">
               <span class="host-flag big">{{ flags(key.flag, 22) }}</span>
               <div>
                 <strong>{{ key.host_name }}</strong>
-                <span>Действует до {{ key.expiry_at|dt }}</span>
+                {% if key.is_pending %}
+                  <span>Срок начнётся после первого подключения · {{ (key.pending_duration_value or key.pending_months)|duration(key.pending_duration_unit or 'month') }}</span>
+                {% else %}
+                  <span>Действует до {{ key.expiry_at|dt }}</span>
+                {% endif %}
               </div>
               <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть подписку {{ icon('arrow-right', 15) }}</a>
             </div>
