@@ -82,12 +82,12 @@
       </a>
     </div>
     <div class="panel-foot backup-actions">
-      <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.backup') }}">{{ icon('download', 15) }} Скачать бэкап базы</a>
-      <form method="post" action="{{ url_for('admin.restore') }}" enctype="multipart/form-data" class="backup-import" data-confirm="Импортировать базу из файла? Текущая база будет заменена, все сессии завершатся.">
+      <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.backup') }}">{{ icon('download', 15) }} Скачать бэкап (ZIP)</a>
+      <form method="post" action="{{ url_for('admin.restore') }}" enctype="multipart/form-data" class="backup-import" data-confirm="Импортировать бэкап? Текущая база будет заменена, все сессии завершатся.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input class="file-input-hidden" id="database-import" type="file" name="database" accept=".db,.sqlite,.sqlite3">
+        <input class="file-input-hidden" id="database-import" type="file" name="database" accept=".zip,.db,.sqlite,.sqlite3">
         <label class="btn btn-ghost btn-sm" for="database-import">{{ icon('upload', 15) }} Импорт</label>
-        <span class="field-hint">Перед заменой автоматически создаётся резервная копия текущей базы.</span>
+        <span class="field-hint">ZIP-бэкап содержит базу и ключ шифрования — храните его как пароль.</span>
       </form>
     </div>
   </div>

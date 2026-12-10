@@ -62,10 +62,10 @@ def test_order_sbp_qr_page(app, client):
     assert image.mimetype == "image/png"
 
 
-def test_homepage_has_no_anchor_action_buttons_or_trust_badges(app, client):
+def test_homepage_has_action_buttons_without_trust_badges(app, client):
     html = client.get("/").get_data(as_text=True)
-    assert 'href="#tariffs"' not in html
-    assert 'href="#how"' not in html
+    assert 'href="#tariffs"' in html
+    assert 'href="#how"' in html
     assert "Без логов" not in html
     assert "Telegram не обязателен" not in html
     assert "Выдача за секунды" not in html

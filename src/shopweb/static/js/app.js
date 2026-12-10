@@ -67,6 +67,32 @@
     }
   }
 
+  function scrollToAnchor(target) {
+    const header = $("#siteHeader");
+    const offset = header ? header.offsetHeight + 12 : 0;
+    const top = Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset);
+    window.scrollTo({ top, behavior: "smooth" });
+  }
+
+  function initAnchors() {
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest("a[href]");
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash) return;
+      const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
+      if (!target) return;
+      event.preventDefault();
+      scrollToAnchor(target);
+      window.history.pushState(null, "", url.hash);
+    });
+    if (window.location.hash) {
+      const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+      if (target) setTimeout(() => scrollToAnchor(target), 30);
+    }
+  }
+
   function initHeader() {
     const header = $("#siteHeader");
     if (!header) return;
@@ -562,6 +588,7 @@
 
   onReady(() => {
     initHeader();
+    initAnchors();
     initPjax();
     initContent();
   });

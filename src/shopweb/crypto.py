@@ -18,7 +18,31 @@ from .config import SECRET_KEY
 logger = logging.getLogger(__name__)
 
 PREFIX = "enc:v1:"
-_FERNET = Fernet(base64.urlsafe_b64encode(hashlib.sha256(SECRET_KEY.encode("utf-8")).digest()))
+
+
+def _fernet_for(secret_key: str) -> Fernet:
+    digest = hashlib.sha256(secret_key.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
+_FERNET = _fernet_for(SECRET_KEY)
+
+
+def encrypt_with_key(value: str | None, secret_key: str) -> str | None:
+    if not value or is_encrypted(value):
+        return value
+    token = _fernet_for(secret_key).encrypt(value.encode("utf-8")).decode("ascii")
+    return PREFIX + token
+
+
+def decrypt_with_key(value: str | None, secret_key: str) -> str | None:
+    if not value or not is_encrypted(value):
+        return value
+    try:
+        return _fernet_for(secret_key).decrypt(value[len(PREFIX):].encode("ascii")).decode("utf-8")
+    except (InvalidToken, ValueError) as exc:
+        raise ValueError("Не удалось расшифровать секрет: неверный ключ бэкапа") from exc
+
 
 
 def is_encrypted(value: object) -> bool:

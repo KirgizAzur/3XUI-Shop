@@ -25,7 +25,8 @@ from flask import (
     url_for,
 )
 
-from .. import auth, config, db, payments, provisioning, xui
+from .. import auth, db, payments, provisioning, xui
+from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import normalize_duration
 from ..utils import fmt_money
@@ -816,20 +817,11 @@ def ticket_status(ticket_id: int):
 
 @bp.get("/backup")
 def backup():
-    fd, path = tempfile.mkstemp(suffix=".db")
-    import os
-
-    os.close(fd)
-    source = sqlite3.connect(config.DB_PATH)
-    target = sqlite3.connect(path)
-    try:
-        with target:
-            source.backup(target)
-    finally:
-        source.close()
-        target.close()
+    path = backup_service.create_archive()
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    response = send_file(path, as_attachment=True, download_name=f"shop-backup-{stamp}.db")
+    response = send_file(
+        path, as_attachment=True, download_name=f"shop-backup-{stamp}.zip"
+    )
     response.call_on_close(lambda: os.path.exists(path) and os.remove(path))
     return response
 
@@ -838,31 +830,38 @@ def backup():
 def restore():
     upload = request.files.get("database")
     if not upload or not upload.filename:
-        flash("Выберите файл базы данных", "danger")
+        flash("Выберите файл бэкапа", "danger")
         return redirect(url_for("admin.dashboard"))
     filename = upload.filename.lower()
-    if not filename.endswith((".db", ".sqlite", ".sqlite3")):
-        flash("Можно импортировать только файл .db, .sqlite или .sqlite3", "danger")
+    suffix = Path(filename).suffix
+    if suffix not in {".zip", ".db", ".sqlite", ".sqlite3"}:
+        flash("Можно импортировать ZIP-бэкап или файл .db/.sqlite/.sqlite3", "danger")
         return redirect(url_for("admin.dashboard"))
 
-    fd, temp_name = tempfile.mkstemp(suffix=".db")
+    fd, temp_name = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
     temp_path = Path(temp_name)
+    prepared_path = None
     backup_path = None
     try:
         upload.save(temp_path)
-        backup_path = db.restore_database_file(temp_path)
+        if suffix == ".zip":
+            prepared_path = backup_service.prepare_archive(temp_path)
+            restore_source = prepared_path
+        else:
+            restore_source = temp_path
+        backup_path = db.restore_database_file(restore_source)
         db.init_db()
     except ValueError as exc:
-        flash(f"База не импортирована: {exc}", "danger")
+        flash(f"Бэкап не импортирован: {exc}", "danger")
     except Exception:
-        logger.exception("Не удалось импортировать базу данных")
-        flash("Не удалось импортировать базу. Текущая база не изменена.", "danger")
+        logger.exception("Не удалось импортировать бэкап")
+        flash("Не удалось импортировать бэкап. Текущая база не изменена.", "danger")
     else:
         auth.logout_user()
         flash(
-            "База импортирована. Войдите заново. "
-            f"Резервная копия: {backup_path.name}",
+            "Бэкап импортирован. Войдите заново. "
+            f"Резервная копия текущей базы: {backup_path.name}",
             "success",
         )
         return redirect(url_for("auth.login"))
@@ -871,6 +870,10 @@ def restore():
             temp_path.unlink(missing_ok=True)
         except OSError:
             pass
+        if prepared_path is not None:
+            import shutil
+
+            shutil.rmtree(prepared_path.parent, ignore_errors=True)
     return redirect(url_for("admin.dashboard"))
 
 
