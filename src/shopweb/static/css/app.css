@@ -742,6 +742,8 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .success-key span { display: block; font-size: 12px; color: var(--muted); }
 .pay-now-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .sbp-qr-card { padding: 20px; }
+.yookassa-widget-card { padding: 20px; }
+.yookassa-widget { min-height: 260px; padding: 12px 0; }
 .sbp-qr-body { display: flex; align-items: flex-start; gap: 20px; padding: 8px 0 14px; }
 .sbp-qr-image { width: 220px; height: 220px; border-radius: 14px; background: #fff; padding: 10px; flex: none; }
 .sbp-qr-body p { margin: 0 0 10px; font-size: 13px; color: var(--text-2); }

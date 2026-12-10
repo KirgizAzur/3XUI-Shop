@@ -191,6 +191,63 @@
     });
   }
 
+  let yookassaWidgetPromise = null;
+
+  function loadYooKassaWidget() {
+    if (window.YooMoneyCheckoutWidget) return Promise.resolve();
+    if (yookassaWidgetPromise) return yookassaWidgetPromise;
+    yookassaWidgetPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://yookassa.ru/checkout-widget/v1/checkout-widget.js";
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("Не удалось загрузить форму ЮKassa"));
+      document.head.appendChild(script);
+    });
+    return yookassaWidgetPromise;
+  }
+
+  function initYooKassaWidgets() {
+    const holders = $$("[data-yookassa-widget]");
+    if (!holders.length) return;
+    loadYooKassaWidget().then(() => {
+      holders.forEach((holder) => {
+        if (!holder.dataset.confirmationToken || holder.dataset.initialized) return;
+        holder.dataset.initialized = "1";
+        try {
+          const checkout = new window.YooMoneyCheckoutWidget({
+            confirmation_token: holder.dataset.confirmationToken,
+            return_url: holder.dataset.returnUrl,
+            customization: {
+              colors: {
+                control_primary: "#5b8cff",
+                control_primary_content: "#ffffff",
+                background: "#0d1424",
+                text: "#e8eefc",
+                border: "#243453",
+              },
+            },
+            error_callback: (error) => {
+              holder.innerHTML = '<div class="callout callout-warning">Не удалось открыть форму оплаты. Обновите страницу или выберите оплату по QR-коду.</div>';
+              console.error(error);
+            },
+          });
+          checkout.render(holder.id).catch((error) => {
+            holder.innerHTML = '<div class="callout callout-warning">Не удалось открыть форму оплаты. Обновите страницу.</div>';
+            console.error(error);
+          });
+        } catch (error) {
+          holder.innerHTML = '<div class="callout callout-warning">Не удалось открыть форму оплаты. Обновите страницу.</div>';
+          console.error(error);
+        }
+      });
+    }).catch(() => {
+      holders.forEach((holder) => {
+        holder.innerHTML = '<div class="callout callout-warning">Форма оплаты не загрузилась. Проверьте интернет и обновите страницу.</div>';
+      });
+    });
+  }
+
   function initAmountPresets() {
     $$("[data-topup-amount]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -407,6 +464,7 @@
     initPassword();
     initConfirm();
     initFileImports();
+    initYooKassaWidgets();
     initAmountPresets();
     initHostTests();
     initOrderPoll();

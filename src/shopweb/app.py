@@ -121,10 +121,12 @@ def create_app() -> Flask:
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data: https://t.me; "
-            "style-src 'self' 'unsafe-inline'; "
-            "script-src 'self' https://telegram.org; font-src 'self' data:; "
-            "connect-src 'self'; frame-src https://oauth.telegram.org; "
+            "default-src 'self'; img-src 'self' data: https://t.me https://yookassa.ru; "
+            "style-src 'self' 'unsafe-inline' https://yookassa.ru; "
+            "script-src 'self' https://telegram.org https://yookassa.ru; "
+            "font-src 'self' data: https://yookassa.ru; "
+            "connect-src 'self' https://yookassa.ru https://yoomoney.ru; "
+            "frame-src https://oauth.telegram.org https://yookassa.ru https://yoomoney.ru; "
             "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https:",
         )
         if request.path.startswith(("/account", "/admin")):
@@ -197,6 +199,7 @@ def create_app() -> Flask:
         return {
             "balance": "Баланс",
             "yookassa": "ЮKassa",
+            "yookassa_embedded": "Карта / СБП на сайте",
             "yookassa_sbp": "СБП по QR-коду",
             "cryptobot": "CryptoBot",
             "heleket": "Heleket",

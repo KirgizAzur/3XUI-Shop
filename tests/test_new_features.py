@@ -30,6 +30,20 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Импорт" in dashboard.get_data(as_text=True)
 
 
+def test_order_embedded_widget_markup(app, client):
+    register(client, "widget@test.local")
+    user = db.get_user_by_email("widget@test.local")
+    order = db.create_order(
+        user_id=user["id"], kind="topup", amount=100, discount=0, total=100,
+        payment_method="yookassa_embedded", status="created",
+    )
+    db.update_order(order["id"], payment_token="widget-token")
+    page = client.get(f"/account/order/{order['public_id']}")
+    html = page.get_data(as_text=True)
+    assert "data-yookassa-widget" in html
+    assert "widget-token" in html
+
+
 def test_order_sbp_qr_page(app, client):
     register(client, "qrcode@test.local")
     user = db.get_user_by_email("qrcode@test.local")

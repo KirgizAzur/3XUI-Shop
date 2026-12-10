@@ -257,6 +257,7 @@ CREATE TABLE IF NOT EXISTS orders (
     payment_id      TEXT,
     payment_url     TEXT,
     payment_qr      TEXT,
+    payment_token   TEXT,
     email           TEXT,
     error           TEXT,
     referral_paid   INTEGER NOT NULL DEFAULT 0,
@@ -377,6 +378,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "orders", "balance_credited", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "public_id", "TEXT")
     _ensure_column(conn, "orders", "payment_qr", "TEXT")
+    _ensure_column(conn, "orders", "payment_token", "TEXT")
     _ensure_column(conn, "users", "referral_balance", "REAL NOT NULL DEFAULT 0")
     _ensure_column(conn, "users", "username", "TEXT")
     _ensure_column(conn, "users", "telegram_id", "INTEGER")
@@ -1345,7 +1347,8 @@ def get_order_by_payment_id(payment_id: str) -> dict[str, Any] | None:
 
 def update_order(order_id: int, **fields: Any) -> bool:
     allowed = {
-        "status", "payment_method", "payment_id", "payment_url", "payment_qr", "error",
+        "status", "payment_method", "payment_id", "payment_url", "payment_qr",
+        "payment_token", "error",
         "paid_at", "completed_at", "referral_paid", "email", "discount", "total",
         "balance_credited", "key_id", "amount",
     }

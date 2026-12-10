@@ -57,6 +57,26 @@ def test_create_yookassa_payment(order, monkeypatch):
     assert fresh["payment_method"] == "yookassa"
 
 
+def test_create_yookassa_embedded_payment(order, monkeypatch):
+    def fake_post(url, **kwargs):
+        assert kwargs["json_body"]["confirmation"]["type"] == "embedded"
+        return FakeResponse({
+            "id": "yk-emb-123",
+            "status": "pending",
+            "confirmation": {"type": "embedded", "confirmation_token": "emb-token"},
+        })
+
+    monkeypatch.setattr(payments, "_post", fake_post)
+    settings = settings_with(
+        yookassa_enabled="1", yookassa_shop_id="shop", yookassa_secret_key="secret",
+    )
+    result = payments.create_payment(order, "yookassa_embedded", settings, "https://shop.test")
+    assert result["confirmation_token"] == "emb-token"
+    fresh = db.get_order(order["id"])
+    assert fresh["payment_token"] == "emb-token"
+    assert fresh["payment_method"] == "yookassa_embedded"
+
+
 def test_create_yookassa_sbp_payment(order, monkeypatch):
     def fake_post(url, **kwargs):
         assert kwargs["json_body"]["payment_method_data"] == {"type": "sbp"}
