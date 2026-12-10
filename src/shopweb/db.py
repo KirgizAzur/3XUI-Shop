@@ -428,6 +428,24 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram "
         "ON users(telegram_id) WHERE telegram_id IS NOT NULL"
     )
+    # У пользователя может быть только одно незакрытое обращение.
+    seen_users: set[int] = set()
+    for row in conn.execute(
+        "SELECT id, user_id FROM tickets WHERE status <> 'closed' "
+        "ORDER BY updated_at DESC, id DESC"
+    ).fetchall():
+        user_id = int(row["user_id"])
+        if user_id in seen_users:
+            conn.execute(
+                "UPDATE tickets SET status = 'closed', updated_at = ? WHERE id = ?",
+                (utcnow(), row["id"]),
+            )
+        else:
+            seen_users.add(user_id)
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_one_active "
+        "ON tickets(user_id) WHERE status <> 'closed'"
+    )
 
 
 def init_db() -> None:
@@ -1843,20 +1861,37 @@ def recent_orders(limit: int = 10) -> list[dict[str, Any]]:
 # Поддержка
 # ---------------------------------------------------------------------------
 
-def create_ticket(user_id: int, subject: str, body: str) -> int:
-    now = utcnow()
+def active_ticket_for_user(user_id: int) -> dict[str, Any] | None:
     with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO tickets (user_id, subject, status, created_at, updated_at) VALUES (?, ?, 'open', ?, ?)",
-            (user_id, subject.strip()[:200], now, now),
+        return _one(
+            conn.execute(
+                "SELECT * FROM tickets WHERE user_id = ? AND status <> 'closed' "
+                "ORDER BY id DESC LIMIT 1",
+                (user_id,),
+            )
         )
-        ticket_id = int(cur.lastrowid)
-        conn.execute(
-            "INSERT INTO ticket_messages (ticket_id, user_id, is_admin, body, created_at) "
-            "VALUES (?, ?, 0, ?, ?)",
-            (ticket_id, user_id, body.strip()[:5000], now),
-        )
-        return ticket_id
+
+
+def create_ticket(user_id: int, subject: str, body: str) -> int | None:
+    if active_ticket_for_user(user_id):
+        return None
+    now = utcnow()
+    try:
+        with connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO tickets (user_id, subject, status, created_at, updated_at) "
+                "VALUES (?, ?, 'open', ?, ?)",
+                (user_id, subject.strip()[:200], now, now),
+            )
+            ticket_id = int(cur.lastrowid)
+            conn.execute(
+                "INSERT INTO ticket_messages (ticket_id, user_id, is_admin, body, created_at) "
+                "VALUES (?, ?, 0, ?, ?)",
+                (ticket_id, user_id, body.strip()[:5000], now),
+            )
+            return ticket_id
+    except sqlite3.IntegrityError:
+        return None
 
 
 def get_ticket(ticket_id: int) -> dict[str, Any] | None:
@@ -1896,7 +1931,8 @@ def add_ticket_message(ticket_id: int, user_id: int, body: str, is_admin: bool) 
             (ticket_id, user_id, 1 if is_admin else 0, body.strip()[:5000], now),
         )
         conn.execute(
-            "UPDATE tickets SET updated_at = ?, status = CASE WHEN ? = 1 THEN 'answered' ELSE status END "
+            "UPDATE tickets SET updated_at = ?, "
+            "status = CASE WHEN ? = 1 AND status <> 'closed' THEN 'answered' ELSE status END "
             "WHERE id = ?",
             (now, 1 if is_admin else 0, ticket_id),
         )

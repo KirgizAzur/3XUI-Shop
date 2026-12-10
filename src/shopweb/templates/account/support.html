@@ -41,20 +41,34 @@
       </div>
 
       <div class="card">
-        <div class="card-head"><h3>{{ icon('plus', 18) }} Новое обращение</h3></div>
-        <form method="post" action="{{ url_for('account.support_new') }}" class="form-stack">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label class="field">
-            <span>Тема</span>
-            <input class="input" type="text" name="subject" required maxlength="200" placeholder="Например: не подключается приложение">
-          </label>
-          <label class="field">
-            <span>Описание</span>
-            <textarea class="input textarea" name="body" required maxlength="5000" rows="6" placeholder="Опишите проблему: устройство, приложение, что происходит. Если оплата — укажите номер заказа."></textarea>
-          </label>
-          <button type="submit" class="btn btn-primary btn-block">{{ icon('send', 16) }} Отправить</button>
-        </form>
-        <p class="field-hint">Не отправляйте пароли и данные карт в поддержку.</p>
+        {% if active_ticket %}
+          <div class="card-head"><h3>{{ icon('chat', 18) }} Активное обращение</h3></div>
+          <div class="callout">
+            {{ icon('info', 18) }}
+            <div>
+              <strong>У вас уже есть открытое обращение</strong>
+              <span>Продолжите его — новое можно будет создать только после закрытия текущего.</span>
+            </div>
+          </div>
+          <a class="btn btn-primary btn-block" href="{{ url_for('account.ticket', ticket_id=active_ticket.id) }}">
+            Перейти к обращению {{ icon('arrow-right', 16) }}
+          </a>
+        {% else %}
+          <div class="card-head"><h3>{{ icon('plus', 18) }} Новое обращение</h3></div>
+          <form method="post" action="{{ url_for('account.support_new') }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field">
+              <span>Тема</span>
+              <input class="input" type="text" name="subject" required maxlength="200" placeholder="Например: не подключается приложение">
+            </label>
+            <label class="field">
+              <span>Описание</span>
+              <textarea class="input textarea" name="body" required maxlength="5000" rows="6" placeholder="Опишите проблему: устройство, приложение, что происходит. Если оплата — укажите номер заказа."></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">{{ icon('send', 16) }} Отправить</button>
+          </form>
+          <p class="field-hint">Не отправляйте пароли и данные карт в поддержку.</p>
+        {% endif %}
       </div>
     </div>
   </div>

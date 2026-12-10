@@ -17,6 +17,22 @@ def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     assert 'class="balance-chip"' in html
 
 
+def test_only_one_active_support_ticket(app, client):
+    register(client, "supportlimit@test.local")
+    user = db.get_user_by_email("supportlimit@test.local")
+    first_id = db.create_ticket(int(user["id"]), "Проблема", "Не подключается")
+    assert first_id
+    assert db.create_ticket(int(user["id"]), "Вторая", "Ещё одна проблема") is None
+
+    page = client.get("/account/support").get_data(as_text=True)
+    assert "У вас уже есть открытое обращение" in page
+    assert "/account/support/new" not in page
+
+    db.set_ticket_status(first_id, "closed")
+    second_id = db.create_ticket(int(user["id"]), "Новая проблема", "После закрытия")
+    assert second_id and second_id != first_id
+
+
 def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     register(client, "plansadmin@test.local")
     host_id, _plan_id = host_with_plan

@@ -565,19 +565,31 @@ def profile():
 @login_required
 def support():
     user = auth.current_user()
-    return render_template("account/support.html", tickets=db.user_tickets(int(user["id"])), user=user)
+    return render_template(
+        "account/support.html",
+        tickets=db.user_tickets(int(user["id"])),
+        active_ticket=db.active_ticket_for_user(int(user["id"])),
+        user=user,
+    )
 
 
 @bp.post("/support/new")
 @login_required
 def support_new():
     user = auth.current_user()
+    existing = db.active_ticket_for_user(int(user["id"]))
+    if existing:
+        flash("У вас уже есть активное обращение — продолжите его.", "warning")
+        return redirect(url_for("account.ticket", ticket_id=existing["id"]))
     subject = (request.form.get("subject") or "").strip()
     body = (request.form.get("body") or "").strip()
     if len(subject) < 3 or len(body) < 5:
         flash("Заполните тему и описание обращения", "danger")
         return redirect(url_for("account.support"))
     ticket_id = db.create_ticket(int(user["id"]), subject, body)
+    if not ticket_id:
+        flash("У вас уже есть активное обращение.", "warning")
+        return redirect(url_for("account.support"))
     flash("Обращение отправлено. Мы ответим здесь же.", "success")
     return redirect(url_for("account.ticket", ticket_id=ticket_id))
 
