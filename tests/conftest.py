@@ -9,7 +9,7 @@ _TEST_DATA = Path(tempfile.mkdtemp(prefix="shopweb-tests-"))
 os.environ["SHOP_SECRET_KEY"] = "test-secret-key-0123456789abcdef"
 os.environ["SHOP_DATA_DIR"] = str(_TEST_DATA)
 os.environ["SHOP_PUBLIC_URL"] = "https://shop.test"
-os.environ["SHOP_BEHIND_PROXY"] = "false"
+os.environ["SHOP_BEHIND_PROXY"] = "true"
 
 import pytest  # noqa: E402
 

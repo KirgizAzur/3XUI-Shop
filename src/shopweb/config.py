@@ -71,6 +71,13 @@ PORT = _env_int("SHOP_PORT", 1488)
 # callback/return URL, если приложение стоит за reverse-proxy.
 PUBLIC_URL = (os.getenv("SHOP_PUBLIC_URL") or "").strip().rstrip("/")
 
+# Подпуть публикации сайта (например /shop). Nginx при этом срезает префикс
+# и передаёт X-Forwarded-Prefix — Flask формирует ссылки с учётом подпути.
+BASE_PATH = (os.getenv("SHOP_BASE_PATH") or "").strip()
+if BASE_PATH and not BASE_PATH.startswith("/"):
+    BASE_PATH = "/" + BASE_PATH
+BASE_PATH = BASE_PATH.rstrip("/")
+
 BEHIND_PROXY = _env_bool("SHOP_BEHIND_PROXY", True)
 SECURE_COOKIES = _env_bool("SHOP_SECURE_COOKIES", PUBLIC_URL.startswith("https://"))
 

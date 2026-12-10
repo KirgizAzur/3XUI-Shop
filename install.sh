@@ -19,6 +19,7 @@
 #      INSTALL_DIR       каталог установки (по умолчанию /opt/3xui-shop)
 #      PORT              внутренний порт приложения (по умолчанию 1488)
 #      SERVICE_USER      системный пользователь (по умолчанию 3xui-shop)
+#      BASE_PATH         подпуть сайта: пусто или /shop
 # =============================================================================
 set -euo pipefail
 
@@ -31,6 +32,7 @@ DOMAIN="${DOMAIN:-}"
 LETSENCRYPT_EMAIL="${LETSENCRYPT_EMAIL:-${EMAIL:-}}"
 ENABLE_SSL="${ENABLE_SSL:-}"
 ENABLE_NGINX="${ENABLE_NGINX:-}"
+BASE_PATH="${BASE_PATH:-}"
 
 C_RESET='\033[0m'; C_GREEN='\033[32m'; C_YELLOW='\033[33m'; C_RED='\033[31m'; C_CYAN='\033[36m'; C_BOLD='\033[1m'
 info()  { echo -e "${C_CYAN}▸${C_RESET} $*"; }
@@ -78,6 +80,23 @@ if [ -n "$DOMAIN" ]; then
 else
   ENABLE_NGINX="${ENABLE_NGINX:-no}"
   ENABLE_SSL="no"
+fi
+
+# Подпуть имеет смысл только за Nginx.
+if [ -t 0 ] && [ -n "$DOMAIN" ] && [ "$ENABLE_NGINX" = "yes" ] && [ -z "$BASE_PATH" ]; then
+  read -rp "Разместить сайт в подкаталоге /shop? [y/N]: " answer
+  case "${answer:-N}" in [yY]*) BASE_PATH="/shop" ;; *) BASE_PATH="" ;; esac
+fi
+if [ -n "$BASE_PATH" ]; then
+  case "$BASE_PATH" in /*) ;; *) BASE_PATH="/$BASE_PATH" ;; esac
+  BASE_PATH="${BASE_PATH%/}"
+  if ! printf '%s' "$BASE_PATH" | grep -Eq '^/[A-Za-z0-9_-]+$'; then
+    fail "Некорректный BASE_PATH '$BASE_PATH'. Используйте, например, /shop."
+  fi
+fi
+if [ -n "$BASE_PATH" ] && [ "$ENABLE_NGINX" != "yes" ]; then
+  warn "BASE_PATH задан, но Nginx отключён. Сайт будет открываться в корне."
+  BASE_PATH=""
 fi
 
 # --- Пакеты -----------------------------------------------------------------
@@ -151,7 +170,7 @@ ok "Зависимости установлены"
 if [ ! -f "$INSTALL_DIR/.env" ]; then
   SECRET="$("$INSTALL_DIR/.venv/bin/python" -c 'import secrets; print(secrets.token_hex(32))')"
   if [ -n "$DOMAIN" ]; then
-    if [ "$ENABLE_SSL" = "yes" ]; then PUBLIC_URL="https://$DOMAIN"; else PUBLIC_URL="http://$DOMAIN"; fi
+    if [ "$ENABLE_SSL" = "yes" ]; then PUBLIC_URL="https://$DOMAIN$BASE_PATH"; else PUBLIC_URL="http://$DOMAIN$BASE_PATH"; fi
   else
     IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
     [ -n "$IP" ] || IP="127.0.0.1"
@@ -162,6 +181,7 @@ if [ ! -f "$INSTALL_DIR/.env" ]; then
 SHOP_SECRET_KEY=$SECRET
 SHOP_ROOT=$INSTALL_DIR
 SHOP_PUBLIC_URL=$PUBLIC_URL
+SHOP_BASE_PATH=$BASE_PATH
 SHOP_BIND_HOST=$([ "$ENABLE_NGINX" = "yes" ] && echo 127.0.0.1 || echo 0.0.0.0)
 SHOP_PORT=$PORT
 SHOP_BEHIND_PROXY=$([ "$ENABLE_NGINX" = "yes" ] && echo true || echo false)
@@ -174,7 +194,12 @@ EOF
   chmod 600 "$INSTALL_DIR/.env"
   ok "Настройки сохранены в $INSTALL_DIR/.env"
 else
-  warn "Файл .env уже существует — оставляю без изменений"
+  warn "Файл .env уже существует — оставляю остальные настройки без изменений"
+  if grep -q '^SHOP_BASE_PATH=' "$INSTALL_DIR/.env"; then
+    sed -i 's#^SHOP_BASE_PATH=.*#SHOP_BASE_PATH='"$BASE_PATH"'#' "$INSTALL_DIR/.env"
+  else
+    printf 'SHOP_BASE_PATH=%s\n' "$BASE_PATH" >> "$INSTALL_DIR/.env"
+  fi
 fi
 
 chown "$SERVICE_USER":"$SERVICE_USER" "$INSTALL_DIR/.env"
@@ -213,8 +238,40 @@ ok "Сервис запущен"
 
 # --- Nginx ------------------------------------------------------------------
 if [ "$ENABLE_NGINX" = "yes" ]; then
-  info "Настраиваю Nginx для $DOMAIN…"
-  cat > "/etc/nginx/sites-available/$SERVICE_NAME" <<EOF
+  info "Настраиваю Nginx для $DOMAIN${BASE_PATH}…"
+  if [ -n "$BASE_PATH" ]; then
+    cat > "/etc/nginx/sites-available/$SERVICE_NAME" <<EOF
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $DOMAIN;
+
+    client_max_body_size 4m;
+
+    # Сайт опубликован в подкаталоге $BASE_PATH.
+    location = / {
+        return 302 $BASE_PATH/;
+    }
+    location = $BASE_PATH {
+        return 301 $BASE_PATH/;
+    }
+
+    location $BASE_PATH/ {
+        proxy_pass http://127.0.0.1:$PORT/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Forwarded-Prefix $BASE_PATH;
+        proxy_read_timeout 120s;
+        proxy_connect_timeout 15s;
+    }
+}
+EOF
+  else
+    cat > "/etc/nginx/sites-available/$SERVICE_NAME" <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -223,7 +280,7 @@ server {
     client_max_body_size 4m;
 
     location / {
-        proxy_pass http://127.0.0.1:$PORT;
+        proxy_pass http://127.0.0.1:$PORT/;
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
@@ -235,6 +292,7 @@ server {
     }
 }
 EOF
+  fi
   ln -sf "/etc/nginx/sites-available/$SERVICE_NAME" "/etc/nginx/sites-enabled/$SERVICE_NAME"
   if nginx -t >/dev/null 2>&1; then
     systemctl reload nginx
@@ -247,19 +305,19 @@ EOF
     ssl_fallback() {
       warn "Сайт останется на HTTP. Позже можно выпустить сертификат вручную:"
       warn "  certbot --nginx -d $DOMAIN"
-      sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=http://'"$DOMAIN"'#' "$INSTALL_DIR/.env"
+      sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=http://'"$DOMAIN$BASE_PATH"'#' "$INSTALL_DIR/.env"
       sed -i 's#^SHOP_SECURE_COOKIES=.*#SHOP_SECURE_COOKIES=false#' "$INSTALL_DIR/.env"
       systemctl restart "$SERVICE_NAME"
-      PUBLIC_URL="http://$DOMAIN"
+      PUBLIC_URL="http://$DOMAIN$BASE_PATH"
     }
     if [ -n "$LETSENCRYPT_EMAIL" ]; then
       info "Выпускаю SSL-сертификат Let's Encrypt…"
       if certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect >/dev/null 2>&1; then
         ok "HTTPS включён"
-        sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=https://'"$DOMAIN"'#' "$INSTALL_DIR/.env"
+        sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=https://'"$DOMAIN$BASE_PATH"'#' "$INSTALL_DIR/.env"
         sed -i 's#^SHOP_SECURE_COOKIES=.*#SHOP_SECURE_COOKIES=true#' "$INSTALL_DIR/.env"
         systemctl restart "$SERVICE_NAME"
-        PUBLIC_URL="https://$DOMAIN"
+        PUBLIC_URL="https://$DOMAIN$BASE_PATH"
       else
         ssl_fallback
       fi
@@ -268,8 +326,8 @@ EOF
       ssl_fallback
     fi
   else
-    PUBLIC_URL="http://$DOMAIN"
-    sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=http://'"$DOMAIN"'#' "$INSTALL_DIR/.env"
+    PUBLIC_URL="http://$DOMAIN$BASE_PATH"
+    sed -i 's#^SHOP_PUBLIC_URL=.*#SHOP_PUBLIC_URL=http://'"$DOMAIN$BASE_PATH"'#' "$INSTALL_DIR/.env"
     sed -i 's#^SHOP_SECURE_COOKIES=.*#SHOP_SECURE_COOKIES=false#' "$INSTALL_DIR/.env"
     systemctl restart "$SERVICE_NAME"
   fi

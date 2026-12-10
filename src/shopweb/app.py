@@ -45,6 +45,10 @@ def create_app() -> Flask:
             x_host=1,
             x_prefix=1,
         )
+    if config.BASE_PATH:
+        app.config["APPLICATION_ROOT"] = config.BASE_PATH
+        app.config["SESSION_COOKIE_PATH"] = config.BASE_PATH
+        app.config["WTF_CSRF_COOKIE_PATH"] = config.BASE_PATH
 
     db.init_db()
     db.cleanup_sessions()
