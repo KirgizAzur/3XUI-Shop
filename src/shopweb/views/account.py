@@ -19,7 +19,7 @@ from flask import (
     url_for,
 )
 
-from .. import auth, config, db, payments, provisioning
+from .. import auth, config, db, payments, provisioning, xui
 from ..auth import login_required
 from ..utils import (
     build_subscription_url,
@@ -170,6 +170,18 @@ def subscription(key_id: int):
         plans = []
     else:
         plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
+    traffic_used_gb = None
+    devices_used = None
+    if key.get("traffic_limit_gb"):
+        try:
+            traffic_used_gb = round(xui.traffic_used(host, key["email"]) / (1024 ** 3), 2)
+        except xui.PanelError:
+            pass
+    if key.get("device_limit"):
+        try:
+            devices_used = xui.device_count(host, key["email"])
+        except xui.PanelError:
+            pass
     return render_template(
         "account/subscription.html",
         key=key,
@@ -177,6 +189,8 @@ def subscription(key_id: int):
         link=link,
         plans=plans,
         current_plan=current_plan,
+        traffic_used_gb=traffic_used_gb,
+        devices_used=devices_used,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
     )

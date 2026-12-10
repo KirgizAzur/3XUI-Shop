@@ -135,8 +135,8 @@
               <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
               <div><dt>Осталось</dt><dd>{{ key.time_left }}</dd></div>
             {% endif %}
-            {% if key.device_limit %}<div><dt>Устройств</dt><dd>До {{ key.device_limit }}</dd></div>{% endif %}
-            {% if key.traffic_limit_gb %}<div><dt>Трафик</dt><dd>{{ key.traffic_limit_gb }} ГБ</dd></div>{% endif %}
+            {% if key.device_limit %}<div><dt>Устройств</dt><dd>{{ devices_used if devices_used is not none else '—' }} / {{ key.device_limit }}</dd></div>{% endif %}
+            {% if key.traffic_limit_gb %}<div><dt>Трафик</dt><dd>{% if traffic_used_gb is not none %}{{ '%.2f'|format(traffic_used_gb) }}{% else %}—{% endif %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ</dd></div>{% endif %}
             <div><dt>Идентификатор</dt><dd class="mono small">{{ key|key_code }}</dd></div>
             <div><dt>Создана</dt><dd>{{ key.created_at|dt }}</dd></div>
           </dl>

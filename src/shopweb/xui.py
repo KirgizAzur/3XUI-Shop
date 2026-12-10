@@ -145,6 +145,44 @@ def traffic_used(host: dict[str, Any], email: str) -> int:
     return total
 
 
+def device_count(host: dict[str, Any], email: str) -> int | None:
+    """Количество IP, с которых клиент подключался (современный API 3x-ui)."""
+    quoted = requests.utils.quote(email, safe="")
+    for method, path in (
+        ("POST", f"/clients/ips/{quoted}"),
+        ("GET", f"/clients/ips/{quoted}"),
+    ):
+        try:
+            resp = _request(host, method, path)
+        except PanelError:
+            continue
+        if resp.status_code != 200:
+            continue
+        try:
+            data = resp.json()
+        except ValueError:
+            continue
+        if not data.get("success"):
+            continue
+        items = data.get("obj") or []
+        if isinstance(items, list):
+            ips = {
+                str(item.get("ip")).strip()
+                for item in items
+                if isinstance(item, dict) and item.get("ip")
+            }
+            return len(ips)
+    # Старые панели: хотя бы понимаем, подключён ли клиент сейчас.
+    try:
+        resp = _request(host, "POST", "/clients/onlines")
+        if resp.status_code == 200:
+            online = resp.json().get("obj") or []
+            return 1 if email in online else 0
+    except (PanelError, ValueError):
+        pass
+    return None
+
+
 def get_client(host: dict[str, Any], email: str) -> dict[str, Any] | None:
     try:
         resp = _request(host, "GET", f"/clients/get/{requests.utils.quote(email, safe='')}")

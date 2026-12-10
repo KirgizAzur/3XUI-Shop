@@ -36,6 +36,24 @@ def test_admin_host_form_has_no_delete_panel(app, client, host_with_plan):
     assert "Удалить сервер" not in html
 
 
+def test_subscription_shows_traffic_and_devices(app, client, monkeypatch):
+    from shopweb import xui
+
+    register(client, "limitsview@test.local")
+    user = db.get_user_by_email("limitsview@test.local")
+    host_id = db.create_host("Limits host", "https://panel.test", "token", "1")
+    key_id = db.create_key(
+        int(user["id"]), host_id, "uuid-limits", "limitstoken",
+        "limits@test.local", "2030-01-01T00:00:00+00:00",
+        device_limit=3, traffic_limit_gb=50,
+    )
+    monkeypatch.setattr(xui, "traffic_used", lambda host, email: int(8.4 * 1024 ** 3))
+    monkeypatch.setattr(xui, "device_count", lambda host, email: 1)
+    html = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "8.40 / 50.00 ГБ" in html
+    assert "1 / 3" in html
+
+
 def test_subscription_renews_only_its_current_plan(app, client):
     register(client, "renewplan@test.local")
     user = db.get_user_by_email("renewplan@test.local")
