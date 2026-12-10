@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    plan_id     INTEGER,
     client_uuid TEXT NOT NULL,
     sub_token   TEXT,
     email       TEXT NOT NULL UNIQUE,
@@ -400,6 +401,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_months", "INTEGER NOT NULL DEFAULT 0")
@@ -418,6 +420,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
     conn.execute(
         "UPDATE vpn_keys SET pending_duration_value = pending_months, pending_duration_unit = 'month' "
         "WHERE pending_duration_value = 0 AND pending_months > 0"
+    )
+    conn.execute(
+        "UPDATE vpn_keys SET plan_id = ("
+        "SELECT o.plan_id FROM orders o "
+        "WHERE o.key_id = vpn_keys.id AND o.plan_id IS NOT NULL AND o.kind = 'purchase' "
+        "ORDER BY o.id DESC LIMIT 1"
+        ") WHERE plan_id IS NULL"
     )
     _migrate_usernames(conn)
     conn.execute(
@@ -1142,19 +1151,20 @@ def create_key(
     pending_months: int = 0,
     pending_duration_value: int = 0,
     pending_duration_unit: str = DEFAULT_DURATION_UNIT,
+    plan_id: int | None = None,
 ) -> int:
     now = utcnow()
     with connect() as conn:
         cur = conn.execute(
             """
-            INSERT INTO vpn_keys (user_id, host_id, client_uuid, sub_token, email,
-                                  expiry_at, created_at, updated_at, comment,
+            INSERT INTO vpn_keys (user_id, host_id, plan_id, client_uuid, sub_token,
+                                  email, expiry_at, created_at, updated_at, comment,
                                   device_limit, traffic_limit_gb, pending_activation,
                                   pending_months, pending_duration_value,
                                   pending_duration_unit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, host_id, client_uuid, sub_token, email, expiry_at, now, now,
+            (user_id, host_id, plan_id, client_uuid, sub_token, email, expiry_at, now, now,
              comment, max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
              1 if pending_activation else 0, max(0, int(pending_months)),
              max(0, int(pending_duration_value)), pending_duration_unit),
@@ -1165,8 +1175,9 @@ def create_key(
 def update_key(key_id: int, **fields: Any) -> bool:
     allowed = {
         "client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id",
-        "device_limit", "traffic_limit_gb", "pending_activation", "pending_months",
-        "pending_duration_value", "pending_duration_unit", "started_at",
+        "plan_id", "device_limit", "traffic_limit_gb", "pending_activation",
+        "pending_months", "pending_duration_value", "pending_duration_unit",
+        "started_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:

@@ -171,6 +171,7 @@ def test_provisioning_end_to_end(app, panel):
     key = db.get_key(result["key_id"])
     assert key["expiry_at"]
     assert key["sub_token"]
+    assert key["plan_id"] == plan_id
     assert db.get_order(order["id"])["status"] == "completed"
 
     first_expiry = key["expiry_at"]

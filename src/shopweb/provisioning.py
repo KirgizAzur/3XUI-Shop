@@ -170,6 +170,7 @@ def provision_purchase(order: dict) -> dict:
             pending_months=pending_months,
             pending_duration_value=pending_duration_value,
             pending_duration_unit=pending_duration_unit,
+            plan_id=int(order["plan_id"]) if order.get("plan_id") else None,
         )
         if not updated:
             return {"ok": False, "error": "Не удалось сохранить продление в базе"}
@@ -189,6 +190,7 @@ def provision_purchase(order: dict) -> dict:
             pending_months=pending_months,
             pending_duration_value=pending_duration_value,
             pending_duration_unit=pending_duration_unit,
+            plan_id=int(order["plan_id"]) if order.get("plan_id") else None,
         )
         if not key_id:
             return {"ok": False, "error": "Не удалось сохранить подписку в базе"}

@@ -163,13 +163,20 @@ def subscription(key_id: int):
     key = _owned_key(key_id, user)
     host = db.get_host(int(key["host_id"]))
     link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
-    plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
+    current_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+    if current_plan and current_plan.get("is_active") and int(current_plan["host_id"]) == int(key["host_id"]):
+        plans = [current_plan]
+    elif key.get("plan_id"):
+        plans = []
+    else:
+        plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
     return render_template(
         "account/subscription.html",
         key=key,
         host=host,
         link=link,
         plans=plans,
+        current_plan=current_plan,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
     )
@@ -210,6 +217,9 @@ def checkout(plan_id: int):
         if int(key["host_id"]) != int(plan["host_id"]):
             flash("Продлить можно только подписку того же сервера", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))
+        if key.get("plan_id") and int(key["plan_id"]) != int(plan["id"]):
+            flash("Продлить можно только текущий тариф подписки", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
     methods = _checkout_methods(user, db.get_settings())
     return render_template(
         "account/checkout.html",
@@ -237,6 +247,9 @@ def checkout_submit(plan_id: int):
             return redirect(url_for("account.subscriptions"))
         if int(key["host_id"]) != int(plan["host_id"]):
             flash("Продлить можно только подписку того же сервера", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
+        if key.get("plan_id") and int(key["plan_id"]) != int(plan["id"]):
+            flash("Продлить можно только текущий тариф подписки", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))
 
     method = (request.form.get("payment_method") or "").strip()

@@ -10,6 +10,31 @@ from shopweb import db
 from shopweb.utils import subscription_code
 
 
+def test_subscription_renews_only_its_current_plan(app, client):
+    register(client, "renewplan@test.local")
+    user = db.get_user_by_email("renewplan@test.local")
+    host_id = db.create_host("Renew host", "https://panel.test", "token", "1")
+    current_plan = db.create_plan(
+        host_id, "7 дней", 1, 20, duration_value=7, duration_unit="day",
+    )
+    other_plan = db.create_plan(
+        host_id, "Другой тариф", 1, 50, duration_value=1, duration_unit="month",
+    )
+    key_id = db.create_key(
+        int(user["id"]), host_id, "uuid-renew", "renewtoken",
+        "renew@test.local", "2030-01-01T00:00:00+00:00", plan_id=current_plan,
+    )
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "7 дней" in page
+    assert "Другой тариф" not in page
+
+    redirect = client.get(
+        f"/account/checkout/{other_plan}?key_id={key_id}",
+        follow_redirects=True,
+    )
+    assert "Продлить можно только текущий тариф" in redirect.get_data(as_text=True)
+
+
 def test_admin_can_find_key_by_public_identifier(app, client, host_with_plan):
     register(client, "codesearch@test.local")
     user = db.get_user_by_email("codesearch@test.local")
