@@ -40,9 +40,6 @@
                 </label>
               {% endfor %}
             </div>
-            {% if methods|selectattr('id', 'equalto', 'yookassa')|list %}
-              <p class="field-hint">Если страница оплаты ЮKassa не открывается, включите VPN — у некоторых провайдеров домен yoomoney.ru блокируется.</p>
-            {% endif %}
           {% else %}
             <div class="callout callout-warning">
               {{ icon('alert', 18) }}

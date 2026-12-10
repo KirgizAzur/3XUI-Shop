@@ -61,9 +61,6 @@
                   </label>
                 {% endfor %}
               </div>
-              {% if methods|selectattr('id', 'equalto', 'yookassa')|list %}
-                <p class="field-hint">Если страница оплаты ЮKassa не открывается, включите VPN — у некоторых провайдеров домен yoomoney.ru блокируется.</p>
-              {% endif %}
             </div>
 
             <button type="submit" class="btn btn-primary btn-block btn-lg">Пополнить {{ icon('arrow-right', 16) }}</button>
