@@ -72,13 +72,20 @@
                   <span class="sub-server">{{ nearest.server_label or 'Высокоскоростной сервер' }}</span>
                 </div>
               </div>
-              <span class="status-pill status-success"><i></i> Активна</span>
+              <span class="status-pill {{ 'status-warning' if nearest.is_pending else 'status-success' }}"><i></i> {{ 'Ждёт подключения' if nearest.is_pending else 'Активна' }}</span>
             </div>
             <div class="sub-progress">
-              <div class="sub-progress-info">
-                <span>Осталось {{ nearest.days_left }} дн.</span>
-                <span>до {{ nearest.expiry_at|dt }}</span>
-              </div>
+              {% if nearest.is_pending %}
+                <div class="sub-progress-info">
+                  <span>Срок начнётся после первого подключения</span>
+                  <span>{{ nearest.pending_months }} мес.</span>
+                </div>
+              {% else %}
+                <div class="sub-progress-info">
+                  <span>Осталось {{ nearest.days_left }} дн.</span>
+                  <span>до {{ nearest.expiry_at|dt }}</span>
+                </div>
+              {% endif %}
               <div class="progress"><i style="width: {{ nearest.progress }}%"></i></div>
             </div>
             <div class="sub-hero-actions">

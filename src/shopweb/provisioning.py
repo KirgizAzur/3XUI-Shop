@@ -5,7 +5,10 @@ from __future__ import annotations
 import logging
 import secrets
 import sqlite3
-from datetime import datetime, timezone
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from . import db, xui
 from .config import DATA_DIR
@@ -42,6 +45,20 @@ def _base_expiry(key: dict | None) -> datetime:
         return _now()
 
 
+def _pending_expiry() -> datetime:
+    """Технический срок для клиента до первого подключения."""
+    return _now() + timedelta(days=3650)
+
+
+def _plan_limits(plan: dict[str, Any] | None) -> tuple[int, int, bool]:
+    plan = plan or {}
+    return (
+        max(0, int(plan.get("device_limit") or 0)),
+        max(0, int(plan.get("traffic_limit_gb") or 0)),
+        bool(plan.get("start_on_first_use")),
+    )
+
+
 def provision_purchase(order: dict) -> dict:
     """Создаёт/продлевает ключ по оплаченному заказу. Возвращает dict."""
     user = db.get_user(int(order["user_id"]))
@@ -56,6 +73,9 @@ def provision_purchase(order: dict) -> dict:
     months = int(order.get("months") or 0)
     if months <= 0:
         return {"ok": False, "error": "Некорректный срок подписки"}
+
+    plan = db.get_plan(int(order["plan_id"])) if order.get("plan_id") else None
+    device_limit, traffic_limit_gb, start_on_first_use = _plan_limits(plan)
 
     existing_key = None
     if order.get("key_id"):
@@ -76,8 +96,29 @@ def provision_purchase(order: dict) -> dict:
         client_uuid = ""
         sub_token = ""
 
-    base = _base_expiry(existing_key)
-    new_expiry = xui.add_months(base, months)
+    pending_activation = 0
+    pending_months = 0
+    if existing_key and existing_key.get("pending_activation"):
+        pending_activation = 1
+        pending_months = int(existing_key.get("pending_months") or 0) + months
+        try:
+            new_expiry = datetime.fromisoformat(
+                str(existing_key["expiry_at"]).replace("Z", "+00:00")
+            )
+        except (TypeError, ValueError):
+            new_expiry = _pending_expiry()
+        if new_expiry.tzinfo is None:
+            new_expiry = new_expiry.replace(tzinfo=timezone.utc)
+    elif existing_key:
+        base = _base_expiry(existing_key)
+        new_expiry = xui.add_months(base, months)
+    elif start_on_first_use:
+        new_expiry = _pending_expiry()
+        pending_activation = 1
+        pending_months = months
+    else:
+        new_expiry = xui.add_months(_now(), months)
+
     expiry_ms = int(new_expiry.timestamp() * 1000)
 
     try:
@@ -87,6 +128,8 @@ def provision_purchase(order: dict) -> dict:
             expiry_ms=expiry_ms,
             client_uuid=client_uuid,
             sub_token=sub_token,
+            device_limit=device_limit,
+            traffic_limit_gb=traffic_limit_gb,
         )
     except xui.PanelError as exc:
         logger.error("Ошибка панели при выдаче заказа %s: %s", order["public_id"], exc)
@@ -99,6 +142,10 @@ def provision_purchase(order: dict) -> dict:
             client_uuid=result["uuid"],
             sub_token=result["sub_token"],
             expiry_at=expiry_iso,
+            device_limit=device_limit,
+            traffic_limit_gb=traffic_limit_gb,
+            pending_activation=pending_activation,
+            pending_months=pending_months,
         )
         if not updated:
             return {"ok": False, "error": "Не удалось сохранить продление в базе"}
@@ -112,6 +159,10 @@ def provision_purchase(order: dict) -> dict:
             email=email,
             expiry_at=expiry_iso,
             comment=f"Заказ {order['public_id']}",
+            device_limit=device_limit,
+            traffic_limit_gb=traffic_limit_gb,
+            pending_activation=pending_activation,
+            pending_months=pending_months,
         )
         if not key_id:
             return {"ok": False, "error": "Не удалось сохранить подписку в базе"}
@@ -123,6 +174,7 @@ def provision_purchase(order: dict) -> dict:
         "client_uuid": result["uuid"],
         "sub_token": result["sub_token"],
         "expiry_at": expiry_iso,
+        "pending_activation": bool(pending_activation),
     }
 
 
@@ -277,3 +329,81 @@ def retry_provision(order_id: int) -> dict:
 
 def ensure_data_dirs() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ---------------------------------------------------------------------------
+# Активация подписок со стартом после первого подключения
+# ---------------------------------------------------------------------------
+
+_worker_started = False
+
+
+def _traffic_used(host: dict[str, Any], email: str) -> int:
+    try:
+        return xui.traffic_used(host, email)
+    except xui.PanelError:
+        return 0
+
+
+def activate_pending_key(key: dict[str, Any]) -> bool:
+    host = db.get_host(int(key["host_id"]))
+    if not host:
+        return False
+    if _traffic_used(host, key["email"]) <= 0:
+        return False
+    months = int(key.get("pending_months") or 0)
+    if months <= 0:
+        return False
+    now = _now()
+    new_expiry = xui.add_months(now, months)
+    try:
+        xui.upsert_client(
+            host,
+            email=key["email"],
+            expiry_ms=int(new_expiry.timestamp() * 1000),
+            client_uuid=key.get("client_uuid") or "",
+            sub_token=key.get("sub_token") or "",
+            device_limit=int(key.get("device_limit") or 0),
+            traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
+        )
+    except xui.PanelError as exc:
+        logger.warning("Не удалось активировать подписку %s: %s", key.get("id"), exc)
+        return False
+    db.update_key(
+        int(key["id"]),
+        expiry_at=new_expiry.isoformat(timespec="seconds"),
+        pending_activation=0,
+        pending_months=0,
+        started_at=now.isoformat(timespec="seconds"),
+    )
+    logger.info("Подписка %s активирована после первого подключения", key.get("id"))
+    return True
+
+
+def activate_pending_keys() -> int:
+    activated = 0
+    for key in db.pending_keys():
+        try:
+            if activate_pending_key(key):
+                activated += 1
+        except Exception:  # noqa: BLE001 - фоновый воркер не должен падать
+            logger.exception("Ошибка активации подписки %s", key.get("id"))
+    return activated
+
+
+def start_activation_worker(interval: int = 60) -> None:
+    """Запускает фоновую проверку подключений отложенных подписок."""
+    global _worker_started
+    if _worker_started:
+        return
+    _worker_started = True
+
+    def loop() -> None:
+        while True:
+            try:
+                activate_pending_keys()
+            except Exception:  # noqa: BLE001
+                logger.exception("Ошибка фоновой активации подписок")
+            time.sleep(max(15, int(interval)))
+
+    threading.Thread(target=loop, name="pending-activation", daemon=True).start()

@@ -31,7 +31,7 @@
 <div class="metric-grid metric-grid-4">
   <div class="metric-card admin-metric featured">
     <span class="metric-icon">{{ icon('wallet', 18) }}</span>
-    <div><strong>{{ stats.revenue|money }}</strong><span>выручка за всё время</span></div>
+    <div><strong>{{ stats.revenue|money }}</strong><span>поступления через платёжку</span></div>
     <span class="metric-trend">{{ stats.revenue_month|money }} за месяц</span>
   </div>
   <div class="metric-card admin-metric">
@@ -54,8 +54,8 @@
 <div class="admin-grid-2">
   <div class="panel chart-panel">
     <div class="panel-head">
-      <div><h3>Выручка за 30 дней</h3><span>{{ stats.revenue_today|money }} сегодня</span></div>
-      <span class="badge badge-success">Продажи</span>
+      <div><h3>Поступления за 30 дней</h3><span>{{ stats.revenue_today|money }} сегодня</span></div>
+      <span class="badge badge-success">Оплаты</span>
     </div>
     <div class="chart-wrap">
       <canvas data-chart data-series='{{ series|tojson }}' height="220"></canvas>
@@ -81,8 +81,14 @@
         <b>{{ stats.open_tickets }}</b>
       </a>
     </div>
-    <div class="panel-foot">
+    <div class="panel-foot backup-actions">
       <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.backup') }}">{{ icon('download', 15) }} Скачать бэкап базы</a>
+      <form method="post" action="{{ url_for('admin.restore') }}" enctype="multipart/form-data" class="backup-upload" data-confirm="Восстановить базу из файла? Текущая база будет заменена, все сессии завершатся.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="input" type="file" name="database" accept=".db,.sqlite,.sqlite3" required>
+        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('download', 15) }} Загрузить и восстановить</button>
+      </form>
+      <span class="field-hint">Перед заменой автоматически создаётся резервная копия текущей базы.</span>
     </div>
   </div>
 </div>

@@ -123,6 +123,6 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
 # Ограничения на размер загружаемых данных (у нас нет файлов, но пусть будет).
-MAX_CONTENT_LENGTH = 2 * 1024 * 1024
+MAX_CONTENT_LENGTH = 64 * 1024 * 1024
 
 LOG_LEVEL = (os.getenv("SHOP_LOG_LEVEL") or "INFO").upper()

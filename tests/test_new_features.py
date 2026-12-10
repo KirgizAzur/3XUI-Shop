@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from conftest import register
+
+from shopweb import db
+from shopweb.utils import subscription_code
+
+
+def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
+    register(client, "plansadmin@test.local")
+    host_id, _plan_id = host_with_plan
+    db.create_plan(
+        host_id, "Лимитный", 1, 100, device_limit=5,
+        traffic_limit_gb=100, start_on_first_use=1,
+    )
+    response = client.get("/admin/plans")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Лимит устройств" in html
+    assert "Лимит трафика, ГБ" in html
+    assert "Старт после первого использования" in html
+    assert "100 ГБ" in html
+
+
+def test_subscription_code_format():
+    assert subscription_code("c3ab5b62cb24b427369f1856", 1) == "KZ-C3AB5B"
+    assert subscription_code("", 7) == "KZ-000007"
+
+
+def test_subscription_page_uses_short_identifier(app, client):
+    register(client, "code@test.local")
+    user = db.get_user_by_email("code@test.local")
+    host_id = db.create_host("Code host", "https://panel.test", "token", "1")
+    db.create_plan(host_id, "Месяц", 1, 40)
+    key_id = db.create_key(
+        user["id"], host_id, "uuid-code", "abcdef1234567890",
+        "internal-code@user.local", "2030-01-01T00:00:00+00:00",
+    )
+    response = client.get(f"/account/subscriptions/{key_id}")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "KZ-ABCDEF" in html
+    assert ">internal-code@user.local</dd>" not in html
+
+
+def test_plan_extra_settings(app):
+    host_id = db.create_host("Extra host", "https://panel.test", "token", "1")
+    plan_id = db.create_plan(
+        host_id,
+        "Месяц",
+        1,
+        40,
+        device_limit=3,
+        traffic_limit_gb=50,
+        start_on_first_use=1,
+    )
+    plan = db.get_plan(plan_id)
+    assert plan["device_limit"] == 3
+    assert plan["traffic_limit_gb"] == 50
+    assert plan["start_on_first_use"] == 1
+
+
+def test_admin_revenue_counts_topups_only(app, client):
+    register(client, "revenue@test.local")
+    user = db.get_user_by_email("revenue@test.local")
+    db.create_order(
+        user_id=user["id"], kind="topup", amount=500, discount=0, total=500,
+        payment_method="yookassa", status="completed",
+    )
+    db.create_order(
+        user_id=user["id"], kind="purchase", amount=40, discount=0, total=40,
+        payment_method="yookassa", status="completed",
+    )
+    db.create_order(
+        user_id=user["id"], kind="purchase", amount=40, discount=0, total=40,
+        payment_method="balance", status="completed",
+    )
+    stats = db.admin_stats()
+    assert stats["revenue"] == 540
+    assert stats["topups"] == 500
+
+
+def _copy_database(target: Path) -> None:
+    source = sqlite3.connect(db.DB_PATH)
+    destination = sqlite3.connect(target)
+    try:
+        source.backup(destination)
+    finally:
+        source.close()
+        destination.close()
+
+
+def test_restore_database_from_upload(app, client):
+    register(client, "restore@test.local")
+    db.set_setting("brand_name", "Brand before restore")
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as handle:
+        backup_path = Path(handle.name)
+    try:
+        _copy_database(backup_path)
+        db.set_setting("brand_name", "Brand after restore")
+        with backup_path.open("rb") as handle:
+            response = client.post(
+                "/admin/restore",
+                data={"database": (handle, "shop.db")},
+                content_type="multipart/form-data",
+                follow_redirects=False,
+            )
+        assert response.status_code == 302
+        assert response.headers["Location"].endswith("/login")
+        assert db.get_setting("brand_name") == "Brand before restore"
+    finally:
+        backup_path.unlink(missing_ok=True)
+
+
+def test_restore_rejects_non_sqlite(app, client):
+    register(client, "restorebad@test.local")
+    response = client.post(
+        "/admin/restore",
+        data={"database": (__import__("io").BytesIO(b"not a database"), "bad.db")},
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "не файл SQLite" in response.get_data(as_text=True)

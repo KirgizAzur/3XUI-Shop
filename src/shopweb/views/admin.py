@@ -6,10 +6,12 @@ import csv
 import io
 import logging
 import math
+import os
 import secrets
 import sqlite3
 import tempfile
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from flask import (
     Blueprint,
@@ -422,6 +424,11 @@ def plan_create():
             badge=(request.form.get("badge") or "").strip(),
             is_active=1 if request.form.get("is_active") else 0,
             sort_order=request.form.get("sort_order", type=int) or 0,
+            device_limit=max(0, min(1000, request.form.get("device_limit", type=int) or 0)),
+            traffic_limit_gb=max(
+                0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
+            ),
+            start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
         )
         flash("Тариф создан", "success")
     return redirect(url_for("admin.plans"))
@@ -452,6 +459,11 @@ def plan_update(plan_id: int):
             badge=(request.form.get("badge") or "").strip(),
             is_active=1 if request.form.get("is_active") else 0,
             sort_order=request.form.get("sort_order", type=int) or 0,
+            device_limit=max(0, min(1000, request.form.get("device_limit", type=int) or 0)),
+            traffic_limit_gb=max(
+                0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
+            ),
+            start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
         )
         flash("Тариф обновлён", "success")
     return redirect(url_for("admin.plans"))
@@ -812,6 +824,46 @@ def backup():
     response = send_file(path, as_attachment=True, download_name=f"shop-backup-{stamp}.db")
     response.call_on_close(lambda: os.path.exists(path) and os.remove(path))
     return response
+
+
+@bp.post("/restore")
+def restore():
+    upload = request.files.get("database")
+    if not upload or not upload.filename:
+        flash("Выберите файл базы данных", "danger")
+        return redirect(url_for("admin.dashboard"))
+    filename = upload.filename.lower()
+    if not filename.endswith((".db", ".sqlite", ".sqlite3")):
+        flash("Можно загрузить только файл .db, .sqlite или .sqlite3", "danger")
+        return redirect(url_for("admin.dashboard"))
+
+    fd, temp_name = tempfile.mkstemp(suffix=".db")
+    os.close(fd)
+    temp_path = Path(temp_name)
+    backup_path = None
+    try:
+        upload.save(temp_path)
+        backup_path = db.restore_database_file(temp_path)
+        db.init_db()
+    except ValueError as exc:
+        flash(f"База не загружена: {exc}", "danger")
+    except Exception:
+        logger.exception("Не удалось восстановить базу данных")
+        flash("Не удалось восстановить базу. Текущая база не изменена.", "danger")
+    else:
+        auth.logout_user()
+        flash(
+            "База восстановлена. Войдите заново. "
+            f"Резервная копия: {backup_path.name}",
+            "success",
+        )
+        return redirect(url_for("auth.login"))
+    finally:
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return redirect(url_for("admin.dashboard"))
 
 
 @bp.get("/export/users.csv")

@@ -13,9 +13,9 @@
           <span class="host-flag big">{{ flags(key.flag, 22) }}</span>
           <div>
             <h1>{{ key.host_name }}</h1>
-            <p>{{ key.server_label or 'VPN-сервер' }} · {{ key.email }}</p>
+            <p>{{ key.server_label or 'VPN-сервер' }} · {{ key|key_code }}</p>
           </div>
-          <span class="status-pill {{ 'status-success' if key.is_active else 'status-muted' }}"><i></i> {{ 'Активна' if key.is_active else 'Истекла' }}</span>
+          <span class="status-pill {{ 'status-warning' if key.is_pending else ('status-success' if key.is_active else 'status-muted') }}"><i></i> {{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}</span>
         </div>
       </div>
       <a class="btn btn-ghost" href="{{ url_for('account.subscriptions') }}">{{ icon('arrow-left', 16) }} Все подписки</a>
@@ -129,9 +129,15 @@
           <dl class="info-list">
             <div><dt>Сервер</dt><dd>{{ key.host_name }}</dd></div>
             <div><dt>Локация</dt><dd>{{ key.server_label or '—' }}</dd></div>
-            <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
-            <div><dt>Осталось</dt><dd>{{ key.days_left }} дн.</dd></div>
-            <div><dt>Идентификатор</dt><dd class="mono small">{{ key.email }}</dd></div>
+            {% if key.is_pending %}
+              <div><dt>Срок</dt><dd>Начнётся после первого подключения</dd></div>
+            {% else %}
+              <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
+              <div><dt>Осталось</dt><dd>{{ key.days_left }} дн.</dd></div>
+            {% endif %}
+            <div><dt>Устройств</dt><dd>{{ key.device_limit if key.device_limit else 'Без ограничений' }}</dd></div>
+            <div><dt>Трафик</dt><dd>{{ (key.traffic_limit_gb ~ ' ГБ') if key.traffic_limit_gb else 'Без ограничений' }}</dd></div>
+            <div><dt>Идентификатор</dt><dd class="mono small">{{ key|key_code }}</dd></div>
             <div><dt>Создана</dt><dd>{{ key.created_at|dt }}</dd></div>
           </dl>
         </div>

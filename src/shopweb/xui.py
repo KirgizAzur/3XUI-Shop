@@ -128,6 +128,23 @@ def test_connection(host: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "error": str(exc)}
 
 
+def traffic_used(host: dict[str, Any], email: str) -> int:
+    """Суммарный up+down клиента по всем inbound'ам."""
+    resp = _request(host, "GET", "/inbounds/list")
+    data = _check(resp, "Не удалось получить статистику трафика")
+    total = 0
+    for inbound in data.get("obj") or []:
+        for stat in inbound.get("clientStats") or []:
+            if stat.get("email") != email:
+                continue
+            try:
+                total += max(0, int(stat.get("up") or 0))
+                total += max(0, int(stat.get("down") or 0))
+            except (TypeError, ValueError):
+                continue
+    return total
+
+
 def get_client(host: dict[str, Any], email: str) -> dict[str, Any] | None:
     try:
         resp = _request(host, "GET", f"/clients/get/{requests.utils.quote(email, safe='')}")
@@ -161,16 +178,27 @@ def _client_payload(
     expiry_ms: int,
     flow: str,
     existing: dict[str, Any] | None = None,
+    device_limit: int | None = None,
+    traffic_limit_gb: int | None = None,
 ) -> dict[str, Any]:
     existing = existing or {}
+    limit_ip = (
+        int(device_limit)
+        if device_limit is not None
+        else int(existing.get("limitIp") or 0)
+    )
+    if traffic_limit_gb is None:
+        total_gb = int(existing.get("totalGB") or 0)
+    else:
+        total_gb = max(0, int(traffic_limit_gb)) * 1024 ** 3
     return {
         "email": email,
         "uuid": client_uuid,
         "subId": sub_token,
-        "totalGB": int(existing.get("totalGB") or 0),
+        "totalGB": total_gb,
         "expiryTime": int(expiry_ms),
         "tgId": int(existing.get("tgId") or 0),
-        "limitIp": int(existing.get("limitIp") or 0),
+        "limitIp": max(0, limit_ip),
         "enable": True,
         "flow": existing.get("flow") or flow or "",
     }
@@ -214,6 +242,8 @@ def upsert_client(
     expiry_ms: int,
     client_uuid: str = "",
     sub_token: str = "",
+    device_limit: int | None = None,
+    traffic_limit_gb: int | None = None,
 ) -> dict[str, Any]:
     """Создаёт или обновляет клиента во всех inbound'ах хоста."""
     ids = _inbound_ids(host)
@@ -232,6 +262,8 @@ def upsert_client(
         expiry_ms=expiry_ms,
         flow=(host.get("flow") or "").strip(),
         existing=existing,
+        device_limit=device_limit,
+        traffic_limit_gb=traffic_limit_gb,
     )
     created = existing is None
 

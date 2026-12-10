@@ -397,6 +397,9 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .price-now { font-size: 32px; font-weight: 800; letter-spacing: -.04em; }
 .price-old { font-size: 14px; color: var(--muted); text-decoration: line-through; }
 .plan-per-month { margin-top: 3px; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+.plan-limits { display: flex; flex-direction: column; gap: 6px; padding: 11px 0 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--text-2); }
+.plan-limits span { display: inline-flex; align-items: center; gap: 6px; }
+.plan-limits .icon { color: #9db4e0; flex: none; }
 .save { color: #6ee7b7; background: rgba(52, 211, 153, .1); padding: 2px 6px; border-radius: 5px; font-weight: 700; }
 .plan-features { display: flex; flex-direction: column; gap: 9px; margin: 20px 0 22px; flex: 1; }
 .plan-features li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.8px; color: var(--text-2); }
@@ -839,6 +842,9 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .panel-head h3 .icon { color: var(--muted); }
 .panel-head > div > span { display: block; font-size: 11px; color: var(--muted); }
 .panel-foot { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.backup-actions { display: flex; flex-direction: column; gap: 9px; }
+.backup-upload { display: flex; flex-direction: column; gap: 7px; }
+.backup-upload .input[type="file"] { padding: 8px; font-size: 11.5px; }
 .admin-grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
 .admin-grid-form { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
 .admin-side-stack { display: flex; flex-direction: column; gap: 16px; }

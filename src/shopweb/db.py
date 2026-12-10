@@ -14,9 +14,10 @@ import sqlite3
 from collections.abc import Iterable
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
-from .config import DB_PATH
+from .config import BACKUP_DIR, DB_PATH
 from .crypto import decrypt, encrypt
 
 logger = logging.getLogger(__name__)
@@ -209,6 +210,9 @@ CREATE TABLE IF NOT EXISTS plans (
     old_price   REAL,
     features    TEXT,
     badge       TEXT,
+    device_limit INTEGER NOT NULL DEFAULT 0,
+    traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
+    start_on_first_use INTEGER NOT NULL DEFAULT 0,
     is_active   INTEGER NOT NULL DEFAULT 1,
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL
@@ -225,7 +229,12 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     expiry_at   TEXT NOT NULL,
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
-    comment     TEXT
+    comment     TEXT,
+    device_limit INTEGER NOT NULL DEFAULT 0,
+    traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
+    pending_activation INTEGER NOT NULL DEFAULT 0,
+    pending_months INTEGER NOT NULL DEFAULT 0,
+    started_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_keys_user ON vpn_keys(user_id);
 CREATE INDEX IF NOT EXISTS idx_keys_host ON vpn_keys(host_id);
@@ -372,6 +381,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "telegram_username", "TEXT")
     _ensure_column(conn, "users", "avatar_url", "TEXT")
     _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
+    _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "pending_months", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "started_at", "TEXT")
     _migrate_usernames(conn)
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username "
@@ -761,6 +778,76 @@ def consume_password_reset(reset_id: int) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Восстановление базы из загруженного файла
+# ---------------------------------------------------------------------------
+
+REQUIRED_TABLES = {
+    "users", "sessions", "hosts", "plans", "vpn_keys", "orders",
+    "transactions", "settings",
+}
+
+
+def validate_database_file(path: Path) -> None:
+    """Проверяет, что загруженный файл — совместимая SQLite-база магазина."""
+    with path.open("rb") as fh:
+        if fh.read(16) != b"SQLite format 3\x00":
+            raise ValueError("Это не файл SQLite")
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        check = conn.execute("PRAGMA quick_check").fetchone()
+        if not check or check[0] != "ok":
+            raise ValueError("База повреждена")
+        tables = {
+            row[0]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        missing = REQUIRED_TABLES - tables
+        if missing:
+            raise ValueError("В базе не хватает таблиц: " + ", ".join(sorted(missing)))
+        users = int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+        if users <= 0:
+            raise ValueError("В базе нет пользователей — восстановление небезопасно")
+    finally:
+        conn.close()
+
+
+def restore_database_file(path: Path) -> Path:
+    """Заменяет текущую БД загруженной, предварительно делая резервную копию."""
+    validate_database_file(path)
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_path = BACKUP_DIR / f"shop-before-restore-{stamp}.db"
+
+    current = sqlite3.connect(DB_PATH, timeout=30)
+    backup_target = sqlite3.connect(backup_path)
+    try:
+        with backup_target:
+            current.backup(backup_target)
+    finally:
+        current.close()
+        backup_target.close()
+
+    source = sqlite3.connect(path)
+    target = sqlite3.connect(DB_PATH, timeout=30)
+    try:
+        with target:
+            source.backup(target)
+    finally:
+        source.close()
+        target.close()
+
+    checkpoint = sqlite3.connect(DB_PATH, timeout=30)
+    try:
+        checkpoint.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        checkpoint.close()
+
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions")
+    return backup_path
+
+
+# ---------------------------------------------------------------------------
 # Хосты и тарифы
 # ---------------------------------------------------------------------------
 
@@ -866,18 +953,24 @@ def create_plan(
     badge: str = "",
     is_active: int = 1,
     sort_order: int = 0,
+    device_limit: int = 0,
+    traffic_limit_gb: int = 0,
+    start_on_first_use: int = 0,
 ) -> int:
     with connect() as conn:
         cur = conn.execute(
             """
             INSERT INTO plans (host_id, name, months, price, old_price, features,
-                               badge, is_active, sort_order, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               badge, is_active, sort_order, device_limit,
+                               traffic_limit_gb, start_on_first_use, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), int(months), round(float(price), 2),
                 (round(float(old_price), 2) if old_price else None),
-                features.strip(), badge.strip(), int(is_active), int(sort_order), utcnow(),
+                features.strip(), badge.strip(), int(is_active), int(sort_order),
+                max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
+                1 if start_on_first_use else 0, utcnow(),
             ),
         )
         return int(cur.lastrowid)
@@ -885,7 +978,8 @@ def create_plan(
 
 def update_plan(plan_id: int, **fields: Any) -> bool:
     allowed = {"host_id", "name", "months", "price", "old_price", "features",
-               "badge", "is_active", "sort_order"}
+               "badge", "is_active", "sort_order", "device_limit",
+               "traffic_limit_gb", "start_on_first_use"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -895,6 +989,12 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
         updates["old_price"] = round(float(updates["old_price"]), 2) if updates["old_price"] else None
     if "months" in updates:
         updates["months"] = int(updates["months"])
+    if "device_limit" in updates:
+        updates["device_limit"] = max(0, int(updates["device_limit"]))
+    if "traffic_limit_gb" in updates:
+        updates["traffic_limit_gb"] = max(0, int(updates["traffic_limit_gb"]))
+    if "start_on_first_use" in updates:
+        updates["start_on_first_use"] = 1 if updates["start_on_first_use"] else 0
     sets = ", ".join(f"{key} = ?" for key in updates)
     with connect() as conn:
         cur = conn.execute(f"UPDATE plans SET {sets} WHERE id = ?", [*updates.values(), plan_id])
@@ -965,22 +1065,34 @@ def create_key(
     email: str,
     expiry_at: str,
     comment: str = "",
+    device_limit: int = 0,
+    traffic_limit_gb: int = 0,
+    pending_activation: int = 0,
+    pending_months: int = 0,
 ) -> int:
     now = utcnow()
     with connect() as conn:
         cur = conn.execute(
             """
             INSERT INTO vpn_keys (user_id, host_id, client_uuid, sub_token, email,
-                                  expiry_at, created_at, updated_at, comment)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  expiry_at, created_at, updated_at, comment,
+                                  device_limit, traffic_limit_gb, pending_activation,
+                                  pending_months)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (user_id, host_id, client_uuid, sub_token, email, expiry_at, now, now, comment),
+            (user_id, host_id, client_uuid, sub_token, email, expiry_at, now, now,
+             comment, max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
+             1 if pending_activation else 0, max(0, int(pending_months))),
         )
         return int(cur.lastrowid)
 
 
 def update_key(key_id: int, **fields: Any) -> bool:
-    allowed = {"client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id"}
+    allowed = {
+        "client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id",
+        "device_limit", "traffic_limit_gb", "pending_activation", "pending_months",
+        "started_at",
+    }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -1010,10 +1122,22 @@ def get_key(key_id: int) -> dict[str, Any] | None:
             )
         )
     if key:
-        key["is_active"] = (key.get("expiry_at") or "") > utcnow()
-        key["days_left"] = days_left(key.get("expiry_at"))
-        key["progress"] = _key_progress(key)
+        _decorate_key(key)
     return key
+
+
+def _decorate_key(row: dict[str, Any]) -> dict[str, Any]:
+    pending = bool(row.get("pending_activation"))
+    row["is_pending"] = pending
+    if pending:
+        row["is_active"] = True
+        row["days_left"] = 0
+        row["progress"] = 0
+    else:
+        row["is_active"] = (row.get("expiry_at") or "") > utcnow()
+        row["days_left"] = days_left(row.get("expiry_at"))
+        row["progress"] = _key_progress(row)
+    return row
 
 
 def get_key_by_email(email: str) -> dict[str, Any] | None:
@@ -1022,7 +1146,6 @@ def get_key_by_email(email: str) -> dict[str, Any] | None:
 
 
 def user_keys(user_id: int) -> list[dict[str, Any]]:
-    now = utcnow()
     with connect() as conn:
         rows = _rows(
             conn.execute(
@@ -1037,9 +1160,7 @@ def user_keys(user_id: int) -> list[dict[str, Any]]:
             )
         )
     for row in rows:
-        row["is_active"] = (row.get("expiry_at") or "") > now
-        row["days_left"] = days_left(row.get("expiry_at"))
-        row["progress"] = _key_progress(row)
+        _decorate_key(row)
     return rows
 
 
@@ -1069,7 +1190,6 @@ def all_keys(q: str = "", page: int = 1, per_page: int = 30) -> tuple[list[dict[
         like = f"%{q.strip()}%"
         where = "WHERE k.email LIKE ? OR u.email LIKE ? OR h.name LIKE ?"
         params = [like, like, like]
-    now = utcnow()
     with connect() as conn:
         total = int(
             conn.execute(
@@ -1090,10 +1210,17 @@ def all_keys(q: str = "", page: int = 1, per_page: int = 30) -> tuple[list[dict[
             )
         )
     for row in rows:
-        row["is_active"] = (row.get("expiry_at") or "") > now
-        row["days_left"] = days_left(row.get("expiry_at"))
-        row["progress"] = _key_progress(row)
+        _decorate_key(row)
     return rows, total
+
+
+def pending_keys() -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                "SELECT * FROM vpn_keys WHERE pending_activation = 1 ORDER BY id"
+            )
+        )
 
 
 def keys_for_host(host_id: int) -> list[dict[str, Any]]:
@@ -1546,16 +1673,23 @@ def admin_stats() -> dict[str, Any]:
             "orders": int(scalar("SELECT COUNT(*) FROM orders")),
             "orders_today": int(scalar("SELECT COUNT(*) FROM orders WHERE created_at LIKE ?", (f"{today}%",))),
             "revenue": scalar(
-                "SELECT COALESCE(SUM(total), 0) FROM orders WHERE kind = 'purchase' AND status = 'completed'"
+                "SELECT COALESCE(SUM(total), 0) FROM orders "
+                "WHERE status = 'completed' AND ("
+                "kind = 'topup' OR (kind = 'purchase' AND COALESCE(payment_method, '') != 'balance')"
+                ")"
             ),
             "revenue_today": scalar(
                 "SELECT COALESCE(SUM(total), 0) FROM orders "
-                "WHERE kind = 'purchase' AND status = 'completed' AND completed_at LIKE ?",
+                "WHERE status = 'completed' AND completed_at LIKE ? AND ("
+                "kind = 'topup' OR (kind = 'purchase' AND COALESCE(payment_method, '') != 'balance')"
+                ")",
                 (f"{today}%",),
             ),
             "revenue_month": scalar(
                 "SELECT COALESCE(SUM(total), 0) FROM orders "
-                "WHERE kind = 'purchase' AND status = 'completed' AND completed_at >= ?",
+                "WHERE status = 'completed' AND completed_at >= ? AND ("
+                "kind = 'topup' OR (kind = 'purchase' AND COALESCE(payment_method, '') != 'balance')"
+                ")",
                 (month_start,),
             ),
             "topups": scalar(
@@ -1582,7 +1716,8 @@ def revenue_series(days: int = 30) -> list[dict[str, Any]]:
                 SELECT substr(COALESCE(completed_at, created_at), 1, 10) AS day,
                        COUNT(*) AS orders, COALESCE(SUM(total), 0) AS amount
                 FROM orders
-                WHERE kind = 'purchase' AND status = 'completed'
+                WHERE status = 'completed'
+                  AND (kind = 'topup' OR (kind = 'purchase' AND COALESCE(payment_method, '') != 'balance'))
                   AND substr(COALESCE(completed_at, created_at), 1, 10) >= ?
                 GROUP BY day ORDER BY day
                 """,

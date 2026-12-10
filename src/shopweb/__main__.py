@@ -69,8 +69,10 @@ def main(argv: list[str] | None = None) -> int:
         return create_admin(args.create_admin, args.password)
 
     from . import create_app
+    from .provisioning import start_activation_worker
 
     app = create_app()
+    start_activation_worker()
     try:
         from waitress import serve
     except ImportError:

@@ -27,6 +27,15 @@ def normalize_username(value: str) -> str:
     return (value or "").strip().lstrip("@")
 
 
+def subscription_code(sub_token: str | None, key_id: int | None = None) -> str:
+    token = (sub_token or "").strip()
+    if len(token) >= 6:
+        return f"KZ-{token[:6].upper()}"
+    if key_id:
+        return f"KZ-{int(key_id):06d}"
+    return "KZ-000000"
+
+
 def valid_email(value: str) -> bool:
     value = (value or "").strip()
     return bool(value) and len(value) <= 254 and bool(EMAIL_RE.match(value))

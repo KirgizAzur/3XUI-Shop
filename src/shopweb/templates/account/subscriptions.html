@@ -27,13 +27,18 @@
                 <strong>{{ key.host_name }}</strong>
                 <span>{{ key.server_label or 'VPN-сервер' }}</span>
               </div>
-              <span class="status-pill {{ 'status-success' if key.is_active else 'status-muted' }}">
-                <i></i> {{ 'Активна' if key.is_active else 'Истекла' }}
+              <span class="status-pill {{ 'status-warning' if key.is_pending else ('status-success' if key.is_active else 'status-muted') }}">
+                <i></i> {{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}
               </span>
             </div>
             <div class="key-meta">
-              <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
-              <div><span>Осталось</span><strong>{{ key.days_left }} дн.</strong></div>
+              {% if key.is_pending %}
+                <div><span>Срок</span><strong>После подключения</strong></div>
+                <div><span>Тариф</span><strong>{{ key.pending_months }} мес.</strong></div>
+              {% else %}
+                <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
+                <div><span>Осталось</span><strong>{{ key.days_left }} дн.</strong></div>
+              {% endif %}
             </div>
             <div class="progress"><i style="width: {{ key.progress }}%"></i></div>
             <div class="key-link-row">

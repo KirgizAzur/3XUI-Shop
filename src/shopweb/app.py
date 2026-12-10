@@ -11,7 +11,16 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import auth, config, db
-from .utils import fmt_date, fmt_dt, fmt_money, parse_features, relative_time, status_badge, status_label
+from .utils import (
+    fmt_date,
+    fmt_dt,
+    fmt_money,
+    parse_features,
+    relative_time,
+    status_badge,
+    status_label,
+    subscription_code,
+)
 
 csrf = CSRFProtect()
 
@@ -178,6 +187,10 @@ def create_app() -> Flask:
     @app.template_filter("features")
     def _features(value):
         return parse_features(value)
+
+    @app.template_filter("key_code")
+    def _key_code(key):
+        return subscription_code((key or {}).get("sub_token"), (key or {}).get("id"))
 
     @app.template_filter("method")
     def _method(value):

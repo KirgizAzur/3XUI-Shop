@@ -41,11 +41,26 @@ class Handler(BaseHTTPRequestHandler):
                 "obj": [{
                     "id": 1, "remark": "Test", "protocol": "vless", "port": 443,
                     "enable": True, "settings": json.dumps({"clients": []}),
+                    "clientStats": [
+                        {
+                            "email": email,
+                            "up": client.get("up", 0),
+                            "down": client.get("down", 0),
+                        }
+                        for email, client in self.state.clients.items()
+                    ],
                 }],
             })
             return
         if "/clients/get/" in self.path:
-            self._send(404, {"success": False, "msg": "not found"})
+            from urllib.parse import unquote
+
+            email = unquote(self.path.rsplit("/", 1)[-1])
+            client = self.state.clients.get(email)
+            if client:
+                self._send(200, {"success": True, "obj": {"client": client}})
+            else:
+                self._send(404, {"success": False, "msg": "not found"})
             return
         self._send(404, {"success": False})
 
@@ -166,3 +181,35 @@ def test_provisioning_end_to_end(app, panel):
     extended = provisioning.fulfill_order(extend["id"], method="manual")
     assert extended["ok"] is True
     assert db.get_key(key["id"])["expiry_at"] > first_expiry
+
+
+def test_pending_activation_and_plan_limits(app, panel):
+    state, port = panel
+    user, _ = db.create_user("pending@test.local", "hash", "Pending")
+    host_id = db.create_host(
+        "Pending host", f"http://127.0.0.1:{port}", "secret-token", "1,2",
+        subscription_base="https://sub.test/sub/{token}",
+    )
+    plan_id = db.create_plan(
+        host_id, "1 месяц", 1, 40, device_limit=2, traffic_limit_gb=10,
+        start_on_first_use=1,
+    )
+    order = db.create_order(
+        user_id=user["id"], kind="purchase", amount=40, discount=0, total=40,
+        plan_id=plan_id, host_id=host_id, months=1, payment_method="manual",
+        status="paid", payment_id="manual:pending",
+    )
+    result = provisioning.provision_purchase(order)
+    assert result["ok"] is True
+    key = db.get_key(result["key_id"])
+    assert key["is_pending"] is True
+    client = state.clients[key["email"]]
+    assert client["limitIp"] == 2
+    assert client["totalGB"] == 10 * 1024 ** 3
+
+    client["up"] = 100
+    client["down"] = 200
+    assert provisioning.activate_pending_key(key) is True
+    activated = db.get_key(key["id"])
+    assert activated["is_pending"] is False
+    assert activated["expiry_at"] > activated["created_at"]
