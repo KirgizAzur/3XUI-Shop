@@ -13,15 +13,6 @@
       {% set words = hero_title.split() %}
       <h1>{{ words[:-1]|join(' ') }} <span class="gradient-text">{{ words[-1] }}</span></h1>
       <p class="hero-sub">{{ settings.get('hero_subtitle') or 'Оформите подписку за пару минут: выберите тариф, оплатите удобным способом и подключитесь на любом устройстве.' }}</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary btn-lg" href="#tariffs">Выбрать тариф {{ icon('arrow-right', 17) }}</a>
-        <a class="btn btn-ghost btn-lg" href="#how">{{ icon('zap', 17) }} Как это работает</a>
-      </div>
-      <div class="hero-trust">
-        <span>{{ icon('check', 15) }} Без логов</span>
-        <span>{{ icon('check', 15) }} Telegram не обязателен</span>
-        <span>{{ icon('check', 15) }} Выдача за секунды</span>
-      </div>
     </div>
 
     <div class="hero-visual" aria-hidden="true">
