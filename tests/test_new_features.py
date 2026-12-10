@@ -140,6 +140,17 @@ def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     assert "Открыть админ-панель" not in html
 
 
+def test_completed_order_does_not_poll_and_reload(app, client):
+    register(client, "orderpoll@test.local")
+    user = db.get_user_by_email("orderpoll@test.local")
+    order = db.create_order(
+        user_id=int(user["id"]), kind="topup", amount=100, discount=0, total=100,
+        payment_method="balance", status="completed",
+    )
+    html = client.get(f"/account/order/{order['public_id']}").get_data(as_text=True)
+    assert "data-order-poll" not in html
+
+
 def test_pending_order_page_does_not_show_technical_expiry(app, client):
     register(client, "pendingorder@test.local")
     user = db.get_user_by_email("pendingorder@test.local")

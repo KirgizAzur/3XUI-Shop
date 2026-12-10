@@ -8,7 +8,8 @@
   <div class="container">
     <div class="breadcrumbs"><a href="{{ url_for('account.dashboard') }}">Личный кабинет</a> {{ icon('chevron-left', 12) }} <span>Заказ</span></div>
 
-    <div class="order-layout" data-order-poll data-status-url="{{ url_for('account.order_status', public_id=order.public_id) }}">
+    {% set poll_order = order.status in ['created', 'awaiting_payment', 'awaiting_confirmation'] %}
+    <div class="order-layout"{% if poll_order %} data-order-poll data-status-url="{{ url_for('account.order_status', public_id=order.public_id) }}"{% endif %}>
       <div class="order-main">
         <div class="status-banner status-{{ order.status|status_badge }}">
           <span class="status-banner-icon">
