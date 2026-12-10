@@ -26,15 +26,17 @@
 <section class="section section-tight">
   <div class="container">
     {% if groups %}
-      <div class="filter-row">
-        <a data-pjax class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
-        {% for group in groups %}
-          <a data-pjax class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
-             href="{{ url_for('public.tariffs', host=group.host_id) }}">
-            {{ group.flag }} {{ group.host_name }}
-          </a>
-        {% endfor %}
-      </div>
+      {% if groups|length > 1 %}
+        <div class="filter-row">
+          <a data-pjax class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
+          {% for group in groups %}
+            <a data-pjax class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
+               href="{{ url_for('public.tariffs', host=group.host_id) }}">
+              {{ group.host_name }}
+            </a>
+          {% endfor %}
+        </div>
+      {% endif %}
 
       {% for group in groups %}
         {% if not selected_host or selected_host == group.host_id %}
