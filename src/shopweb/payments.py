@@ -91,20 +91,11 @@ def available_methods(settings: dict[str, str], user: dict | None = None) -> lis
     if settings.get("yookassa_enabled") == "1" and settings.get("yookassa_shop_id") and settings.get("yookassa_secret_key"):
         methods.append(
             {
-                "id": "yookassa_sbp",
-                "name": "СБП по QR-коду",
-                "description": "Отсканируйте QR в приложении банка",
-                "icon": "qr",
-                "badge": "Оплата на сайте",
-            }
-        )
-        methods.append(
-            {
                 "id": "yookassa",
-                "name": "Страница ЮKassa",
-                "description": "Карта, СБП или кошелёк на сайте ЮKassa",
-                "icon": "external",
-                "badge": "",
+                "name": "Карта или СБП",
+                "description": "ЮKassa: МИР, Visa, Mastercard, СБП",
+                "icon": "card",
+                "badge": "Популярно",
             }
         )
     if settings.get("cryptobot_enabled") == "1" and settings.get("cryptobot_token"):

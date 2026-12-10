@@ -48,6 +48,8 @@ def test_providers_require_credentials():
     )
     methods = [m["id"] for m in payments.available_methods(settings)]
     assert "yookassa" in methods
+    assert "yookassa_sbp" not in methods
+    assert "yookassa_embedded" not in methods
     assert "cryptobot" in methods
 
 
