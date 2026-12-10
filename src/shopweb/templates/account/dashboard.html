@@ -12,11 +12,6 @@
         <h1>Привет, {{ user.username or user.name or user.email.split('@')[0] }}!</h1>
         <p>Здесь всё для управления подпиской и оплатой.</p>
       </div>
-      <div class="account-balance">
-        <span>Баланс</span>
-        <strong>{{ user.balance|money }}</strong>
-        <a href="{{ url_for('account.balance') }}">Пополнить {{ icon('plus', 14) }}</a>
-      </div>
     </div>
 
     {% include "account/_nav.html" %}

@@ -10,6 +10,13 @@ from shopweb import db
 from shopweb.utils import subscription_code
 
 
+def test_account_dashboard_has_no_duplicate_balance_card(app, client):
+    register(client, "balanceheader@test.local")
+    html = client.get("/account/").get_data(as_text=True)
+    assert 'class="account-balance"' not in html
+    assert 'class="balance-chip"' in html
+
+
 def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     register(client, "plansadmin@test.local")
     host_id, _plan_id = host_with_plan
