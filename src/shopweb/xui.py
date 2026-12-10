@@ -169,7 +169,7 @@ def _client_payload(
         "subId": sub_token,
         "totalGB": int(existing.get("totalGB") or 0),
         "expiryTime": int(expiry_ms),
-        "tgId": str(existing.get("tgId") or ""),
+        "tgId": int(existing.get("tgId") or 0),
         "limitIp": int(existing.get("limitIp") or 0),
         "enable": True,
         "flow": existing.get("flow") or flow or "",
