@@ -89,6 +89,27 @@ sudo bash install.sh
 5. сгенерирует `.env` с секретным ключом;
 6. запустит сайт и проверит `/healthz`.
 
+По умолчанию сайт публикуется в корне домена. На вопрос
+«Разместить сайт в подкаталоге /shop?» можно ответить `y`, тогда сайт
+будет доступен по адресу `https://domain/shop/`.
+
+Для неинтерактивной установки с указанием подпути:
+
+```bash
+sudo DOMAIN=vpn.example.com BASE_PATH=/shop \
+  [email protected] ENABLE_SSL=yes bash install.sh
+```
+
+Без `/shop`:
+
+```bash
+sudo DOMAIN=vpn.example.com \
+  [email protected] ENABLE_SSL=yes bash install.sh
+```
+
+Важно: при публикации в `/shop` адреса вебхуков тоже получают префикс:
+`https://domain/shop/webhooks/yookassa` и т.д.
+
 Неинтерактивный вариант:
 
 ```bash
@@ -209,6 +230,8 @@ docker compose cp shop:/data/backup.db ./shop-backup.db
 ## Платёжные системы
 
 Все вебхуки работают по адресу `https://<домен>/webhooks/<провайдер>`.
+Если сайт опубликован в `/shop`, префикс входит в адрес:
+`https://<домен>/shop/webhooks/<провайдер>`.
 Публичный адрес сайта (`SHOP_PUBLIC_URL`) должен быть корректным, иначе
 return-URL и подписи могут не совпасть.
 
