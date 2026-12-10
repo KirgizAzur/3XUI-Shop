@@ -1,5 +1,7 @@
 # 3XUI Shop — сайт продажи VPN-подписок
 
+[![tests](https://github.com/KirgizAzur/3XUI-Shop/actions/workflows/tests.yml/badge.svg)](https://github.com/KirgizAzur/3XUI-Shop/actions/workflows/tests.yml)
+
 **Полноценный сайт для продажи подписок 3x-ui** без Telegram: регистрация, выбор
 тарифа, оплата, автоматическая выдача ключа, личный кабинет и админ-панель в одном
 приложении.
