@@ -22,7 +22,7 @@ def test_day_plan_price_is_shown_per_duration(app, client):
     host_id = db.create_host("Day price host", "https://panel.test", "token", "1")
     db.create_plan(host_id, "7 дней", 1, 20, duration_value=7, duration_unit="day")
     html = client.get("/tariffs").get_data(as_text=True)
-    assert "20 ₽ / 7 дн." in html
+    assert "20 ₽ / 7 дн" in html
 
 
 def test_featured_plan_is_chosen_manually(app, client):

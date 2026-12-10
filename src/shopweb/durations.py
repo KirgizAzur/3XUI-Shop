@@ -17,7 +17,7 @@ UNIT_LABELS = {
 
 UNIT_SHORT = {
     "hour": "ч",
-    "day": "дн.",
+    "day": "дн",
     "month": "мес.",
     "year": "г.",
 }

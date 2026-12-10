@@ -54,4 +54,4 @@ def test_combine_durations_same_unit():
 
 
 def test_duration_short():
-    assert duration_short(2, "day") == "2 дн."
+    assert duration_short(2, "day") == "2 дн"
