@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Тарифы{% endblock %}
 {% block page_title %}Тарифы{% endblock %}
@@ -13,7 +13,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="field"><span>Сервер</span>
         <select class="input" name="host_id" required>
-          {% for host in hosts %}<option value="{{ host.id }}">{{ host.flag }} {{ host.name }}</option>{% endfor %}
+          {% for host in hosts %}<option value="{{ host.id }}">{{ host.name }}</option>{% endfor %}
         </select>
       </label>
       <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Например: 1 месяц"></label>
@@ -38,7 +38,7 @@
       {% for plan in plans %}
         <details class="plan-admin-item">
           <summary>
-            <span class="host-flag">{{ plan.flag }}</span>
+            <span class="host-flag">{{ flags(plan.flag, 18) }}</span>
             <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {{ plan.months }} мес.</small></span>
             <span class="plan-admin-price">{{ plan.price|money }}{% if plan.old_price %} <s>{{ plan.old_price|money }}</s>{% endif %}</span>
             <span class="badge badge-{{ 'success' if plan.is_active else 'muted' }}">{{ 'Активен' if plan.is_active else 'Выключен' }}</span>
@@ -48,7 +48,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label class="field"><span>Сервер</span>
               <select class="input" name="host_id">
-                {% for host in hosts %}<option value="{{ host.id }}" {{ 'selected' if host.id == plan.host_id }}>{{ host.flag }} {{ host.name }}</option>{% endfor %}
+                {% for host in hosts %}<option value="{{ host.id }}" {{ 'selected' if host.id == plan.host_id }}>{{ host.name }}</option>{% endfor %}
               </select>
             </label>
             <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required></label>

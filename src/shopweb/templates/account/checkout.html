@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Оформление — {{ plan.name }} — {{ brand_name }}{% endblock %}
 
@@ -70,7 +70,7 @@
       <aside class="checkout-summary">
         <div class="card summary-card">
           <div class="summary-head">
-            <span class="host-flag">{{ plan.flag }}</span>
+            <span class="host-flag">{{ flags(plan.flag, 18) }}</span>
             <div><strong>{{ plan.name }}</strong><span>{{ plan.host_name }}</span></div>
           </div>
           <div class="summary-plan">

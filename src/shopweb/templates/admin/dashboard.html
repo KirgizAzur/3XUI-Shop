@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Обзор{% endblock %}
 {% block page_title %}Обзор{% endblock %}
@@ -124,7 +124,7 @@
       <div class="server-list">
         {% for host in hosts %}
           <a class="server-row" href="{{ url_for('admin.host_edit', host_id=host.id) }}">
-            <span class="host-flag">{{ host.flag }}</span>
+            <span class="host-flag">{{ flags(host.flag, 18) }}</span>
             <span><strong>{{ host.name }}</strong><small>{{ host.server_label or host.panel_url }}</small></span>
             <span class="badge badge-{{ 'success' if host.is_active else 'muted' }}">{{ 'Онлайн' if host.is_active else 'Выкл.' }}</span>
           </a>

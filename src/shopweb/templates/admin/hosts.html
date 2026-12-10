@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Серверы{% endblock %}
 {% block page_title %}Серверы{% endblock %}
@@ -14,7 +14,7 @@
     {% for host in hosts %}
       <div class="panel host-admin-card" data-host-card="{{ host.id }}">
         <div class="host-admin-head">
-          <span class="host-flag big">{{ host.flag }}</span>
+          <span class="host-flag big">{{ flags(host.flag, 22) }}</span>
           <div class="host-admin-title">
             <strong>{{ host.name }}</strong>
             <span>{{ host.server_label or 'Без описания локации' }}</span>

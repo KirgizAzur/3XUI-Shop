@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card %}
 
 {% block title %}Тарифы — {{ brand_name }}{% endblock %}
@@ -26,23 +26,21 @@
 <section class="section section-tight">
   <div class="container">
     {% if groups %}
-      {% if groups|length > 1 %}
-        <div class="filter-row">
-          <a data-pjax class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
-          {% for group in groups %}
-            <a data-pjax class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
-               href="{{ url_for('public.tariffs', host=group.host_id) }}">
-              {{ group.host_name }}
-            </a>
-          {% endfor %}
-        </div>
-      {% endif %}
+      <div class="filter-row">
+        <a data-pjax class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
+        {% for group in groups %}
+          <a data-pjax class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
+             href="{{ url_for('public.tariffs', host=group.host_id) }}">
+            {{ flags(group.flag, 15) }} {{ group.host_name }}
+          </a>
+        {% endfor %}
+      </div>
 
       {% for group in groups %}
         {% if not selected_host or selected_host == group.host_id %}
           <div class="host-group">
             <div class="host-head">
-              <span class="host-flag">{{ group.flag }}</span>
+              <span class="host-flag">{{ flags(group.flag, 18) }}</span>
               <div>
                 <strong>{{ group.host_name }}</strong>
                 <span>{{ group.server_label or 'Высокоскоростной сервер' }}</span>

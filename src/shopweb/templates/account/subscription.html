@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Подписка {{ key.host_name }} — {{ brand_name }}{% endblock %}
 
@@ -10,7 +10,7 @@
     <div class="account-top">
       <div>
         <div class="key-title-row">
-          <span class="host-flag big">{{ key.flag }}</span>
+          <span class="host-flag big">{{ flags(key.flag, 22) }}</span>
           <div>
             <h1>{{ key.host_name }}</h1>
             <p>{{ key.server_label or 'VPN-сервер' }} · {{ key.email }}</p>

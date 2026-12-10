@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Личный кабинет — {{ brand_name }}{% endblock %}
 
@@ -65,7 +65,7 @@
           <div class="card subscription-hero">
             <div class="sub-hero-head">
               <div class="sub-hero-title">
-                <span class="host-flag big">{{ nearest.flag }}</span>
+                <span class="host-flag big">{{ flags(nearest.flag, 22) }}</span>
                 <div>
                   <span class="sub-label">Ваша подписка</span>
                   <h2>{{ nearest.host_name }}</h2>

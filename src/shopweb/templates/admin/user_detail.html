@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 {% from "macros/ui.html" import pager %}
 
 {% block title %}{{ target.username or target.email }}{% endblock %}
@@ -71,7 +71,7 @@
         <tbody>
           {% for key in keys %}
             <tr>
-              <td>{{ key.flag }} {{ key.host_name }}</td>
+              <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td>{{ key.expiry_at|dt }}</td>
               <td>{{ key.days_left }} дн.</td>

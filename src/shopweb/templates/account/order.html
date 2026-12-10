@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Заказ {{ order.public_id }} — {{ brand_name }}{% endblock %}
 
@@ -41,7 +41,7 @@
           <div class="card success-card">
             <div class="card-head"><h3>{{ icon('key', 18) }} Ваша подписка готова</h3></div>
             <div class="success-key">
-              <span class="host-flag big">{{ key.flag }}</span>
+              <span class="host-flag big">{{ flags(key.flag, 22) }}</span>
               <div>
                 <strong>{{ key.host_name }}</strong>
                 <span>Действует до {{ key.expiry_at|dt }}</span>

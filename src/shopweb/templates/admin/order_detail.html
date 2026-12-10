@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Заказ {{ order.public_id }}{% endblock %}
 {% block page_title %}Заказ {{ order.public_id }}{% endblock %}
@@ -74,7 +74,7 @@
   <div class="panel">
     <div class="panel-head"><h3>{{ icon('key', 18) }} Выданная подписка</h3></div>
     <div class="success-key">
-      <span class="host-flag big">{{ key.flag }}</span>
+      <span class="host-flag big">{{ flags(key.flag, 22) }}</span>
       <div><strong>{{ key.host_name }}</strong><span class="mono small">{{ key.email }}</span><span>до {{ key.expiry_at|dt }}</span></div>
       <a class="btn btn-soft" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 15) }} Открыть</a>
     </div>

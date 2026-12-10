@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 {% from "macros/ui.html" import pager %}
 
 {% block title %}Подписки{% endblock %}
@@ -24,7 +24,7 @@
         <tbody>
           {% for key in keys %}
             <tr>
-              <td>{{ key.flag }} {{ key.host_name }}</td>
+              <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td><a href="{{ url_for('admin.user_detail', user_id=key.user_id) }}">{{ key.user_email }}</a></td>
               <td>{{ key.expiry_at|dt }}</td>

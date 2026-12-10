@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 
 {% block title %}Мои подписки — {{ brand_name }}{% endblock %}
 
@@ -22,7 +22,7 @@
         {% for key in keys %}
           <article class="key-card {{ 'is-expired' if not key.is_active }}">
             <div class="key-card-head">
-              <span class="host-flag">{{ key.flag }}</span>
+              <span class="host-flag">{{ flags(key.flag, 18) }}</span>
               <div class="key-card-title">
                 <strong>{{ key.host_name }}</strong>
                 <span>{{ key.server_label or 'VPN-сервер' }}</span>

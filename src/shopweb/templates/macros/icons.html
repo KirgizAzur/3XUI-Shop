@@ -105,3 +105,34 @@
   {%- endif -%}
 </svg>
 {%- endmacro %}
+
+{# Флаги рисуем SVG: Windows не отображает эмодзи-флаги и заменяет их буквами. #}
+{% macro flag_svg(code, size=20) -%}
+  {%- set c = (code or '').strip()|upper -%}
+  {%- if c == 'DE' -%}
+    <svg class="flag-icon" width="{{ size }}" height="{{ (size * 2 / 3)|round|int }}" viewBox="0 0 24 16" aria-hidden="true" focusable="false">
+      <rect width="24" height="16" rx="2" fill="#151515"/>
+      <rect y="5.34" width="24" height="5.33" fill="#DD0000"/>
+      <rect y="10.67" width="24" height="5.33" fill="#FFCE00"/>
+      <rect x=".5" y=".5" width="23" height="15" rx="1.5" fill="none" stroke="rgba(255,255,255,.18)"/>
+    </svg>
+  {%- elif c == 'NL' -%}
+    <svg class="flag-icon" width="{{ size }}" height="{{ (size * 2 / 3)|round|int }}" viewBox="0 0 24 16" aria-hidden="true" focusable="false">
+      <rect width="24" height="16" rx="2" fill="#AE1C28"/>
+      <rect y="5.34" width="24" height="5.33" fill="#F7F7F7"/>
+      <rect y="10.67" width="24" height="5.33" fill="#21468B"/>
+      <rect x=".5" y=".5" width="23" height="15" rx="1.5" fill="none" stroke="rgba(255,255,255,.18)"/>
+    </svg>
+  {%- else -%}
+    <span class="flag-fallback">{{ code }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro flags(value, size=20) -%}
+  {%- set codes = (value or '').split(',') -%}
+  <span class="flag-stack{{ ' is-double' if codes|length > 1 }}">
+    {%- for code in codes if code.strip() -%}
+      {{ flag_svg(code.strip(), size) }}
+    {%- endfor -%}
+  </span>
+{%- endmacro %}

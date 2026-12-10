@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card %}
 
 {% block title %}{{ brand_name }} — VPN-подписки с оплатой на сайте{% endblock %}
@@ -40,7 +40,7 @@
           </div>
         </div>
         <div class="cc-server">
-          <div class="cc-flag">🇳🇱</div>
+          <div class="cc-flag">{{ flags('NL', 22) }}</div>
           <div class="cc-server-info">
             <strong>Amsterdam · NL</strong>
             <span>12 мс · загрузка 940 Мбит/с</span>
@@ -90,7 +90,7 @@
       {% for group in groups %}
         <div class="host-group">
           <div class="host-head">
-            <span class="host-flag">{{ group.flag }}</span>
+            <span class="host-flag">{{ flags(group.flag, 18) }}</span>
             <div>
               <strong>{{ group.host_name }}</strong>
               <span>{{ group.server_label or 'Высокоскоростной сервер' }}</span>
