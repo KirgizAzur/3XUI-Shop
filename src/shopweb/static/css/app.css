@@ -410,8 +410,7 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .plan-features .icon { color: var(--success); margin-top: 2px; }
 .plan-cta { margin-top: auto; }
 .plan-note { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 10px; font-size: 10.5px; color: var(--muted); }
-.tariff-foot { display: flex; align-items: center; gap: 10px; padding: 15px 18px; border-radius: 12px; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 12.5px; }
-.tariff-foot .icon { color: var(--accent); flex: none; }
+
 
 /* ---------- Features / steps ---------- */
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }

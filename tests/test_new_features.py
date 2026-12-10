@@ -234,6 +234,13 @@ def test_homepage_has_action_buttons_without_trust_badges(app, client):
     assert "Выдача за секунды" not in html
 
 
+def test_tariffs_have_no_payment_footnote(app, client):
+    for path in ("/tariffs", "/"):
+        html = client.get(path).get_data(as_text=True)
+        assert "Оплата картой, СБП, криптовалютой" not in html
+        assert "Цены указаны в рублях" not in html
+
+
 def test_tariffs_have_no_header_nav_and_trust_badges(app, client):
     html = client.get("/tariffs").get_data(as_text=True)
     assert 'class="main-nav"' not in html
