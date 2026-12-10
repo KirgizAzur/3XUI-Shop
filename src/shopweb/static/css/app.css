@@ -1086,10 +1086,10 @@ main.site-main, .admin-content { transition: opacity .15s ease; }
 
   /* Админ-шапка на телефоне */
   .admin-topbar { flex-wrap: wrap; padding: 14px 16px; gap: 10px; }
-  .admin-topbar-title { flex: 1 1 calc(100% - 52px); }
+  .admin-topbar-title { flex: 1 1 140px; }
   .admin-topbar-title h1 { font-size: 18px; }
-  .admin-topbar-actions { flex: 1 1 100%; flex-wrap: wrap; }
-  .admin-topbar-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .admin-topbar-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+  .admin-topbar-actions .btn { flex: 0 1 auto; justify-content: center; }
   .admin-content { padding: 16px 14px 40px; gap: 14px; }
   .settings-tabs { flex-wrap: wrap; overflow: visible; }
   .settings-tabs a { flex: 1 1 calc(50% - 6px); justify-content: center; }

@@ -118,6 +118,8 @@ def create_app() -> Flask:
         )
         if request.path.startswith(("/account", "/admin")):
             response.headers.setdefault("Cache-Control", "no-store")
+        if response.mimetype == "text/html":
+            response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.context_processor
