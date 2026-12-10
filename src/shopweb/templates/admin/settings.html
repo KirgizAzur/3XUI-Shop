@@ -7,10 +7,10 @@
 
 {% block content %}
 <div class="settings-tabs">
-  <a class="{{ 'is-active' if tab == 'general' }}" href="{{ url_for('admin.settings', tab='general') }}">{{ icon('settings', 16) }} Общие</a>
-  <a class="{{ 'is-active' if tab == 'payments' }}" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('card', 16) }} Платежи</a>
-  <a class="{{ 'is-active' if tab == 'content' }}" href="{{ url_for('admin.settings', tab='content') }}">{{ icon('edit', 16) }} Контент</a>
-  <a class="{{ 'is-active' if tab == 'referral' }}" href="{{ url_for('admin.settings', tab='referral') }}">{{ icon('gift', 16) }} Рефералы</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'general' }}" href="{{ url_for('admin.settings', tab='general') }}">{{ icon('settings', 16) }} Общие</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'payments' }}" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('card', 16) }} Платежи</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'content' }}" href="{{ url_for('admin.settings', tab='content') }}">{{ icon('edit', 16) }} Контент</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'referral' }}" href="{{ url_for('admin.settings', tab='referral') }}">{{ icon('gift', 16) }} Рефералы</a>
 </div>
 
 {% if tab == 'general' %}

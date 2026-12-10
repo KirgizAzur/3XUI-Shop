@@ -21,7 +21,7 @@
     <nav class="admin-nav">
       <span class="admin-nav-label">Управление</span>
       {% for item in nav %}
-        <a class="admin-nav-link {{ 'is-active' if active == item.endpoint }}" href="{{ url_for(item.endpoint) }}">
+        <a data-pjax class="admin-nav-link {{ 'is-active' if active == item.endpoint }}" href="{{ url_for(item.endpoint) }}">
           {{ icon(item.icon, 18) }} <span>{{ item.label }}</span>
           {% if item.endpoint == 'admin.orders' and stats is defined and stats.pending_orders %}
             <span class="nav-count">{{ stats.pending_orders }}</span>

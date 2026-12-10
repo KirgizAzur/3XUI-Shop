@@ -234,13 +234,19 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  let orderPollTimer = null;
+
   function initOrderPoll() {
+    if (orderPollTimer) {
+      clearInterval(orderPollTimer);
+      orderPollTimer = null;
+    }
     const holder = $("[data-order-poll]");
     if (!holder) return;
     const url = holder.dataset.statusUrl;
     if (!url) return;
     let attempts = 0;
-    const timer = setInterval(async () => {
+    orderPollTimer = setInterval(async () => {
       attempts++;
       if (attempts > 180 || document.hidden) return;
       try {
@@ -248,11 +254,13 @@
         if (!response.ok) return;
         const data = await response.json();
         if (data.completed) {
-          clearInterval(timer);
+          clearInterval(orderPollTimer);
+          orderPollTimer = null;
           showToast("Оплата получена! Подписка выдана.", "success");
           setTimeout(() => window.location.reload(), 700);
         } else if (data.status === "failed") {
-          clearInterval(timer);
+          clearInterval(orderPollTimer);
+          orderPollTimer = null;
           showToast(data.error || "Не удалось выдать подписку. Мы уже разбираемся.", "danger");
           setTimeout(() => window.location.reload(), 900);
         }
@@ -349,6 +357,19 @@
     });
   }
 
+  function initTables() {
+    $$(".data-table").forEach((table) => {
+      const headers = $$("thead th", table).map((cell) => (cell.textContent || "").trim());
+      $$("tbody tr", table).forEach((row) => {
+        Array.from(row.children).forEach((cell, index) => {
+          if (!cell.hasAttribute("data-label")) {
+            cell.setAttribute("data-label", headers[index] || "");
+          }
+        });
+      });
+    });
+  }
+
   function initReveal() {
     if (!("IntersectionObserver" in window)) return;
     const observer = new IntersectionObserver((entries) => {
@@ -362,8 +383,7 @@
     $$(".reveal").forEach((el) => observer.observe(el));
   }
 
-  onReady(() => {
-    initHeader();
+  function initContent() {
     initToasts();
     initCopy();
     initPassword();
@@ -372,6 +392,99 @@
     initHostTests();
     initOrderPoll();
     initCharts();
+    initTables();
     initReveal();
+  }
+
+  function syncAdminNav() {
+    const path = window.location.pathname.replace(/\/$/, "");
+    $$(".admin-nav-link[data-pjax]").forEach((link) => {
+      const linkPath = new URL(link.href, window.location.href).pathname.replace(/\/$/, "");
+      const active = linkPath.endsWith("/admin")
+        ? path === linkPath
+        : path === linkPath || path.startsWith(linkPath + "/");
+      link.classList.toggle("is-active", active);
+    });
+  }
+
+  function initPjax() {
+    const content = $(".admin-content") || $("main.site-main");
+    if (!content) return;
+    const isAdmin = content.classList.contains("admin-content");
+    const selector = isAdmin ? ".admin-content" : "main.site-main";
+    const progress = document.createElement("div");
+    progress.className = "pjax-progress";
+    document.body.appendChild(progress);
+    let loading = false;
+
+    const setLoading = (active) => {
+      loading = active;
+      progress.classList.toggle("is-active", active);
+      content.classList.toggle("is-pjax-loading", active);
+    };
+
+    async function navigate(url, push) {
+      if (loading) return;
+      setLoading(true);
+      try {
+        const response = await fetch(url, {
+          headers: { "X-PJAX": "1", Accept: "text/html" },
+          credentials: "same-origin",
+        });
+        if (!response.ok || response.redirected) {
+          window.location.href = response.url || url;
+          return;
+        }
+        const html = await response.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const replacement = doc.querySelector(selector);
+        if (!replacement) {
+          window.location.href = url;
+          return;
+        }
+        content.innerHTML = replacement.innerHTML;
+        document.title = doc.title || document.title;
+        if (push) window.history.pushState({ pjax: true }, "", url);
+        if (isAdmin) {
+          const newTitle = doc.querySelector(".admin-topbar-title");
+          const oldTitle = $(".admin-topbar-title");
+          if (newTitle && oldTitle) oldTitle.innerHTML = newTitle.innerHTML;
+          const newActions = doc.querySelector(".admin-topbar-actions");
+          const oldActions = $(".admin-topbar-actions");
+          if (newActions && oldActions) oldActions.innerHTML = newActions.innerHTML;
+          syncAdminNav();
+        }
+        initContent();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      } catch (error) {
+        window.location.href = url;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest("a[data-pjax]");
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) {
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      navigate(url.href, true);
+    });
+
+    window.addEventListener("popstate", () => {
+      navigate(window.location.href, false);
+    });
+  }
+
+  onReady(() => {
+    initHeader();
+    initPjax();
+    initContent();
   });
 })();
