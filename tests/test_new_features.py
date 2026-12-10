@@ -10,6 +10,14 @@ from shopweb import db
 from shopweb.utils import subscription_code
 
 
+def test_only_one_featured_plan_per_host(app):
+    host_id = db.create_host("Feature host", "https://panel.test", "token", "1")
+    first = db.create_plan(host_id, "Первый", 1, 20, is_featured=1)
+    second = db.create_plan(host_id, "Второй", 1, 30, is_featured=1)
+    assert db.get_plan(first)["is_featured"] == 0
+    assert db.get_plan(second)["is_featured"] == 1
+
+
 def test_featured_plan_is_chosen_manually(app, client):
     register(client, "featured@test.local")
     host_id = db.create_host("Featured host", "https://panel.test", "token", "1")

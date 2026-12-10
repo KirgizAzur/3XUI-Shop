@@ -1024,7 +1024,12 @@ def create_plan(
         DEFAULT_DURATION_UNIT if duration_value is None else duration_unit,
     )
     months_compat = max(1, round(duration_to_months(value, unit)))
+    featured = 1 if is_featured else 0
     with connect() as conn:
+        if featured:
+            conn.execute(
+                "UPDATE plans SET is_featured = 0 WHERE host_id = ?", (int(host_id),)
+            )
         cur = conn.execute(
             """
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
@@ -1039,7 +1044,7 @@ def create_plan(
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
-                1 if start_on_first_use else 0, 1 if is_featured else 0, utcnow(),
+                1 if start_on_first_use else 0, featured, utcnow(),
             ),
         )
         return int(cur.lastrowid)
@@ -1083,6 +1088,13 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
         updates["is_featured"] = 1 if updates["is_featured"] else 0
     sets = ", ".join(f"{key} = ?" for key in updates)
     with connect() as conn:
+        if updates.get("is_featured"):
+            current = get_plan(plan_id) or {}
+            host_id = int(updates.get("host_id") or current.get("host_id") or 0)
+            conn.execute(
+                "UPDATE plans SET is_featured = 0 WHERE host_id = ? AND id <> ?",
+                (host_id, plan_id),
+            )
         cur = conn.execute(f"UPDATE plans SET {sets} WHERE id = ?", [*updates.values(), plan_id])
         return cur.rowcount > 0
 
