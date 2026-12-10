@@ -18,7 +18,7 @@
   </div>
   <div class="plan-per-month">
     {% if plan.discount_percent %}<span class="save">{{ '−' ~ plan.discount_percent ~ '%' }}</span>{% endif %}
-    {% if plan.duration_unit in ['month', 'year'] %}{{ plan.per_month|money }} / мес{% else %}за {{ plan.duration_value|duration(plan.duration_unit) }}{% endif %}
+    {% if plan.duration_unit in ['month', 'year'] %}{{ plan.per_month|money }} / мес{% else %}{{ plan.price|money }} / {{ plan.duration_value|duration_short(plan.duration_unit) }}{% endif %}
   </div>
   <div class="plan-limits">
     <span>{{ icon('users', 13) }}

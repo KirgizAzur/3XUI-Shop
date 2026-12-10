@@ -11,7 +11,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import auth, config, db
-from .durations import duration_label
+from .durations import duration_label, duration_short
 from .utils import (
     fmt_date,
     fmt_dt,
@@ -198,6 +198,10 @@ def create_app() -> Flask:
     @app.template_filter("duration")
     def _duration(value, unit="month"):
         return duration_label(value, unit)
+
+    @app.template_filter("duration_short")
+    def _duration_short(value, unit="month"):
+        return duration_short(value, unit)
 
     @app.template_filter("method")
     def _method(value):
