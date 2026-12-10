@@ -25,6 +25,10 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Старт после первого использования" in html
     assert "100 ГБ" in html
 
+    dashboard = client.get("/admin/")
+    assert dashboard.status_code == 200
+    assert "Импорт" in dashboard.get_data(as_text=True)
+
 
 def test_subscription_code_format():
     assert subscription_code("c3ab5b62cb24b427369f1856", 1) == "KZ-C3AB5B"

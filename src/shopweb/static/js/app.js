@@ -181,6 +181,16 @@
     });
   }
 
+  function initFileImports() {
+    $$(".backup-import input[type='file']").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (!input.files || !input.files.length) return;
+        const form = input.closest("form");
+        if (form) form.requestSubmit();
+      });
+    });
+  }
+
   function initAmountPresets() {
     $$("[data-topup-amount]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -396,6 +406,7 @@
     initCopy();
     initPassword();
     initConfirm();
+    initFileImports();
     initAmountPresets();
     initHostTests();
     initOrderPoll();

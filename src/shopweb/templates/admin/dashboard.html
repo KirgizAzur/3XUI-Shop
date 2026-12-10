@@ -83,12 +83,12 @@
     </div>
     <div class="panel-foot backup-actions">
       <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.backup') }}">{{ icon('download', 15) }} Скачать бэкап базы</a>
-      <form method="post" action="{{ url_for('admin.restore') }}" enctype="multipart/form-data" class="backup-upload" data-confirm="Восстановить базу из файла? Текущая база будет заменена, все сессии завершатся.">
+      <form method="post" action="{{ url_for('admin.restore') }}" enctype="multipart/form-data" class="backup-import" data-confirm="Импортировать базу из файла? Текущая база будет заменена, все сессии завершатся.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input class="input" type="file" name="database" accept=".db,.sqlite,.sqlite3" required>
-        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('download', 15) }} Загрузить и восстановить</button>
+        <input class="file-input-hidden" id="database-import" type="file" name="database" accept=".db,.sqlite,.sqlite3">
+        <label class="btn btn-ghost btn-sm" for="database-import">{{ icon('upload', 15) }} Импорт</label>
+        <span class="field-hint">Перед заменой автоматически создаётся резервная копия текущей базы.</span>
       </form>
-      <span class="field-hint">Перед заменой автоматически создаётся резервная копия текущей базы.</span>
     </div>
   </div>
 </div>

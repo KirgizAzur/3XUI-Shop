@@ -834,7 +834,7 @@ def restore():
         return redirect(url_for("admin.dashboard"))
     filename = upload.filename.lower()
     if not filename.endswith((".db", ".sqlite", ".sqlite3")):
-        flash("Можно загрузить только файл .db, .sqlite или .sqlite3", "danger")
+        flash("Можно импортировать только файл .db, .sqlite или .sqlite3", "danger")
         return redirect(url_for("admin.dashboard"))
 
     fd, temp_name = tempfile.mkstemp(suffix=".db")
@@ -846,14 +846,14 @@ def restore():
         backup_path = db.restore_database_file(temp_path)
         db.init_db()
     except ValueError as exc:
-        flash(f"База не загружена: {exc}", "danger")
+        flash(f"База не импортирована: {exc}", "danger")
     except Exception:
-        logger.exception("Не удалось восстановить базу данных")
-        flash("Не удалось восстановить базу. Текущая база не изменена.", "danger")
+        logger.exception("Не удалось импортировать базу данных")
+        flash("Не удалось импортировать базу. Текущая база не изменена.", "danger")
     else:
         auth.logout_user()
         flash(
-            "База восстановлена. Войдите заново. "
+            "База импортирована. Войдите заново. "
             f"Резервная копия: {backup_path.name}",
             "success",
         )
