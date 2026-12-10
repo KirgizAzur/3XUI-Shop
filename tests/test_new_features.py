@@ -62,6 +62,14 @@ def test_order_sbp_qr_page(app, client):
     assert image.mimetype == "image/png"
 
 
+def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_with_plan):
+    response = client.get("/tariffs")
+    html = response.get_data(as_text=True)
+    assert "Без лимита устройств" in html
+    assert "Без лимита трафика" in html
+    assert "Старт после покупки" in html
+
+
 def test_admin_creates_plan_with_custom_duration(app, client, host_with_plan):
     register(client, "durationadmin@test.local")
     host_id, _plan_id = host_with_plan

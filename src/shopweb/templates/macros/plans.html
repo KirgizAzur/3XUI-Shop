@@ -20,13 +20,18 @@
     {% if plan.discount_percent %}<span class="save">{{ '−' ~ plan.discount_percent ~ '%' }}</span>{% endif %}
     {% if plan.duration_unit in ['month', 'year'] %}{{ plan.per_month|money }} / мес{% else %}за {{ plan.duration_value|duration(plan.duration_unit) }}{% endif %}
   </div>
-  {% if plan.device_limit or plan.traffic_limit_gb or plan.start_on_first_use %}
-    <div class="plan-limits">
-      {% if plan.device_limit %}<span>{{ icon('users', 13) }} До {{ plan.device_limit }} устройств</span>{% endif %}
-      {% if plan.traffic_limit_gb %}<span>{{ icon('globe', 13) }} {{ plan.traffic_limit_gb }} ГБ трафика</span>{% endif %}
-      {% if plan.start_on_first_use %}<span>{{ icon('clock', 13) }} Старт после подключения</span>{% endif %}
-    </div>
-  {% endif %}
+  <div class="plan-limits">
+    <span>{{ icon('users', 13) }}
+      {% if plan.device_limit %}До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}
+      {% else %}Без лимита устройств{% endif %}
+    </span>
+    <span>{{ icon('globe', 13) }}
+      {% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ трафика{% else %}Без лимита трафика{% endif %}
+    </span>
+    <span>{{ icon('clock', 13) }}
+      {% if plan.start_on_first_use %}Старт после первого подключения{% else %}Старт после покупки{% endif %}
+    </span>
+  </div>
   <ul class="plan-features">
     {% set feature_list = plan.features|features %}
     {% if feature_list %}

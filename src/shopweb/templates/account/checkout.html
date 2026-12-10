@@ -76,9 +76,9 @@
           <div class="summary-plan">
             <div><span>Срок</span><strong>{{ plan.duration_value|duration(plan.duration_unit) }}</strong></div>
             <div><span>Сервер</span><strong>{{ plan.host_name }}</strong></div>
-            {% if plan.device_limit %}<div><span>Устройств</span><strong>До {{ plan.device_limit }}</strong></div>{% endif %}
-            {% if plan.traffic_limit_gb %}<div><span>Трафик</span><strong>{{ plan.traffic_limit_gb }} ГБ</strong></div>{% endif %}
-            {% if plan.start_on_first_use %}<div><span>Старт</span><strong>После подключения</strong></div>{% endif %}
+            <div><span>Устройств</span><strong>{% if plan.device_limit %}До {{ plan.device_limit }}{% else %}Без лимита{% endif %}</strong></div>
+            <div><span>Трафик</span><strong>{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Без лимита{% endif %}</strong></div>
+            <div><span>Старт</span><strong>{{ 'После подключения' if plan.start_on_first_use else 'После покупки' }}</strong></div>
             {% if key %}
               <div><span>Продление</span><strong>до {{ key.expiry_at|dt }}</strong></div>
             {% endif %}
