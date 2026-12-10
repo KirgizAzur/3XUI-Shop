@@ -144,6 +144,22 @@ def dashboard():
     )
 
 
+def _key_usage(key: dict, host: dict) -> tuple[float | None, int | None]:
+    traffic_used_gb = None
+    devices_used = None
+    if key.get("traffic_limit_gb"):
+        try:
+            traffic_used_gb = round(xui.traffic_used(host, key["email"]) / (1024 ** 3), 2)
+        except xui.PanelError:
+            pass
+    if key.get("device_limit"):
+        try:
+            devices_used = xui.device_count(host, key["email"])
+        except xui.PanelError:
+            pass
+    return traffic_used_gb, devices_used
+
+
 @bp.get("/subscriptions")
 @login_required
 def subscriptions():
@@ -153,6 +169,10 @@ def subscriptions():
     for key in keys:
         host = hosts.get(int(key["host_id"])) or {}
         key["link"] = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
+        if key.get("traffic_limit_gb") or key.get("device_limit"):
+            panel_host = db.get_host(int(key["host_id"]))
+            if panel_host:
+                key["traffic_used_gb"], key["devices_used"] = _key_usage(key, panel_host)
     return render_template("account/subscriptions.html", keys=keys, user=user)
 
 
@@ -170,18 +190,7 @@ def subscription(key_id: int):
         plans = []
     else:
         plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
-    traffic_used_gb = None
-    devices_used = None
-    if key.get("traffic_limit_gb"):
-        try:
-            traffic_used_gb = round(xui.traffic_used(host, key["email"]) / (1024 ** 3), 2)
-        except xui.PanelError:
-            pass
-    if key.get("device_limit"):
-        try:
-            devices_used = xui.device_count(host, key["email"])
-        except xui.PanelError:
-            pass
+    traffic_used_gb, devices_used = _key_usage(key, host)
     return render_template(
         "account/subscription.html",
         key=key,

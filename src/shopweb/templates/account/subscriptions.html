@@ -39,6 +39,8 @@
                 <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
                 <div><span>Осталось</span><strong>{{ key.time_left }}</strong></div>
               {% endif %}
+              {% if key.traffic_limit_gb %}<div><span>Трафик</span><strong>{% if key.traffic_used_gb is not none %}{{ '%.2f'|format(key.traffic_used_gb) }}{% else %}—{% endif %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ</strong></div>{% endif %}
+              {% if key.device_limit %}<div><span>Устройств</span><strong>{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}</strong></div>{% endif %}
             </div>
             <div class="progress"><i style="width: {{ key.progress }}%"></i></div>
             <div class="key-link-row">
