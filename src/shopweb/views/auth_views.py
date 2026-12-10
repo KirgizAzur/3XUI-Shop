@@ -22,7 +22,10 @@ def register():
     if db.get_setting("registration_enabled", "1") != "1":
         return render_template("auth/register_closed.html"), 403
 
-    next_url = safe_next(request.values.get("next"), "/account?welcome=1")
+    next_url = safe_next(
+        request.values.get("next"),
+        url_for("account.dashboard", welcome=1),
+    )
     ref_code = (request.values.get("ref") or "").strip()
 
     if request.method == "POST":
@@ -75,7 +78,7 @@ def register():
             flash("Вы зарегистрированы первым — вам выдан доступ администратора.", "success")
             return redirect(url_for("admin.dashboard"))
         flash("Аккаунт создан. Добро пожаловать!", "success")
-        return redirect(safe_next(request.form.get("next"), "/account?welcome=1"))
+        return redirect(safe_next(request.form.get("next"), url_for("account.dashboard", welcome=1)))
 
     return render_template(
         "auth/register.html",
@@ -89,7 +92,7 @@ def register():
 def login():
     if auth.current_user():
         return redirect(url_for("account.dashboard"))
-    next_url = safe_next(request.values.get("next"), "/account")
+    next_url = safe_next(request.values.get("next"), url_for("account.dashboard"))
     if request.args.get("banned"):
         flash("Аккаунт заблокирован. Обратитесь в поддержку.", "danger")
 
@@ -115,9 +118,7 @@ def login():
         auth.login_user(user, remember=remember)
         db.touch_login(int(user["id"]))
         flash("С возвращением!", "success")
-        if user.get("is_admin"):
-            return redirect(safe_next(request.form.get("next"), "/admin"))
-        return redirect(safe_next(request.form.get("next"), "/account"))
+        return redirect(safe_next(request.form.get("next"), url_for("account.dashboard")))
 
     return render_template("auth/login.html", next_url=next_url, email="")
 

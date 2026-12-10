@@ -111,13 +111,19 @@ def is_admin(user: dict | None = None) -> bool:
     return bool(user and user.get("is_admin"))
 
 
+def _next_path() -> str:
+    path = request.full_path if request.method == "GET" else request.path
+    if path.endswith("?"):
+        path = path[:-1]
+    return f"{request.script_root}{path}" if request.script_root else path
+
+
 def login_required(view: Callable):
     @wraps(view)
     def wrapped(*args, **kwargs):
         user = load_user()
         if not user:
-            next_url = request.full_path if request.method == "GET" else request.path
-            return redirect(url_for("auth.login", next=next_url))
+            return redirect(url_for("auth.login", next=_next_path()))
         if user.get("is_banned"):
             logout_user()
             return redirect(url_for("auth.login", banned="1"))
@@ -131,7 +137,7 @@ def admin_required(view: Callable):
     def wrapped(*args, **kwargs):
         user = load_user()
         if not user:
-            return redirect(url_for("auth.login", next=request.path))
+            return redirect(url_for("auth.login", next=_next_path()))
         if not user.get("is_admin"):
             from flask import abort
 

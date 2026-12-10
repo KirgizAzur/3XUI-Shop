@@ -29,6 +29,7 @@ def test_urls_include_forwarded_prefix(app, client):
     )
     assert redirect.status_code == 302
     assert redirect.headers["Location"].startswith("/shop/login")
+    assert "next=/shop/account/" in redirect.headers["Location"]
 
 
 def test_health_with_prefix(app, client):
