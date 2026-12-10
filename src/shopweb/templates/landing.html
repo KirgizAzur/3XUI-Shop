@@ -78,12 +78,19 @@
         <h2>Выберите подходящий срок</h2>
         <p>Один ключ — все серверы и протоколы. Чем дольше срок, тем выгоднее цена.</p>
       </div>
-      <a class="section-link" href="{{ url_for('public.tariffs') }}">Все тарифы {{ icon('arrow-right', 16) }}</a>
     </div>
 
     {% if groups %}
+      <div class="filter-row" data-host-filter>
+        <button class="filter-chip is-active" type="button" data-host-target="all">Все сервера</button>
+        {% for group in groups %}
+          <button class="filter-chip" type="button" data-host-target="{{ group.host_id }}">
+            {{ flags(group.flag, 15) }} {{ group.host_name }}
+          </button>
+        {% endfor %}
+      </div>
       {% for group in groups %}
-        <div class="host-group">
+        <div class="host-group" data-host-group="{{ group.host_id }}">
           <div class="host-head">
             <span class="host-flag">{{ flags(group.flag, 18) }}</span>
             <div>

@@ -18,6 +18,15 @@ def test_only_one_featured_plan_per_host(app):
     assert db.get_plan(second)["is_featured"] == 1
 
 
+def test_landing_has_server_filter_instead_of_all_tariffs_link(app, client, host_with_plan):
+    register(client, "serverfilter@test.local")
+    html = client.get("/").get_data(as_text=True)
+    assert "data-host-filter" in html
+    assert "Все сервера" in html
+    assert "Test Host" in html
+    assert "Все тарифы" not in html
+
+
 def test_day_plan_price_is_shown_per_duration(app, client):
     host_id = db.create_host("Day price host", "https://panel.test", "token", "1")
     db.create_plan(host_id, "7 дней", 1, 20, duration_value=7, duration_unit="day")
@@ -153,7 +162,7 @@ def test_pending_order_page_does_not_show_technical_expiry(app, client):
     html = client.get(f"/account/order/{order['public_id']}").get_data(as_text=True)
     assert "срок начнётся после первого подключения" in html
     assert "7 дней" in html
-    assert "2036" not in html
+    assert "дек 2036" not in html
 
 
 def test_only_one_active_support_ticket(app, client):

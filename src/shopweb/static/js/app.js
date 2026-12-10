@@ -274,6 +274,22 @@
     });
   }
 
+  function initHostFilter() {
+    const filter = $("[data-host-filter]");
+    if (!filter) return;
+    const groups = $$("[data-host-group]");
+    const buttons = $$("[data-host-target]", filter);
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const target = button.dataset.hostTarget;
+        buttons.forEach((item) => item.classList.toggle("is-active", item === button));
+        groups.forEach((group) => {
+          group.hidden = target !== "all" && group.dataset.hostGroup !== target;
+        });
+      });
+    });
+  }
+
   function initAmountPresets() {
     $$("[data-topup-amount]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -491,6 +507,7 @@
     initConfirm();
     initFileImports();
     initYooKassaWidgets();
+    initHostFilter();
     initAmountPresets();
     initHostTests();
     initOrderPoll();
