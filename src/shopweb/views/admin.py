@@ -33,12 +33,16 @@ logger = logging.getLogger(__name__)
 BOOLEAN_SETTINGS = {
     "registration_enabled", "maintenance_mode", "balance_enabled", "manual_enabled",
     "yookassa_enabled", "yookassa_receipts", "cryptobot_enabled", "heleket_enabled",
-    "platega_enabled", "referrals_enabled",
+    "platega_enabled", "referrals_enabled", "telegram_login_enabled",
+    "smtp_tls", "smtp_ssl",
 }
 
 GENERAL_KEYS = [
     "brand_name", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode",
+    "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
+    "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
+    "smtp_tls", "smtp_ssl", "reset_link_ttl_minutes",
 ]
 PAYMENT_KEYS = [
     "balance_enabled", "manual_enabled", "manual_details", "yookassa_enabled",
@@ -48,7 +52,10 @@ PAYMENT_KEYS = [
 ]
 CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text"]
 REFERRAL_KEYS = ["referrals_enabled", "referral_percent"]
-SECRET_KEYS = {"yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key"}
+SECRET_KEYS = {
+    "yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key",
+    "telegram_bot_token", "smtp_password",
+}
 
 
 @bp.before_request
@@ -207,7 +214,7 @@ def user_password(user_id: int):
     else:
         db.update_user(
             user_id, password_hash=auth.hash_password(password),
-            password_changed_at=db.utcnow(),
+            password_changed_at=db.utcnow(), has_password=1,
         )
         db.delete_user_sessions(user_id)
         flash("Пароль изменён, все сессии пользователя завершены", "success")
@@ -701,6 +708,20 @@ def settings():
             except ValueError:
                 percent = 10.0
             values["referral_percent"] = f"{percent:g}"
+        if tab == "general":
+            values["telegram_bot_username"] = (
+                values.get("telegram_bot_username") or ""
+            ).strip().lstrip("@")[:64]
+            domain = values.get("brand_domain") or ""
+            if "://" in domain:
+                domain = domain.split("://", 1)[1]
+            values["brand_domain"] = domain.split("/", 1)[0].strip()
+            for key, default in (("smtp_port", "587"), ("reset_link_ttl_minutes", "60")):
+                try:
+                    number = int(values.get(key) or default)
+                except ValueError:
+                    number = int(default)
+                values[key] = str(max(1, min(65535 if key == "smtp_port" else 1440, number)))
         if tab == "payments":
             raw_rate = (values.get("usdt_rub_rate") or "").strip()
             if raw_rate:
@@ -797,14 +818,19 @@ def backup():
 def export_users():
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT id, email, name, balance, is_admin, is_banned, created_at FROM users ORDER BY id"
+            "SELECT id, email, username, name, telegram_username, balance, "
+            "is_admin, is_banned, created_at FROM users ORDER BY id"
         ).fetchall()
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["id", "email", "name", "balance", "is_admin", "is_banned", "created_at"])
+    writer.writerow([
+        "id", "email", "username", "name", "telegram", "balance",
+        "is_admin", "is_banned", "created_at",
+    ])
     for user in rows:
         writer.writerow([
-            user["id"], user["email"], user["name"] or "", user["balance"] or 0,
+            user["id"], user["email"], user["username"] or "", user["name"] or "",
+            user["telegram_username"] or "", user["balance"] or 0,
             1 if user["is_admin"] else 0, 1 if user["is_banned"] else 0,
             user["created_at"] or "",
         ])

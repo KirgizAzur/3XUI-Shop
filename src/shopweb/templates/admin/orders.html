@@ -31,7 +31,7 @@
           {% for order in orders %}
             <tr>
               <td><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a></td>
-              <td><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><br><span class="muted small">{{ order.user_name or '' }}</span></td>
+              <td><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><br><span class="muted small">{{ order.user_username or order.user_name or '' }}</span></td>
               <td>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}<br><span class="muted small">{{ order.host_name or '' }}</span></td>
               <td>{{ order.total|money }}</td>
               <td>{{ order.payment_method|method }}</td>

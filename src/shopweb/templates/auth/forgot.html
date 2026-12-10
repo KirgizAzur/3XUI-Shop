@@ -8,21 +8,35 @@
   <div class="container error-inner">
     <span class="empty-icon">{{ icon('lock', 30) }}</span>
     <h1>Восстановление пароля</h1>
-    <p>Автоматическая отправка писем не настроена, поэтому пароль может сбросить администратор.</p>
-    <div class="card" style="text-align:left;width:100%;max-width:460px">
-      <p class="muted" style="margin-bottom:14px">Напишите нам, указав e-mail аккаунта:</p>
-      <div class="form-stack">
-        {% if support_email %}
-          <a class="btn btn-primary btn-block" href="mailto:{{ support_email }}?subject=Восстановление пароля">{{ icon('mail', 16) }} {{ support_email }}</a>
-        {% endif %}
-        {% if support_telegram %}
-          <a class="btn btn-soft btn-block" href="{{ support_telegram }}" target="_blank" rel="noopener">{{ icon('chat', 16) }} Написать в поддержку</a>
-        {% endif %}
-        {% if not support_email and not support_telegram %}
-          <p class="muted">Контакты поддержки не указаны. Обратитесь к администратору сайта.</p>
-        {% endif %}
+    {% if smtp_ready %}
+      <p>Укажите e-mail, который вы указали при регистрации. Мы отправим ссылку для смены пароля.</p>
+      <div class="card" style="text-align:left;width:100%;max-width:460px">
+        <form method="post" action="{{ url_for('auth.forgot') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field">
+            <span>E-mail</span>
+            <div class="input-icon">{{ icon('mail', 17) }}<input type="email" name="email" required autocomplete="email" placeholder="you@example.com"></div>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">{{ icon('mail', 16) }} Отправить ссылку</button>
+        </form>
       </div>
-    </div>
+    {% else %}
+      <p>Автоматическая отправка писем пока не настроена. Пароль может сбросить администратор.</p>
+      <div class="card" style="text-align:left;width:100%;max-width:460px">
+        <p class="muted" style="margin-bottom:14px">Напишите нам, указав логин или e-mail аккаунта:</p>
+        <div class="form-stack">
+          {% if support_email %}
+            <a class="btn btn-primary btn-block" href="mailto:{{ support_email }}?subject=Восстановление пароля">{{ icon('mail', 16) }} {{ support_email }}</a>
+          {% endif %}
+          {% if support_telegram %}
+            <a class="btn btn-soft btn-block" href="{{ support_telegram }}" target="_blank" rel="noopener">{{ icon('chat', 16) }} Написать в поддержку</a>
+          {% endif %}
+          {% if not support_email and not support_telegram %}
+            <p class="muted">Контакты поддержки не указаны. Обратитесь к администратору сайта.</p>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
     <a class="muted-link" href="{{ url_for('auth.login') }}">{{ icon('arrow-left', 14) }} Вернуться ко входу</a>
   </div>
 </section>

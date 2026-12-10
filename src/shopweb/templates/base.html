@@ -40,13 +40,13 @@
         </a>
         <details class="user-menu">
           <summary>
-            <span class="avatar">{{ (current_user.name or current_user.email)[0]|upper }}</span>
-            <span class="user-menu-name">{{ current_user.name or current_user.email.split('@')[0] }}</span>
+            <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
+            <span class="user-menu-name">{{ current_user.username or current_user.name or current_user.email.split('@')[0] }}</span>
             {{ icon('chevron-down', 15, 'chev') }}
           </summary>
           <div class="user-menu-pop">
             <div class="user-menu-head">
-              <strong>{{ current_user.name or 'Пользователь' }}</strong>
+              <strong>{{ current_user.username or current_user.name or 'Пользователь' }}</strong>
               <span>{{ current_user.email }}</span>
             </div>
             <a href="{{ url_for('account.dashboard') }}">{{ icon('grid', 16) }} Личный кабинет</a>

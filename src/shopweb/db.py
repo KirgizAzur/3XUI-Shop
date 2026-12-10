@@ -1,13 +1,14 @@
 """Слой хранения данных: SQLite, пользователи, тарифы, заказы, ключи.
 
-Приложение полностью веб-ориентировано: телеграм-идентификаторы не
-используются. Первый зарегистрированный пользователь становится
-администратором (это проверяется атомарно при регистрации).
+Аккаунт создаётся по логину и e-mail; Telegram используется как
+дополнительный способ входа. Первый зарегистрированный пользователь
+становится администратором.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import sqlite3
 from collections.abc import Iterable
@@ -59,9 +60,12 @@ SENSITIVE_SETTINGS = {
     "cryptobot_token",
     "heleket_api_key",
     "platega_api_key",
+    "telegram_bot_token",
+    "smtp_password",
 }
 
-DEFAULT_SETTINGS: dict[str, str] = {    # Бренд и сайт
+DEFAULT_SETTINGS: dict[str, str] = {
+    # Бренд и сайт
     "brand_name": "3XUI Shop",
     "brand_tagline": "VPN без границ — быстро, приватно, надёжно",
     "brand_domain": "",
@@ -72,6 +76,19 @@ DEFAULT_SETTINGS: dict[str, str] = {    # Бренд и сайт
     "maintenance_mode": "0",
     "timezone": "Europe/Moscow",
     "currency": "RUB",
+    # Вход через Telegram
+    "telegram_login_enabled": "0",
+    "telegram_bot_token": "",
+    "telegram_bot_username": "",
+    # Почта для восстановления пароля (SMTP)
+    "smtp_host": "",
+    "smtp_port": "587",
+    "smtp_user": "",
+    "smtp_password": "",
+    "smtp_from": "",
+    "smtp_tls": "1",
+    "smtp_ssl": "0",
+    "reset_link_ttl_minutes": "60",
     # Платежи
     "balance_enabled": "1",
     "manual_enabled": "0",
@@ -111,8 +128,10 @@ DEFAULT_SETTINGS: dict[str, str] = {    # Бренд и сайт
         "5. Продолжая пользоваться сервисом, вы принимаете эти условия."
     ),
     "privacy_text": (
-        "Мы храним только данные, необходимые для работы сервиса: e-mail, "
-        "хэш пароля, историю оплат и срок действия подписки.\n\n"
+        "Мы храним только данные, необходимые для работы сервиса: логин, "
+        "e-mail, хэш пароля, историю оплат и срок действия подписки. Если вы "
+        "используете вход через Telegram, сохраняется ваш Telegram ID и "
+        "username.\n\n"
         "Мы не храним историю посещений и не передаём персональные данные "
         "третьим лицам, кроме платёжных систем, необходимых для проведения "
         "оплаты.\n\n"
@@ -126,8 +145,13 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     email               TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    username            TEXT,
     password_hash       TEXT NOT NULL,
     name                TEXT,
+    telegram_id         INTEGER,
+    telegram_username   TEXT,
+    avatar_url          TEXT,
+    has_password        INTEGER NOT NULL DEFAULT 1,
     is_admin            INTEGER NOT NULL DEFAULT 0,
     is_banned           INTEGER NOT NULL DEFAULT 0,
     balance             REAL NOT NULL DEFAULT 0,
@@ -138,6 +162,16 @@ CREATE TABLE IF NOT EXISTS users (
     last_login_at       TEXT,
     password_changed_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash  TEXT NOT NULL UNIQUE,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    used_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
 
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  TEXT PRIMARY KEY,
@@ -296,6 +330,36 @@ def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl: str) 
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
+def _username_base(value: str, fallback: int | str = "") -> str:
+    base = (value or "").strip().lower()
+    base = re.sub(r"[^a-z0-9_.-]+", "", base).strip("._-")
+    if len(base) < 3:
+        suffix = re.sub(r"[^0-9a-z]+", "", str(fallback)) or "user"
+        base = f"user{suffix}"
+    return base[:32]
+
+
+def _migrate_usernames(conn: sqlite3.Connection) -> None:
+    rows = conn.execute("SELECT id, email, username FROM users").fetchall()
+    used = {
+        str(row["username"]).lower()
+        for row in rows
+        if row["username"]
+    }
+    for row in rows:
+        if row["username"]:
+            continue
+        base = _username_base((row["email"] or "").split("@")[0], row["id"])
+        candidate = base
+        suffix = 2
+        while candidate.lower() in used:
+            tail = f"-{suffix}"
+            candidate = base[: 32 - len(tail)] + tail
+            suffix += 1
+        conn.execute("UPDATE users SET username = ? WHERE id = ?", (candidate, row["id"]))
+        used.add(candidate.lower())
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "hosts", "verify_tls", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "hosts", "flow", "TEXT DEFAULT ''")
@@ -303,6 +367,20 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "orders", "balance_credited", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "public_id", "TEXT")
     _ensure_column(conn, "users", "referral_balance", "REAL NOT NULL DEFAULT 0")
+    _ensure_column(conn, "users", "username", "TEXT")
+    _ensure_column(conn, "users", "telegram_id", "INTEGER")
+    _ensure_column(conn, "users", "telegram_username", "TEXT")
+    _ensure_column(conn, "users", "avatar_url", "TEXT")
+    _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
+    _migrate_usernames(conn)
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username "
+        "ON users(username COLLATE NOCASE)"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_telegram "
+        "ON users(telegram_id) WHERE telegram_id IS NOT NULL"
+    )
 
 
 def init_db() -> None:
@@ -392,15 +470,22 @@ def create_user(
     password_hash: str,
     name: str = "",
     referred_by_code: str = "",
+    username: str = "",
+    telegram_id: int | None = None,
+    telegram_username: str = "",
+    avatar_url: str = "",
+    has_password: int = 1,
+    allow_username_suffix: bool = True,
 ) -> tuple[dict[str, Any] | None, bool]:
     """Создаёт пользователя. Возвращает (user, is_first_admin).
 
-    Первый зарегистрированный пользователь становится администратором.
-    Проверка и вставка выполняются в одной EXCLUSIVE-транзакции, чтобы два
-    одновременных запроса не создали двух администраторов.
+    Логин (username) уникален без учёта регистра. Если он не передан,
+    генерируется из e-mail. Первый зарегистрированный пользователь
+    становится администратором.
     """
     email = email.strip().lower()
     now = utcnow()
+    desired = _username_base(username or email.split("@")[0], "")
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         referrer = None
@@ -421,16 +506,35 @@ def create_user(
             if not exists:
                 break
             code = _new_referral_code()
+        login = desired
+        suffix = 2
+        while conn.execute(
+            "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (login,)
+        ).fetchone():
+            if not allow_username_suffix:
+                conn.rollback()
+                return None, False
+            tail = f"-{suffix}"
+            login = desired[: 32 - len(tail)] + tail
+            suffix += 1
         try:
             cur = conn.execute(
                 """
                 INSERT INTO users
-                    (email, password_hash, name, is_admin, referral_code,
-                     referred_by, created_at, last_login_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (email, username, password_hash, name, telegram_id,
+                     telegram_username, avatar_url, has_password, is_admin,
+                     referral_code, referred_by, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (email, password_hash, name.strip() or email.split("@")[0],
-                 is_admin, code, referrer, now, now),
+                (
+                    email, login, password_hash,
+                    name.strip() or login,
+                    int(telegram_id) if telegram_id else None,
+                    (telegram_username or "").strip().lstrip("@"),
+                    avatar_url or "",
+                    1 if has_password else 0,
+                    is_admin, code, referrer, now, now,
+                ),
             )
         except sqlite3.IntegrityError:
             conn.rollback()
@@ -453,6 +557,23 @@ def get_user_by_email(email: str) -> dict[str, Any] | None:
         )
 
 
+def get_user_by_username(username: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute(
+                "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
+                ((username or "").strip().lstrip("@"),),
+            )
+        )
+
+
+def get_user_by_telegram_id(telegram_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute("SELECT * FROM users WHERE telegram_id = ?", (int(telegram_id),))
+        )
+
+
 def get_user_by_referral(code: str) -> dict[str, Any] | None:
     with connect() as conn:
         return _one(conn.execute("SELECT * FROM users WHERE referral_code = ?", (code.strip(),)))
@@ -465,8 +586,8 @@ def list_users(q: str = "", page: int = 1, per_page: int = 25) -> tuple[list[dic
     where, params = "", []
     if q.strip():
         like = f"%{q.strip()}%"
-        where = "WHERE email LIKE ? OR name LIKE ? OR CAST(id AS TEXT) LIKE ?"
-        params = [like, like, like]
+        where = "WHERE email LIKE ? OR username LIKE ? OR name LIKE ? OR CAST(id AS TEXT) LIKE ?"
+        params = [like, like, like, like]
     with connect() as conn:
         total = int(conn.execute(f"SELECT COUNT(*) FROM users {where}", params).fetchone()[0])
         rows = _rows(
@@ -487,7 +608,11 @@ def list_users(q: str = "", page: int = 1, per_page: int = 25) -> tuple[list[dic
 
 
 def update_user(user_id: int, **fields: Any) -> bool:
-    allowed = {"name", "email", "is_admin", "is_banned", "balance", "password_hash", "password_changed_at"}
+    allowed = {
+        "name", "email", "username", "is_admin", "is_banned", "balance",
+        "password_hash", "password_changed_at", "telegram_id",
+        "telegram_username", "avatar_url", "has_password",
+    }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -538,7 +663,7 @@ def referrals_for(user_id: int) -> list[dict[str, Any]]:
         return _rows(
             conn.execute(
                 """
-                SELECT u.id, u.email, u.name, u.created_at,
+                SELECT u.id, u.email, u.username, u.name, u.created_at,
                        (SELECT COALESCE(SUM(total), 0) FROM orders o
                          WHERE o.user_id = u.id AND o.status = 'completed'
                            AND o.kind = 'purchase') AS spent
@@ -595,6 +720,44 @@ def cleanup_sessions(days: int = 45) -> int:
     with connect() as conn:
         cur = conn.execute("DELETE FROM sessions WHERE expires_at < ?", (cutoff,))
         return cur.rowcount
+
+
+# ---------------------------------------------------------------------------
+# Восстановление пароля
+# ---------------------------------------------------------------------------
+
+def create_password_reset(user_id: int, token_hash: str, ttl_minutes: int) -> None:
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(minutes=max(10, ttl_minutes))
+    with connect() as conn:
+        conn.execute("DELETE FROM password_resets WHERE user_id = ?", (user_id,))
+        conn.execute(
+            "INSERT INTO password_resets (user_id, token_hash, created_at, expires_at) "
+            "VALUES (?, ?, ?, ?)",
+            (user_id, token_hash, now.isoformat(timespec="seconds"),
+             expires.isoformat(timespec="seconds")),
+        )
+
+
+def get_password_reset(token_hash: str) -> dict[str, Any] | None:
+    now = utcnow()
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT r.*, u.email, u.username
+            FROM password_resets r JOIN users u ON u.id = r.user_id
+            WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > ?
+            """,
+            (token_hash, now),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def consume_password_reset(reset_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE password_resets SET used_at = ? WHERE id = ?", (utcnow(), reset_id)
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1025,7 +1188,7 @@ def get_order(order_id: int) -> dict[str, Any] | None:
         return _one(
             conn.execute(
                 """
-                SELECT o.*, u.email AS user_email, u.name AS user_name,
+                SELECT o.*, u.email AS user_email, u.username AS user_username, u.name AS user_name,
                        p.name AS plan_name, h.name AS host_name, h.flag,
                        h.server_label
                 FROM orders o
@@ -1153,8 +1316,8 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
         params.append(status)
     if q.strip():
         like = f"%{q.strip()}%"
-        clauses.append("(o.public_id LIKE ? OR u.email LIKE ? OR u.name LIKE ?)")
-        params.extend([like, like, like])
+        clauses.append("(o.public_id LIKE ? OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ?)")
+        params.extend([like, like, like, like])
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as conn:
         total = int(
@@ -1166,7 +1329,7 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
         rows = _rows(
             conn.execute(
                 f"""
-                SELECT o.*, u.email AS user_email, u.name AS user_name,
+                SELECT o.*, u.email AS user_email, u.username AS user_username, u.name AS user_name,
                        p.name AS plan_name, h.name AS host_name, h.flag
                 FROM orders o JOIN users u ON u.id = o.user_id
                 LEFT JOIN plans p ON p.id = o.plan_id
@@ -1483,7 +1646,7 @@ def get_ticket(ticket_id: int) -> dict[str, Any] | None:
         return _one(
             conn.execute(
                 """
-                SELECT t.*, u.email AS user_email, u.name AS user_name
+                SELECT t.*, u.email AS user_email, u.username AS user_username, u.name AS user_name
                 FROM tickets t JOIN users u ON u.id = t.user_id
                 WHERE t.id = ?
                 """,
@@ -1497,7 +1660,7 @@ def ticket_messages(ticket_id: int) -> list[dict[str, Any]]:
         return _rows(
             conn.execute(
                 """
-                SELECT m.*, u.email AS user_email, u.name AS user_name
+                SELECT m.*, u.email AS user_email, u.username AS user_username, u.name AS user_name
                 FROM ticket_messages m JOIN users u ON u.id = m.user_id
                 WHERE m.ticket_id = ? ORDER BY m.id
                 """,
@@ -1556,7 +1719,7 @@ def list_tickets(status: str = "", page: int = 1, per_page: int = 30):
         rows = _rows(
             conn.execute(
                 f"""
-                SELECT t.*, u.email AS user_email, u.name AS user_name,
+                SELECT t.*, u.email AS user_email, u.username AS user_username, u.name AS user_name,
                        (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id) AS messages
                 FROM tickets t JOIN users u ON u.id = t.user_id
                 {where}

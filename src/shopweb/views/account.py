@@ -25,8 +25,10 @@ from ..utils import (
     build_subscription_url,
     fmt_money,
     normalize_email,
+    normalize_username,
     status_label,
     valid_email,
+    valid_username,
 )
 
 bp = Blueprint("account", __name__, url_prefix="/account")
@@ -463,25 +465,37 @@ def profile():
     if request.method == "POST":
         action = request.form.get("action") or "profile"
         if action == "profile":
-            name = (request.form.get("name") or "").strip()
+            username = normalize_username(request.form.get("username") or "")
             email = normalize_email(request.form.get("email") or "")
-            if len(name) > 80:
-                flash("Имя слишком длинное", "danger")
+            if not valid_username(username):
+                flash("Логин: 3–32 символа, латиница, цифры, точка, дефис или _", "danger")
             elif not valid_email(email):
-                flash("Некорректный e-mail", "danger")
+                flash("Некорректный e-mail для восстановления пароля", "danger")
             else:
-                existing = db.get_user_by_email(email)
-                if existing and int(existing["id"]) != int(user["id"]):
+                existing_username = db.get_user_by_username(username)
+                existing_email = db.get_user_by_email(email)
+                if existing_username and int(existing_username["id"]) != int(user["id"]):
+                    flash("Этот логин уже занят", "danger")
+                elif existing_email and int(existing_email["id"]) != int(user["id"]):
                     flash("Этот e-mail уже занят", "danger")
                 else:
-                    db.update_user(int(user["id"]), name=name, email=email)
-                    flash("Профиль обновлён", "success")
-                    return redirect(url_for("account.profile"))
+                    try:
+                        db.update_user(
+                            int(user["id"]),
+                            name=username,
+                            username=username,
+                            email=email,
+                        )
+                    except Exception:
+                        flash("Не удалось сохранить профиль: логин или e-mail занят", "danger")
+                    else:
+                        flash("Профиль обновлён", "success")
+                        return redirect(url_for("account.profile"))
         elif action == "password":
             current = request.form.get("current_password") or ""
             new = request.form.get("new_password") or ""
             new2 = request.form.get("new_password2") or ""
-            if not auth.verify_password(user["password_hash"], current):
+            if user.get("has_password", 1) and not auth.verify_password(user["password_hash"], current):
                 flash("Текущий пароль неверен", "danger")
             elif new != new2:
                 flash("Новые пароли не совпадают", "danger")
@@ -493,6 +507,7 @@ def profile():
                     int(user["id"]),
                     password_hash=auth.hash_password(new),
                     password_changed_at=db.utcnow(),
+                    has_password=1,
                 )
                 db.delete_user_sessions(int(user["id"]))
                 auth.login_user(db.get_user(int(user["id"])))
@@ -504,7 +519,18 @@ def profile():
             flash("Все другие сессии завершены", "success")
             return redirect(url_for("account.profile"))
         return redirect(url_for("account.profile"))
-    return render_template("account/profile.html", user=user)
+    telegram_link = None
+    if not user.get("telegram_id"):
+        from .auth_views import telegram_link_url
+        if (
+            db.get_setting("telegram_login_enabled") == "1"
+            and db.get_setting("telegram_bot_username").strip()
+            and db.get_setting("telegram_bot_token").strip()
+        ):
+            telegram_link = telegram_link_url(int(user["id"]))
+    return render_template(
+        "account/profile.html", user=user, telegram_link=telegram_link
+    )
 
 
 # ---------------------------------------------------------------------------

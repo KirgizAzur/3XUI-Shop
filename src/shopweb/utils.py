@@ -16,6 +16,15 @@ MONTHS_RU = [
 ]
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$")
+
+
+def valid_username(value: str) -> bool:
+    return bool(USERNAME_RE.match((value or "").strip()))
+
+
+def normalize_username(value: str) -> str:
+    return (value or "").strip().lstrip("@")
 
 
 def valid_email(value: str) -> bool:

@@ -112,8 +112,10 @@ def create_app() -> Flask:
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-            "script-src 'self'; font-src 'self' data:; connect-src 'self'; "
+            "default-src 'self'; img-src 'self' data: https://t.me; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' https://telegram.org; font-src 'self' data:; "
+            "connect-src 'self'; frame-src https://oauth.telegram.org; "
             "frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
         )
         if request.path.startswith(("/account", "/admin")):
@@ -131,6 +133,12 @@ def create_app() -> Flask:
             configured_domain = "https://" + configured_domain
         if configured_domain:
             configured_domain += request.script_root.rstrip("/")
+        telegram_bot_username = (settings.get("telegram_bot_username") or "").strip().lstrip("@")
+        telegram_ready = (
+            settings.get("telegram_login_enabled") == "1"
+            and bool(telegram_bot_username)
+            and bool((settings.get("telegram_bot_token") or "").strip())
+        )
         return {
             "settings": settings,
             "brand_name": brand,
@@ -139,6 +147,8 @@ def create_app() -> Flask:
             "current_year": datetime.now().year,
             "asset_version": app.config.get("ASSET_VERSION", "1"),
             "site_url": config.PUBLIC_URL or configured_domain or request.url_root.rstrip("/"),
+            "telegram_ready": telegram_ready,
+            "telegram_bot_username": telegram_bot_username,
         }
 
     @app.template_filter("money")

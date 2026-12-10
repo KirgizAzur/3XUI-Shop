@@ -12,7 +12,7 @@
       <div class="eyebrow"><span class="eyebrow-dot"></span> 30 секунд</div>
       <h2>Создайте аккаунт<br>и получите доступ</h2>
       <ul class="auth-points">
-        <li>{{ icon('check', 18) }} Регистрация без Telegram и SMS</li>
+        <li>{{ icon('check', 18) }} Регистрация по логину, e-mail и паролю</li>
         <li>{{ icon('check', 18) }} Мгновенная выдача после оплаты</li>
         <li>{{ icon('check', 18) }} Все серверы в одной подписке</li>
         <li>{{ icon('check', 18) }} Возврат в течение 24 часов</li>
@@ -38,18 +38,20 @@
           <label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
         <label class="field">
-          <span>Имя <small>необязательно</small></span>
+          <span>Логин</span>
           <div class="input-icon">
             {{ icon('user', 17) }}
-            <input type="text" name="name" value="{{ form.name if form else '' }}" maxlength="80" autocomplete="name" placeholder="Как к вам обращаться">
+            <input type="text" name="username" value="{{ form.username if form else '' }}" required minlength="3" maxlength="32" autocomplete="username" placeholder="например: kirgiz_user">
           </div>
+          <span class="field-hint">3–32 символа: латиница, цифры, точка, дефис или _. По нему вы будете входить.</span>
         </label>
         <label class="field">
-          <span>E-mail</span>
+          <span>E-mail для восстановления</span>
           <div class="input-icon">
             {{ icon('mail', 17) }}
             <input type="email" name="email" value="{{ form.email if form else '' }}" required autocomplete="email" placeholder="you@example.com">
           </div>
+          <span class="field-hint">Понадобится для восстановления пароля и чеков об оплате.</span>
         </label>
         <label class="field">
           <span>Пароль</span>
@@ -78,6 +80,20 @@
         </label>
         <button type="submit" class="btn btn-primary btn-block btn-lg">Создать аккаунт {{ icon('arrow-right', 17) }}</button>
       </form>
+
+      {% if telegram_ready %}
+        <div class="auth-divider"><span>или через Telegram</span></div>
+        <div class="telegram-login-wrap">
+          <script async src="https://telegram.org/js/telegram-widget.js?22"
+                  data-telegram-login="{{ telegram_bot_username }}"
+                  data-size="large"
+                  data-radius="10"
+                  data-auth-url="{{ url_for('auth.telegram_callback', _external=True) }}"
+                  data-request-access="write"></script>
+        </div>
+        <p class="auth-note">{{ icon('info', 14) }} Telegram создаст аккаунт автоматически. Логин и e-mail можно будет указать в настройках.</p>
+      {% endif %}
+
       <p class="auth-switch">Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a></p>
     </div>
   </div>

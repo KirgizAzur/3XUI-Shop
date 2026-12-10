@@ -32,15 +32,17 @@ def create_admin(email: str, password: str | None = None) -> int:
             is_admin=1,
             password_hash=auth.hash_password(password),
             password_changed_at=db.utcnow(),
+            has_password=1,
         )
         print(f"Пользователь {email} назначен администратором, пароль обновлён.")
+        print(f"Логин: {user.get('username') or email.split('@')[0]}")
         return 0
     user, _ = db.create_user(email, auth.hash_password(password), name="Администратор")
     if not user:
         print("Не удалось создать пользователя")
         return 1
     db.update_user(int(user["id"]), is_admin=1)
-    print(f"Администратор {email} создан.")
+    print(f"Администратор {email} создан. Логин: {user['username']}")
     return 0
 
 

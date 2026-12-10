@@ -52,7 +52,7 @@
             <tbody>
               {% for item in items %}
                 <tr>
-                  <td>{{ item.name or (item.email[:2] ~ '***@' ~ item.email.split('@')[1]) }}</td>
+                  <td>{{ item.username or item.name or (item.email[:2] ~ '***@' ~ item.email.split('@')[1]) }}</td>
                   <td>{{ item.created_at|dt }}</td>
                   <td>{{ item.spent|money }}</td>
                 </tr>

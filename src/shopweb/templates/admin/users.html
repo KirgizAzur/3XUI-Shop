@@ -30,8 +30,8 @@
             <td class="mono">#{{ user.id }}</td>
             <td>
               <a class="table-user" href="{{ url_for('admin.user_detail', user_id=user.id) }}">
-                <span class="avatar sm">{{ (user.name or user.email)[0]|upper }}</span>
-                <span><strong>{{ user.name or 'Без имени' }}</strong><small>{{ user.email }}</small></span>
+                <span class="avatar sm">{{ (user.username or user.name or user.email)[0]|upper }}</span>
+                <span><strong>{{ user.username or 'Без логина' }}</strong><small>{{ user.email }}</small></span>
               </a>
             </td>
             <td>{{ user.balance|money }}</td>

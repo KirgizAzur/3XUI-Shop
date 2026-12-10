@@ -41,6 +41,34 @@
       <label class="checkbox checkbox-card"><input type="checkbox" name="registration_enabled" {{ 'checked' if settings.get('registration_enabled') == '1' }}><span><strong>Регистрация открыта</strong><small>Новые пользователи могут создавать аккаунты</small></span></label>
       <label class="checkbox checkbox-card"><input type="checkbox" name="maintenance_mode" {{ 'checked' if settings.get('maintenance_mode') == '1' }}><span><strong>Режим обслуживания</strong><small>Сайт закрыт для всех, кроме админов</small></span></label>
     </div>
+
+    <div class="form-section">
+      <div class="panel-head"><h3>{{ icon('send', 18) }} Вход через Telegram</h3></div>
+      <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_login_enabled" {{ 'checked' if settings.get('telegram_login_enabled') == '1' }}><span><strong>Разрешить вход через Telegram</strong><small>Дополнительный способ входа и регистрации</small></span></label>
+      <div class="form-grid-2">
+        <label class="field"><span>Username бота</span><input class="input" type="text" name="telegram_bot_username" value="{{ settings.get('telegram_bot_username') }}" placeholder="my_shop_bot" autocomplete="off"><span class="field-hint">Без @. Виджет Telegram показывает этот бот.</span></label>
+        <label class="field"><span>Токен бота</span><input class="input" type="password" name="telegram_bot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('telegram_bot_token') else '123456:ABC...' }}" autocomplete="off"><span class="field-hint">Получите у @BotFather. Хранится зашифрованным.</span></label>
+      </div>
+      <div class="webhook-hint">В @BotFather выполните <code>/setdomain</code> и укажите домен сайта: <code>{{ settings.get('brand_domain') or 'ваш-домен.ru' }}</code> (без https и без пути). Затем включите вход здесь.</div>
+    </div>
+
+    <div class="form-section">
+      <div class="panel-head"><h3>{{ icon('mail', 18) }} Почта для восстановления пароля</h3></div>
+      <p class="field-hint">Если SMTP не заполнен, восстановление пароля выполняет администратор вручную. E-mail пользователя всё равно сохраняется при регистрации.</p>
+      <div class="form-grid-2">
+        <label class="field"><span>SMTP-сервер</span><input class="input" type="text" name="smtp_host" value="{{ settings.get('smtp_host') }}" placeholder="smtp.yandex.ru"></label>
+        <label class="field"><span>Порт</span><input class="input" type="number" name="smtp_port" value="{{ settings.get('smtp_port') or 587 }}" min="1" max="65535"></label>
+        <label class="field"><span>Пользователь</span><input class="input" type="text" name="smtp_user" value="{{ settings.get('smtp_user') }}" autocomplete="off"></label>
+        <label class="field"><span>Пароль</span><input class="input" type="password" name="smtp_password" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('smtp_password') else 'Не задан' }}" autocomplete="off"></label>
+        <label class="field"><span>Отправитель (e-mail)</span><input class="input" type="text" name="smtp_from" value="{{ settings.get('smtp_from') }}" placeholder="shop@example.com"></label>
+        <label class="field"><span>Срок ссылки, минут</span><input class="input" type="number" name="reset_link_ttl_minutes" value="{{ settings.get('reset_link_ttl_minutes') or 60 }}" min="10" max="1440"></label>
+      </div>
+      <div class="form-grid-2">
+        <label class="checkbox checkbox-card"><input type="checkbox" name="smtp_tls" {{ 'checked' if settings.get('smtp_tls') == '1' }}><span><strong>STARTTLS</strong><small>Обычно порт 587</small></span></label>
+        <label class="checkbox checkbox-card"><input type="checkbox" name="smtp_ssl" {{ 'checked' if settings.get('smtp_ssl') == '1' }}><span><strong>SSL</strong><small>Обычно порт 465</small></span></label>
+      </div>
+    </div>
+
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
   </form>
 {% elif tab == 'payments' %}

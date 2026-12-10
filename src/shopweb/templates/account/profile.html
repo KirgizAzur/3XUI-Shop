@@ -23,13 +23,14 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="profile">
           <label class="field">
-            <span>Имя</span>
-            <input class="input" type="text" name="name" value="{{ user.name or '' }}" maxlength="80" autocomplete="name">
+            <span>Логин</span>
+            <input class="input" type="text" name="username" value="{{ user.username or '' }}" minlength="3" maxlength="32" required autocomplete="username">
+            <span class="field-hint">По нему вы входите на сайт. Латиница, цифры, точка, дефис или _.</span>
           </label>
           <label class="field">
-            <span>E-mail</span>
+            <span>E-mail для восстановления</span>
             <input class="input" type="email" name="email" value="{{ user.email }}" required autocomplete="email">
-            <span class="field-hint">Используется для входа и чеков об оплате.</span>
+            <span class="field-hint">Нужен для восстановления пароля и чеков об оплате.</span>
           </label>
           <button type="submit" class="btn btn-primary">Сохранить изменения</button>
         </form>
@@ -40,10 +41,14 @@
         <form method="post" action="{{ url_for('account.profile') }}" class="form-stack">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="password">
-          <label class="field">
-            <span>Текущий пароль</span>
-            <div class="input-icon">{{ icon('lock', 17) }}<input type="password" name="current_password" required autocomplete="current-password"></div>
-          </label>
+          {% if user.has_password %}
+            <label class="field">
+              <span>Текущий пароль</span>
+              <div class="input-icon">{{ icon('lock', 17) }}<input type="password" name="current_password" required autocomplete="current-password"></div>
+            </label>
+          {% else %}
+            <div class="callout callout-success">{{ icon('info', 18) }}<div><strong>Аккаунт создан через Telegram</strong><span>Задайте пароль, чтобы входить ещё и по логину.</span></div></div>
+          {% endif %}
           <label class="field">
             <span>Новый пароль</span>
             <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
@@ -73,6 +78,25 @@
         </div>
       </div>
 
+      <div class="card">
+        <div class="card-head"><h3>{{ icon('send', 18) }} Telegram</h3></div>
+        {% if user.telegram_id %}
+          <p class="muted">Telegram привязан{% if user.telegram_username %} как <b>@{{ user.telegram_username }}</b>{% endif %}.</p>
+          <span class="status-pill status-success"><i></i> Вход через Telegram доступен</span>
+        {% elif telegram_ready %}
+          <p class="muted">Привяжите Telegram, чтобы входить на сайт в один клик.</p>
+          <div class="telegram-login-wrap">
+            <script async src="https://telegram.org/js/telegram-widget.js?22"
+                    data-telegram-login="{{ telegram_bot_username }}"
+                    data-size="large"
+                    data-radius="10"
+                    data-auth-url="{{ telegram_link }}"
+                    data-request-access="write"></script>
+          </div>
+        {% else %}
+          <p class="muted">Вход через Telegram не настроен администратором.</p>
+        {% endif %}
+      </div>
       <div class="card">
         <div class="card-head"><h3>{{ icon('chat', 18) }} Поддержка</h3></div>
         <p class="muted">Вопрос по оплате, подключению или возврату? Напишите нам — ответим в личном кабинете.</p>

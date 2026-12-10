@@ -9,7 +9,7 @@
     <div class="account-top">
       <div>
         <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
-        <h1>Привет, {{ user.name or user.email.split('@')[0] }}!</h1>
+        <h1>Привет, {{ user.username or user.name or user.email.split('@')[0] }}!</h1>
         <p>Здесь всё для управления подпиской и оплатой.</p>
       </div>
       <div class="account-balance">

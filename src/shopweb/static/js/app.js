@@ -357,6 +357,14 @@
     });
   }
 
+  function initScripts(root) {
+    $$("script[src]", root).forEach((old) => {
+      const script = document.createElement("script");
+      Array.from(old.attributes).forEach((attr) => script.setAttribute(attr.name, attr.value));
+      old.replaceWith(script);
+    });
+  }
+
   function initTables() {
     $$(".data-table").forEach((table) => {
       const headers = $$("thead th", table).map((cell) => (cell.textContent || "").trim());
@@ -455,6 +463,7 @@
           syncAdminNav();
         }
         initContent();
+        initScripts(content);
         window.scrollTo({ top: 0, behavior: "auto" });
       } catch (error) {
         window.location.href = url;

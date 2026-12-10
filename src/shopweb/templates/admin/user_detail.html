@@ -2,8 +2,8 @@
 {% from "macros/icons.html" import icon %}
 {% from "macros/ui.html" import pager %}
 
-{% block title %}{{ target.email }}{% endblock %}
-{% block page_title %}{{ target.name or target.email }}{% endblock %}
+{% block title %}{{ target.username or target.email }}{% endblock %}
+{% block page_title %}{{ target.username or target.email }}{% endblock %}
 {% block page_subtitle %}ID #{{ target.id }} · зарегистрирован {{ target.created_at|dt }}{% endblock %}
 {% block page_actions %}
   <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.users') }}">{{ icon('arrow-left', 15) }} Назад</a>
@@ -11,10 +11,11 @@
 
 {% block content %}
 <div class="user-header card">
-  <span class="avatar lg">{{ (target.name or target.email)[0]|upper }}</span>
+  <span class="avatar lg">{{ (target.username or target.name or target.email)[0]|upper }}</span>
   <div class="user-header-main">
-    <h2>{{ target.name or 'Без имени' }} {% if target.is_admin %}<span class="badge badge-accent">Администратор</span>{% endif %} {% if target.is_banned %}<span class="badge badge-danger">Заблокирован</span>{% endif %}</h2>
+    <h2>{{ target.username or 'Без логина' }} {% if target.is_admin %}<span class="badge badge-accent">Администратор</span>{% endif %} {% if target.is_banned %}<span class="badge badge-danger">Заблокирован</span>{% endif %} {% if target.telegram_id %}<span class="badge badge-info">Telegram</span>{% endif %}</h2>
     <a href="mailto:{{ target.email }}">{{ target.email }}</a>
+    {% if target.telegram_username %}<span class="muted small">Telegram: @{{ target.telegram_username }}</span>{% endif %}
     <span class="muted small">Последний вход: {{ target.last_login_at|dt }}</span>
   </div>
   <div class="user-header-actions">

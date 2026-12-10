@@ -58,10 +58,12 @@ def host_with_plan():
     return host_id, plan_id
 
 
-def register(client, email="user@test.local", password="StrongPass1", name="Тест"):
+def register(client, email="user@test.local", password="StrongPass1", name="Тест", username=""):
+    username = username or email.split("@")[0].replace(".", "_")
     return client.post(
         "/register",
         data={
+            "username": username,
             "name": name,
             "email": email,
             "password": password,
@@ -75,6 +77,6 @@ def register(client, email="user@test.local", password="StrongPass1", name="Те
 def login(client, email="user@test.local", password="StrongPass1"):
     return client.post(
         "/login",
-        data={"email": email, "password": password},
+        data={"login": email, "password": password},
         follow_redirects=True,
     )
