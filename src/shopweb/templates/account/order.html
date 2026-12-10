@@ -27,6 +27,8 @@
                 Вы отметили оплату. Администратор проверит платёж и активирует подписку.
               {% elif order.status == 'cancelled' %}
                 Заказ отменён.
+              {% elif order.status in ['created', 'awaiting_payment'] and order.payment_method == 'yookassa_sbp' %}
+                Отсканируйте QR-код в приложении банка. Статус обновится автоматически.
               {% elif order.status == 'created' and order.payment_method != 'manual' %}
                 Перейдите к оплате. После подтверждения подписка активируется автоматически.
               {% else %}
