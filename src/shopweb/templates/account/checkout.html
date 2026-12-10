@@ -76,8 +76,8 @@
           <div class="summary-plan">
             <div><span>Срок</span><strong>{{ plan.months }} мес.</strong></div>
             <div><span>Сервер</span><strong>{{ plan.host_name }}</strong></div>
-            <div><span>Устройств</span><strong>{{ plan.device_limit or 'Без лимита' }}</strong></div>
-            <div><span>Трафик</span><strong>{{ (plan.traffic_limit_gb ~ ' ГБ') if plan.traffic_limit_gb else 'Без лимита' }}</strong></div>
+            {% if plan.device_limit %}<div><span>Устройств</span><strong>До {{ plan.device_limit }}</strong></div>{% endif %}
+            {% if plan.traffic_limit_gb %}<div><span>Трафик</span><strong>{{ plan.traffic_limit_gb }} ГБ</strong></div>{% endif %}
             {% if plan.start_on_first_use %}<div><span>Старт</span><strong>После подключения</strong></div>{% endif %}
             {% if key %}
               <div><span>Продление</span><strong>до {{ key.expiry_at|dt }}</strong></div>
