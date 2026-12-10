@@ -435,6 +435,7 @@ def plan_create():
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
+            is_featured=1 if request.form.get("is_featured") else 0,
         )
         flash("Тариф создан", "success")
     return redirect(url_for("admin.plans"))
@@ -473,6 +474,7 @@ def plan_update(plan_id: int):
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
+            is_featured=1 if request.form.get("is_featured") else 0,
         )
         flash("Тариф обновлён", "success")
     return redirect(url_for("admin.plans"))

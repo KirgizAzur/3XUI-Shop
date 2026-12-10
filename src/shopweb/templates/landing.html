@@ -94,7 +94,7 @@
           </div>
           <div class="plan-grid">
             {% for plan in group.plans %}
-              {{ plan_card(plan, group, featured=(loop.index == 2 and group.plans|length >= 2)) }}
+              {{ plan_card(plan, group, featured=plan.is_featured) }}
             {% endfor %}
           </div>
         </div>

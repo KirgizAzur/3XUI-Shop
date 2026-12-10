@@ -31,6 +31,7 @@
       <label class="field"><span>Лимит устройств</span><input class="input" type="number" name="device_limit" min="0" max="1000" value="0"><span class="field-hint">0 — без ограничений</span></label>
       <label class="field"><span>Лимит трафика, ГБ</span><input class="input" type="number" name="traffic_limit_gb" min="0" step="1" value="0"><span class="field-hint">0 — без ограничений</span></label>
       <label class="checkbox checkbox-card field-wide"><input type="checkbox" name="start_on_first_use"><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
+      <label class="checkbox checkbox-card field-wide"><input type="checkbox" name="is_featured"><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
       <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" maxlength="24" placeholder="Хит"></label>
       <label class="field field-wide"><span>Что входит (по одному пункту на строку)</span><textarea class="input textarea" name="features" rows="3" placeholder="До 5 устройств&#10;Без ограничений трафика&#10;Поддержка 24/7"></textarea></label>
       <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="0" min="0" max="999"></label>
@@ -50,7 +51,7 @@
         <details class="plan-admin-item">
           <summary>
             <span class="host-flag">{{ flags(plan.flag, 18) }}</span>
-            <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {{ plan.duration_value|duration(plan.duration_unit) }}{% if plan.device_limit %} · {{ plan.device_limit }} устройств{% endif %}{% if plan.traffic_limit_gb %} · {{ plan.traffic_limit_gb }} ГБ{% endif %}{% if plan.start_on_first_use %} · старт после подключения{% endif %}</small></span>
+            <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {{ plan.duration_value|duration(plan.duration_unit) }}{% if plan.is_featured %} · выбор клиентов{% endif %}{% if plan.device_limit %} · {{ plan.device_limit }} устройств{% endif %}{% if plan.traffic_limit_gb %} · {{ plan.traffic_limit_gb }} ГБ{% endif %}{% if plan.start_on_first_use %} · старт после подключения{% endif %}</small></span>
             <span class="plan-admin-price">{{ plan.price|money }}{% if plan.old_price %} <s>{{ plan.old_price|money }}</s>{% endif %}</span>
             <span class="badge badge-{{ 'success' if plan.is_active else 'muted' }}">{{ 'Активен' if plan.is_active else 'Выключен' }}</span>
             {{ icon('chevron-down', 16) }}
@@ -77,6 +78,7 @@
             <label class="field"><span>Лимит устройств</span><input class="input" type="number" name="device_limit" value="{{ plan.device_limit or 0 }}" min="0" max="1000"><span class="field-hint">0 — без ограничений</span></label>
             <label class="field"><span>Лимит трафика, ГБ</span><input class="input" type="number" name="traffic_limit_gb" value="{{ plan.traffic_limit_gb or 0 }}" min="0" step="1"><span class="field-hint">0 — без ограничений</span></label>
             <label class="checkbox checkbox-card field-wide"><input type="checkbox" name="start_on_first_use" {{ 'checked' if plan.start_on_first_use }}><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
+            <label class="checkbox checkbox-card field-wide"><input type="checkbox" name="is_featured" {{ 'checked' if plan.is_featured }}><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
             <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" value="{{ plan.badge or '' }}" maxlength="24"></label>
             <label class="field field-wide"><span>Что входит</span><textarea class="input textarea" name="features" rows="3">{{ plan.features or '' }}</textarea></label>
             <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="{{ plan.sort_order }}" min="0" max="999"></label>

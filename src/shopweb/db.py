@@ -216,6 +216,7 @@ CREATE TABLE IF NOT EXISTS plans (
     device_limit INTEGER NOT NULL DEFAULT 0,
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     start_on_first_use INTEGER NOT NULL DEFAULT 0,
+    is_featured INTEGER NOT NULL DEFAULT 0,
     is_active   INTEGER NOT NULL DEFAULT 1,
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL
@@ -396,6 +397,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "is_featured", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "duration_value", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
@@ -1015,6 +1017,7 @@ def create_plan(
     start_on_first_use: int = 0,
     duration_value: int | None = None,
     duration_unit: str = DEFAULT_DURATION_UNIT,
+    is_featured: int = 0,
 ) -> int:
     value, unit = normalize_duration(
         months if duration_value is None else duration_value,
@@ -1027,8 +1030,8 @@ def create_plan(
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
                                price, old_price, features, badge, is_active,
                                sort_order, device_limit, traffic_limit_gb,
-                               start_on_first_use, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               start_on_first_use, is_featured, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), months_compat, value, unit,
@@ -1036,7 +1039,7 @@ def create_plan(
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
-                1 if start_on_first_use else 0, utcnow(),
+                1 if start_on_first_use else 0, 1 if is_featured else 0, utcnow(),
             ),
         )
         return int(cur.lastrowid)
@@ -1045,7 +1048,8 @@ def create_plan(
 def update_plan(plan_id: int, **fields: Any) -> bool:
     allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
                "price", "old_price", "features", "badge", "is_active",
-               "sort_order", "device_limit", "traffic_limit_gb", "start_on_first_use"}
+               "sort_order", "device_limit", "traffic_limit_gb", "start_on_first_use",
+               "is_featured"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -1075,6 +1079,8 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
         updates["traffic_limit_gb"] = max(0, int(updates["traffic_limit_gb"]))
     if "start_on_first_use" in updates:
         updates["start_on_first_use"] = 1 if updates["start_on_first_use"] else 0
+    if "is_featured" in updates:
+        updates["is_featured"] = 1 if updates["is_featured"] else 0
     sets = ", ".join(f"{key} = ?" for key in updates)
     with connect() as conn:
         cur = conn.execute(f"UPDATE plans SET {sets} WHERE id = ?", [*updates.values(), plan_id])

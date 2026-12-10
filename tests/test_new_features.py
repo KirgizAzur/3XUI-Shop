@@ -10,6 +10,24 @@ from shopweb import db
 from shopweb.utils import subscription_code
 
 
+def test_featured_plan_is_chosen_manually(app, client):
+    register(client, "featured@test.local")
+    host_id = db.create_host("Featured host", "https://panel.test", "token", "1")
+    db.create_plan(host_id, "Обычный", 1, 20)
+    db.create_plan(host_id, "Избранный", 1, 30, is_featured=1)
+    html = client.get("/tariffs").get_data(as_text=True)
+    assert html.count("Выбор клиентов") == 1
+    assert "Избранный" in html
+
+
+def test_admin_host_form_has_no_delete_panel(app, client, host_with_plan):
+    register(client, "hostadmin@test.local")
+    host_id, _plan_id = host_with_plan
+    html = client.get(f"/admin/hosts/{host_id}").get_data(as_text=True)
+    assert "Удаление" not in html
+    assert "Удалить сервер" not in html
+
+
 def test_subscription_renews_only_its_current_plan(app, client):
     register(client, "renewplan@test.local")
     user = db.get_user_by_email("renewplan@test.local")
@@ -118,6 +136,7 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Старт после первого использования" in html
     assert "Единица срока" in html
     assert "Годы" in html
+    assert "Выбор клиентов" in html
     assert "100 ГБ" in html
 
     dashboard = client.get("/admin/")
@@ -200,6 +219,7 @@ def test_admin_creates_plan_with_custom_duration(app, client, host_with_plan):
             "duration_unit": "day",
             "price": "77",
             "is_active": "on",
+            "is_featured": "on",
         },
         follow_redirects=True,
     )
@@ -207,6 +227,7 @@ def test_admin_creates_plan_with_custom_duration(app, client, host_with_plan):
     created = next(plan for plan in db.list_plans(active_only=False) if plan["name"] == "6 дней")
     assert created["duration_value"] == 6
     assert created["duration_unit"] == "day"
+    assert created["is_featured"] == 1
     tariffs = client.get("/tariffs")
     assert "6 дней" in tariffs.get_data(as_text=True)
 

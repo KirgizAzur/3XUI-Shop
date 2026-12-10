@@ -1,10 +1,10 @@
 {% from "macros/icons.html" import icon %}
 {% macro plan_card(plan, group, featured=false) -%}
 <article class="plan-card {{ 'is-featured' if featured else '' }}">
-  {% if plan.badge %}
-    <span class="plan-badge">{{ plan.badge }}</span>
-  {% elif featured %}
+  {% if featured %}
     <span class="plan-badge">Выбор клиентов</span>
+  {% elif plan.badge %}
+    <span class="plan-badge">{{ plan.badge }}</span>
   {% endif %}
   <div class="plan-top">
     <div class="plan-name">{{ plan.name }}</div>
