@@ -211,13 +211,35 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .form-row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .form-grid-inline { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; }
 .checkbox { display: inline-flex; align-items: flex-start; gap: 9px; font-size: 13.5px; color: var(--text-2); cursor: pointer; }
-.checkbox input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.checkbox input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex: none;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background-color: rgba(6, 11, 23, .55);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.checkbox input:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  box-shadow: 0 0 0 3px rgba(91, 140, 255, .14);
+}
+.checkbox input:focus-visible { outline: 2px solid rgba(91, 140, 255, .8); outline-offset: 2px; }
 .checkbox a { color: #bfdbfe; text-decoration: underline; text-underline-offset: 2px; }
 .checkbox small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 .checkbox-card { padding: 14px 15px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .02); align-items: center; }
 .checkbox-card strong { font-size: 13.5px; }
 .checkbox.tiny { font-size: 11.5px; gap: 5px; }
-.checkbox.tiny input { width: 13px; height: 13px; }
+.checkbox.tiny input { width: 14px; height: 14px; border-radius: 4px; background-size: 9px 9px; }
 .checkbox-terms { font-size: 12.5px; }
 .amount-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .amount-chip { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .02); color: var(--text-2); font-weight: 650; font-size: 13px; }
@@ -503,10 +525,24 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .metric-grid { display: grid; gap: 14px; margin-bottom: 22px; }
 .metric-grid-4 { grid-template-columns: repeat(4, 1fr); }
 .metric-grid-3 { grid-template-columns: repeat(3, 1fr); }
-.metric-card { display: flex; align-items: center; gap: 13px; padding: 17px 18px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .022); }
-.metric-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 11px; background: var(--grad-soft); color: #bcd0ff; flex: none; }
-.metric-card strong { display: block; font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }
-.metric-card span { display: block; font-size: 11.5px; color: var(--muted); }
+.metric-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  padding: 16px 18px;
+  min-height: 84px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .022);
+}
+.metric-icon { grid-row: 1 / span 2; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 11px; background: var(--grad-soft); color: #bcd0ff; flex: none; }
+.metric-card > div { grid-column: 2; grid-row: 1; min-width: 0; }
+.metric-card strong { display: block; font-size: 19px; letter-spacing: -.02em; line-height: 1.15; }
+.metric-card > div > span { display: block; font-size: 11.5px; line-height: 1.35; color: var(--muted); margin-top: 2px; }
+.metric-trend { grid-column: 2; grid-row: 2; width: auto; font-size: 10.5px; color: var(--success); margin: 0; padding: 0; align-self: start; }
+.metric-sub { grid-column: 2; grid-row: 2; width: auto; font-size: 10.5px; color: var(--muted); margin: 0; padding: 0; align-self: start; }
 .account-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
 .account-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .account-side { display: flex; flex-direction: column; gap: 16px; }
@@ -835,10 +871,8 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .onboarding-step strong { display: block; font-size: 11.5px; }
 .onboarding-step small { display: block; font-size: 10px; color: var(--muted); }
 .onboarding-step > .icon:last-child { margin-left: auto; color: var(--muted); }
-.admin-metric { padding: 18px; flex-wrap: wrap; }
+.admin-metric { padding: 18px; }
 .admin-metric.featured { background: linear-gradient(135deg, rgba(35, 55, 105, .5), rgba(14, 22, 42, .6)); border-color: rgba(91, 140, 255, .28); }
-.metric-trend { width: 100%; font-size: 10.5px; color: var(--success); margin-top: 4px; padding-left: 51px; }
-.metric-sub { width: 100%; font-size: 10.5px; color: var(--muted); margin-top: 4px; padding-left: 51px; }
 .admin-content .metric-grid { margin-bottom: 0; }
 .search-form { display: flex; align-items: center; gap: 9px; flex: 1; max-width: 560px; position: relative; }
 .search-form .input { padding-left: 38px; flex: 1; min-width: 180px; }
@@ -1038,7 +1072,7 @@ main.site-main, .admin-content { transition: opacity .15s ease; }
   .account-balance { width: 100%; text-align: left; }
   .metric-grid-4, .metric-grid-3 { grid-template-columns: 1fr; }
   .metric-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric-grid-4 .metric-card { padding: 14px; gap: 10px; }
+  .metric-grid-4 .metric-card { grid-template-columns: 34px minmax(0, 1fr); padding: 13px; column-gap: 10px; }
   .metric-grid-4 .metric-icon { width: 34px; height: 34px; }
   .subscription-side, .order-side, .account-side { grid-template-columns: 1fr; }
   .account-nav { border-radius: 11px; flex-wrap: wrap; overflow: visible; }
