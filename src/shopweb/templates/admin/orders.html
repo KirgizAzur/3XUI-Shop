@@ -16,9 +16,9 @@
       <button class="btn btn-soft btn-sm" type="submit">Найти</button>
     </form>
     <div class="filter-row compact">
-      <a class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.orders') }}">Все</a>
+      <a data-pjax class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.orders') }}">Все</a>
       {% for value, label in [('created','Ожидают'),('awaiting_confirmation','На проверке'),('paid','Оплачены'),('completed','Завершены'),('failed','Ошибки'),('cancelled','Отменены')] %}
-        <a class="filter-chip {{ 'is-active' if status == value }}" href="{{ url_for('admin.orders', status=value) }}">{{ label }}</a>
+        <a data-pjax class="filter-chip {{ 'is-active' if status == value }}" href="{{ url_for('admin.orders', status=value) }}">{{ label }}</a>
       {% endfor %}
     </div>
   </div>

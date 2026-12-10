@@ -27,9 +27,9 @@
   <div class="container">
     {% if groups %}
       <div class="filter-row">
-        <a class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
+        <a data-pjax class="filter-chip {{ 'is-active' if not selected_host }}" href="{{ url_for('public.tariffs') }}">Все серверы</a>
         {% for group in groups %}
-          <a class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
+          <a data-pjax class="filter-chip {{ 'is-active' if selected_host == group.host_id }}"
              href="{{ url_for('public.tariffs', host=group.host_id) }}">
             {{ group.flag }} {{ group.host_name }}
           </a>

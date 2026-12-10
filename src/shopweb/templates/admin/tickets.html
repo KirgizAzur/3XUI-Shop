@@ -10,10 +10,10 @@
 <div class="panel">
   <div class="panel-head">
     <div class="filter-row compact">
-      <a class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.tickets') }}">Все</a>
-      <a class="filter-chip {{ 'is-active' if status == 'open' }}" href="{{ url_for('admin.tickets', status='open') }}">Открытые</a>
-      <a class="filter-chip {{ 'is-active' if status == 'answered' }}" href="{{ url_for('admin.tickets', status='answered') }}">С ответом</a>
-      <a class="filter-chip {{ 'is-active' if status == 'closed' }}" href="{{ url_for('admin.tickets', status='closed') }}">Закрытые</a>
+      <a data-pjax class="filter-chip {{ 'is-active' if not status }}" href="{{ url_for('admin.tickets') }}">Все</a>
+      <a data-pjax class="filter-chip {{ 'is-active' if status == 'open' }}" href="{{ url_for('admin.tickets', status='open') }}">Открытые</a>
+      <a data-pjax class="filter-chip {{ 'is-active' if status == 'answered' }}" href="{{ url_for('admin.tickets', status='answered') }}">С ответом</a>
+      <a data-pjax class="filter-chip {{ 'is-active' if status == 'closed' }}" href="{{ url_for('admin.tickets', status='closed') }}">Закрытые</a>
     </div>
   </div>
   {% if tickets %}
