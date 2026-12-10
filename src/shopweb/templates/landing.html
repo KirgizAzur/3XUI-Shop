@@ -100,13 +100,9 @@
             <span class="host-pill">{{ group.plans|length }} {{ 'тариф' if group.plans|length == 1 else 'тарифа' }}</span>
           </div>
           <div class="plan-grid">
-            {% if group.plans %}
-              {% for plan in group.plans %}
-                {{ plan_card(plan, group, featured=plan.is_featured) }}
-              {% endfor %}
-            {% else %}
-              <div class="empty-inline">Для этого сервера пока нет тарифов.</div>
-            {% endif %}
+            {% for plan in group.plans %}
+              {{ plan_card(plan, group, featured=plan.is_featured) }}
+            {% endfor %}
           </div>
         </div>
       {% endfor %}
