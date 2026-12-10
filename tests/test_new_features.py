@@ -68,6 +68,8 @@ def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_wi
     assert "Без лимита устройств" in html
     assert "Без лимита трафика" in html
     assert "Старт после покупки" in html
+    assert "Срок подписки" not in html
+    assert "Все популярные протоколы" not in html
 
 
 def test_admin_creates_plan_with_custom_duration(app, client, host_with_plan):

@@ -32,19 +32,14 @@
       {% if plan.start_on_first_use %}Старт после первого подключения{% else %}Старт после покупки{% endif %}
     </span>
   </div>
-  <ul class="plan-features">
-    {% set feature_list = plan.features|features %}
-    {% if feature_list %}
+  {% set feature_list = plan.features|features %}
+  {% if feature_list %}
+    <ul class="plan-features">
       {% for feature in feature_list[:6] %}
         <li>{{ icon('check', 15) }} <span>{{ feature }}</span></li>
       {% endfor %}
-    {% else %}
-      <li>{{ icon('check', 15) }} <span>Срок подписки {{ plan.duration_value|duration(plan.duration_unit) }}</span></li>
-      <li>{{ icon('check', 15) }} <span>Сервер: {{ group.host_name }}</span></li>
-      <li>{{ icon('check', 15) }} <span>Все популярные протоколы</span></li>
-      <li>{{ icon('check', 15) }} <span>Поддержка в личном кабинете</span></li>
-    {% endif %}
-  </ul>
+    </ul>
+  {% endif %}
   <a class="btn {{ 'btn-primary' if featured else 'btn-soft' }} btn-block plan-cta"
      href="{% if current_user %}{{ url_for('account.checkout', plan_id=plan.id) }}{% else %}{{ url_for('auth.register', next=url_for('account.checkout', plan_id=plan.id)) }}{% endif %}">
     Выбрать тариф {{ icon('arrow-right', 16) }}
