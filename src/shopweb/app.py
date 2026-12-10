@@ -121,12 +121,12 @@ def create_app() -> Flask:
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data: https://t.me https://yookassa.ru; "
-            "style-src 'self' 'unsafe-inline' https://yookassa.ru; "
-            "script-src 'self' https://telegram.org https://yookassa.ru; "
-            "font-src 'self' data: https://yookassa.ru; "
-            "connect-src 'self' https://yookassa.ru https://yoomoney.ru; "
-            "frame-src https://oauth.telegram.org https://yookassa.ru https://yoomoney.ru; "
+            "default-src 'self'; img-src 'self' data: https://t.me https://yookassa.ru https://static.yoomoney.ru; "
+            "style-src 'self' 'unsafe-inline' https://yookassa.ru https://static.yoomoney.ru; "
+            "script-src 'self' https://telegram.org https://yookassa.ru https://static.yoomoney.ru; "
+            "font-src 'self' data: https://yookassa.ru https://static.yoomoney.ru; "
+            "connect-src 'self' https://yookassa.ru https://yoomoney.ru https://static.yoomoney.ru; "
+            "frame-src https://oauth.telegram.org https://yookassa.ru https://yoomoney.ru https://static.yoomoney.ru; "
             "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https:",
         )
         if request.path.startswith(("/account", "/admin")):
