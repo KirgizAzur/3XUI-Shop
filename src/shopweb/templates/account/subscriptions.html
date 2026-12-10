@@ -34,10 +34,10 @@
             <div class="key-meta">
               {% if key.is_pending %}
                 <div><span>Срок</span><strong>После подключения</strong></div>
-                <div><span>Тариф</span><strong>{{ key.pending_months }} мес.</strong></div>
+                <div><span>Тариф</span><strong>{{ (key.pending_duration_value or key.pending_months)|duration(key.pending_duration_unit or 'month') }}</strong></div>
               {% else %}
                 <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
-                <div><span>Осталось</span><strong>{{ key.days_left }} дн.</strong></div>
+                <div><span>Осталось</span><strong>{{ key.time_left }}</strong></div>
               {% endif %}
             </div>
             <div class="progress"><i style="width: {{ key.progress }}%"></i></div>

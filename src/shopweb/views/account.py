@@ -69,6 +69,8 @@ def _create_order_with_payment(
     plan: dict | None = None,
     key: dict | None = None,
     months: int = 0,
+    duration_value: int = 0,
+    duration_unit: str = "month",
     promo_code: str = "",
     email: str = "",
 ) -> tuple[dict | None, str | None]:
@@ -83,6 +85,8 @@ def _create_order_with_payment(
         host_id=int(plan["host_id"]) if plan else (int(key["host_id"]) if key else None),
         key_id=int(key["id"]) if key else None,
         months=months,
+        duration_value=duration_value,
+        duration_unit=duration_unit,
         promo_code=promo_code,
         email=email,
         payment_method=method,
@@ -264,6 +268,8 @@ def checkout_submit(plan_id: int):
         plan=plan,
         key=key,
         months=int(plan["months"]),
+        duration_value=int(plan.get("duration_value") or plan["months"]),
+        duration_unit=plan.get("duration_unit") or "month",
         promo_code=promo_code if promo else "",
         email=email,
     )

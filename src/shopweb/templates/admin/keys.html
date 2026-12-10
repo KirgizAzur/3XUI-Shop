@@ -28,7 +28,7 @@
               <td class="mono small">{{ key.email }}</td>
               <td><a href="{{ url_for('admin.user_detail', user_id=key.user_id) }}">{{ key.user_email }}</a></td>
               <td>{{ key.expiry_at|dt }}</td>
-              <td>{{ key.days_left }} дн.</td>
+              <td>{{ key.time_left }}</td>
               <td><span class="badge badge-{{ 'success' if key.is_active else 'muted' }}">{{ 'Активна' if key.is_active else 'Истекла' }}</span></td>
               <td>
                 <details class="row-actions">

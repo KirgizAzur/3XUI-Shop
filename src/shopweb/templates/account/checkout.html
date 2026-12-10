@@ -74,7 +74,7 @@
             <div><strong>{{ plan.name }}</strong><span>{{ plan.host_name }}</span></div>
           </div>
           <div class="summary-plan">
-            <div><span>Срок</span><strong>{{ plan.months }} мес.</strong></div>
+            <div><span>Срок</span><strong>{{ plan.duration_value|duration(plan.duration_unit) }}</strong></div>
             <div><span>Сервер</span><strong>{{ plan.host_name }}</strong></div>
             {% if plan.device_limit %}<div><span>Устройств</span><strong>До {{ plan.device_limit }}</strong></div>{% endif %}
             {% if plan.traffic_limit_gb %}<div><span>Трафик</span><strong>{{ plan.traffic_limit_gb }} ГБ</strong></div>{% endif %}

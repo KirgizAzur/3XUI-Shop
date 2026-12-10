@@ -8,7 +8,7 @@
   {% endif %}
   <div class="plan-top">
     <div class="plan-name">{{ plan.name }}</div>
-    <div class="plan-months">{{ plan.months }} {{ 'месяц' if plan.months == 1 else ('месяца' if plan.months in [2,3,4] else 'месяцев') }}</div>
+    <div class="plan-months">{{ plan.duration_value|duration(plan.duration_unit) }}</div>
   </div>
   <div class="plan-price">
     <span class="price-now">{{ plan.price|money }}</span>
@@ -18,7 +18,7 @@
   </div>
   <div class="plan-per-month">
     {% if plan.discount_percent %}<span class="save">{{ '−' ~ plan.discount_percent ~ '%' }}</span>{% endif %}
-    {{ plan.per_month|money }} / мес
+    {% if plan.duration_unit in ['month', 'year'] %}{{ plan.per_month|money }} / мес{% else %}за {{ plan.duration_value|duration(plan.duration_unit) }}{% endif %}
   </div>
   {% if plan.device_limit or plan.traffic_limit_gb or plan.start_on_first_use %}
     <div class="plan-limits">
@@ -34,7 +34,7 @@
         <li>{{ icon('check', 15) }} <span>{{ feature }}</span></li>
       {% endfor %}
     {% else %}
-      <li>{{ icon('check', 15) }} <span>Срок подписки {{ plan.months }} мес.</span></li>
+      <li>{{ icon('check', 15) }} <span>Срок подписки {{ plan.duration_value|duration(plan.duration_unit) }}</span></li>
       <li>{{ icon('check', 15) }} <span>Сервер: {{ group.host_name }}</span></li>
       <li>{{ icon('check', 15) }} <span>Все популярные протоколы</span></li>
       <li>{{ icon('check', 15) }} <span>Поддержка в личном кабинете</span></li>

@@ -23,6 +23,8 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Лимит устройств" in html
     assert "Лимит трафика, ГБ" in html
     assert "Старт после первого использования" in html
+    assert "Единица срока" in html
+    assert "Годы" in html
     assert "100 ГБ" in html
 
     dashboard = client.get("/admin/")
@@ -58,6 +60,29 @@ def test_order_sbp_qr_page(app, client):
     image = client.get(f"/account/order/{order['public_id']}/qr.png")
     assert image.status_code == 200
     assert image.mimetype == "image/png"
+
+
+def test_admin_creates_plan_with_custom_duration(app, client, host_with_plan):
+    register(client, "durationadmin@test.local")
+    host_id, _plan_id = host_with_plan
+    response = client.post(
+        "/admin/plans",
+        data={
+            "host_id": host_id,
+            "name": "6 дней",
+            "duration_value": "6",
+            "duration_unit": "day",
+            "price": "77",
+            "is_active": "on",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    created = next(plan for plan in db.list_plans(active_only=False) if plan["name"] == "6 дней")
+    assert created["duration_value"] == 6
+    assert created["duration_unit"] == "day"
+    tariffs = client.get("/tariffs")
+    assert "6 дней" in tariffs.get_data(as_text=True)
 
 
 def test_subscription_code_format():

@@ -74,7 +74,7 @@
               <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td>{{ key.expiry_at|dt }}</td>
-              <td>{{ key.days_left }} дн.</td>
+              <td>{{ key.time_left }}</td>
               <td><a class="icon-link" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener" title="Открыть">{{ icon('external', 15) }}</a></td>
             </tr>
           {% endfor %}

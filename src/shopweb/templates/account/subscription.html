@@ -85,7 +85,7 @@
               <div class="extend-grid">
                 {% for plan in plans %}
                   <a class="extend-option" href="{{ url_for('account.checkout', plan_id=plan.id, key_id=key.id) }}">
-                    <span class="extend-months">{{ plan.months }} мес.</span>
+                    <span class="extend-months">{{ plan.duration_value|duration(plan.duration_unit) }}</span>
                     <span class="extend-price">{{ plan.price|money }}</span>
                     <span class="extend-action">Продлить {{ icon('arrow-right', 14) }}</span>
                   </a>
@@ -133,7 +133,7 @@
               <div><dt>Срок</dt><dd>Начнётся после первого подключения</dd></div>
             {% else %}
               <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
-              <div><dt>Осталось</dt><dd>{{ key.days_left }} дн.</dd></div>
+              <div><dt>Осталось</dt><dd>{{ key.time_left }}</dd></div>
             {% endif %}
             {% if key.device_limit %}<div><dt>Устройств</dt><dd>До {{ key.device_limit }}</dd></div>{% endif %}
             {% if key.traffic_limit_gb %}<div><dt>Трафик</dt><dd>{{ key.traffic_limit_gb }} ГБ</dd></div>{% endif %}

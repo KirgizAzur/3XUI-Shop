@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
@@ -181,6 +182,29 @@ def test_provisioning_end_to_end(app, panel):
     extended = provisioning.fulfill_order(extend["id"], method="manual")
     assert extended["ok"] is True
     assert db.get_key(key["id"])["expiry_at"] > first_expiry
+
+
+def test_provisioning_hour_duration(app, panel):
+    state, port = panel
+    user, _ = db.create_user("hours@test.local", "hash", "Часы")
+    host_id = db.create_host("Hours host", f"http://127.0.0.1:{port}", "secret-token", "1,2")
+    plan_id = db.create_plan(
+        host_id, "3 часа", 1, 30, duration_value=3, duration_unit="hour",
+    )
+    order = db.create_order(
+        user_id=user["id"], kind="purchase", amount=30, discount=0, total=30,
+        plan_id=plan_id, host_id=host_id, months=1,
+        duration_value=3, duration_unit="hour",
+        payment_method="manual", status="paid", payment_id="manual:hours",
+    )
+    result = provisioning.fulfill_order(order["id"], method="manual")
+    assert result["ok"] is True
+    key = db.get_key(result["key_id"])
+    expiry = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
+    now = datetime.now(timezone.utc)
+    seconds = (expiry - now).total_seconds()
+    assert 3 * 3600 - 120 <= seconds <= 3 * 3600 + 120
+    assert key["time_left"].endswith("ч")
 
 
 def test_pending_activation_and_plan_limits(app, panel):

@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, url_fo
 
 from .. import db
 from ..auth import current_user
+from ..durations import duration_to_months
 from ..utils import plan_discount_percent
 
 bp = Blueprint("public", __name__)
@@ -19,7 +20,12 @@ def _landing_data() -> dict:
     stats = db.admin_stats()
     for group in groups:
         for plan in group["plans"]:
-            plan["per_month"] = round(float(plan["price"]) / max(1, int(plan["months"])), 0)
+            plan["per_month"] = round(
+                float(plan["price"]) / max(0.01, duration_to_months(
+                    plan.get("duration_value") or plan["months"],
+                    plan.get("duration_unit") or "month",
+                )), 0,
+            )
             plan["discount_percent"] = plan_discount_percent(plan["price"], plan.get("old_price"))
     return {
         "groups": groups,

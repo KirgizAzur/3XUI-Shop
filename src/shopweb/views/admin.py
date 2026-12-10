@@ -27,6 +27,7 @@ from flask import (
 
 from .. import auth, config, db, payments, provisioning, xui
 from ..auth import admin_required
+from ..durations import normalize_duration
 from ..utils import fmt_money
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -400,14 +401,16 @@ def plans():
 def plan_create():
     host_id = request.form.get("host_id", type=int)
     name = (request.form.get("name") or "").strip()
-    months = request.form.get("months", type=int) or 0
+    raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
+    duration_unit_raw = request.form.get("duration_unit") or "month"
+    duration_value, duration_unit = normalize_duration(raw_duration, duration_unit_raw)
     price = request.form.get("price", type=float)
     if not host_id or not db.get_host(host_id):
         flash("Выберите сервер", "danger")
     elif len(name) < 2:
         flash("Укажите название тарифа", "danger")
-    elif not 1 <= months <= 60:
-        flash("Срок должен быть от 1 до 60 месяцев", "danger")
+    elif raw_duration < 1:
+        flash("Укажите срок действия тарифа", "danger")
     elif price is None or not math.isfinite(price) or price < 0:
         flash("Укажите корректную цену", "danger")
     else:
@@ -417,7 +420,9 @@ def plan_create():
         db.create_plan(
             host_id=host_id,
             name=name,
-            months=months,
+            months=duration_value,
+            duration_value=duration_value,
+            duration_unit=duration_unit,
             price=price,
             old_price=old_price,
             features=(request.form.get("features") or "").strip(),
@@ -440,9 +445,11 @@ def plan_update(plan_id: int):
     if not plan:
         abort(404)
     name = (request.form.get("name") or "").strip()
-    months = request.form.get("months", type=int) or 0
+    raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
+    duration_unit_raw = request.form.get("duration_unit") or "month"
+    duration_value, duration_unit = normalize_duration(raw_duration, duration_unit_raw)
     price = request.form.get("price", type=float)
-    if len(name) < 2 or not 1 <= months <= 60 or price is None or not math.isfinite(price) or price < 0:
+    if len(name) < 2 or raw_duration < 1 or price is None or not math.isfinite(price) or price < 0:
         flash("Проверьте название, срок и цену", "danger")
     else:
         old_price = request.form.get("old_price", type=float)
@@ -452,7 +459,8 @@ def plan_update(plan_id: int):
             plan_id,
             host_id=request.form.get("host_id", type=int) or plan["host_id"],
             name=name,
-            months=months,
+            duration_value=duration_value,
+            duration_unit=duration_unit,
             price=price,
             old_price=old_price,
             features=(request.form.get("features") or "").strip(),

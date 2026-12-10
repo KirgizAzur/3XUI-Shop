@@ -12,6 +12,13 @@ from typing import Any
 
 from . import db, xui
 from .config import DATA_DIR
+from .durations import (
+    DEFAULT_DURATION_UNIT,
+    add_duration,
+    combine_durations,
+    duration_to_months,
+    normalize_duration,
+)
 from .utils import slugify
 
 logger = logging.getLogger(__name__)
@@ -70,8 +77,13 @@ def provision_purchase(order: dict) -> dict:
     if not host.get("is_active"):
         return {"ok": False, "error": "Хост отключён администратором"}
 
-    months = int(order.get("months") or 0)
-    if months <= 0:
+    duration_value = int(order.get("duration_value") or 0)
+    duration_unit = order.get("duration_unit") or DEFAULT_DURATION_UNIT
+    if duration_value <= 0:
+        duration_value = int(order.get("months") or 0)
+        duration_unit = DEFAULT_DURATION_UNIT
+    duration_value, duration_unit = normalize_duration(duration_value, duration_unit)
+    if duration_value <= 0:
         return {"ok": False, "error": "Некорректный срок подписки"}
 
     plan = db.get_plan(int(order["plan_id"])) if order.get("plan_id") else None
@@ -98,9 +110,17 @@ def provision_purchase(order: dict) -> dict:
 
     pending_activation = 0
     pending_months = 0
+    pending_duration_value = 0
+    pending_duration_unit = duration_unit
     if existing_key and existing_key.get("pending_activation"):
         pending_activation = 1
-        pending_months = int(existing_key.get("pending_months") or 0) + months
+        pending_duration_value, pending_duration_unit = combine_durations(
+            existing_key.get("pending_duration_value") or existing_key.get("pending_months") or 1,
+            existing_key.get("pending_duration_unit") or DEFAULT_DURATION_UNIT,
+            duration_value,
+            duration_unit,
+        )
+        pending_months = max(1, round(duration_to_months(pending_duration_value, pending_duration_unit)))
         try:
             new_expiry = datetime.fromisoformat(
                 str(existing_key["expiry_at"]).replace("Z", "+00:00")
@@ -111,13 +131,15 @@ def provision_purchase(order: dict) -> dict:
             new_expiry = new_expiry.replace(tzinfo=timezone.utc)
     elif existing_key:
         base = _base_expiry(existing_key)
-        new_expiry = xui.add_months(base, months)
+        new_expiry = add_duration(base, duration_value, duration_unit)
     elif start_on_first_use:
         new_expiry = _pending_expiry()
         pending_activation = 1
-        pending_months = months
+        pending_duration_value = duration_value
+        pending_duration_unit = duration_unit
+        pending_months = max(1, round(duration_to_months(duration_value, duration_unit)))
     else:
-        new_expiry = xui.add_months(_now(), months)
+        new_expiry = add_duration(_now(), duration_value, duration_unit)
 
     expiry_ms = int(new_expiry.timestamp() * 1000)
 
@@ -146,6 +168,8 @@ def provision_purchase(order: dict) -> dict:
             traffic_limit_gb=traffic_limit_gb,
             pending_activation=pending_activation,
             pending_months=pending_months,
+            pending_duration_value=pending_duration_value,
+            pending_duration_unit=pending_duration_unit,
         )
         if not updated:
             return {"ok": False, "error": "Не удалось сохранить продление в базе"}
@@ -163,6 +187,8 @@ def provision_purchase(order: dict) -> dict:
             traffic_limit_gb=traffic_limit_gb,
             pending_activation=pending_activation,
             pending_months=pending_months,
+            pending_duration_value=pending_duration_value,
+            pending_duration_unit=pending_duration_unit,
         )
         if not key_id:
             return {"ok": False, "error": "Не удалось сохранить подписку в базе"}
@@ -351,11 +377,16 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
         return False
     if _traffic_used(host, key["email"]) <= 0:
         return False
-    months = int(key.get("pending_months") or 0)
-    if months <= 0:
+    duration_value = int(key.get("pending_duration_value") or 0)
+    duration_unit = key.get("pending_duration_unit") or DEFAULT_DURATION_UNIT
+    if duration_value <= 0:
+        duration_value = int(key.get("pending_months") or 0)
+        duration_unit = DEFAULT_DURATION_UNIT
+    duration_value, duration_unit = normalize_duration(duration_value, duration_unit)
+    if duration_value <= 0:
         return False
     now = _now()
-    new_expiry = xui.add_months(now, months)
+    new_expiry = add_duration(now, duration_value, duration_unit)
     try:
         xui.upsert_client(
             host,
@@ -374,6 +405,8 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
         expiry_at=new_expiry.isoformat(timespec="seconds"),
         pending_activation=0,
         pending_months=0,
+        pending_duration_value=0,
+        pending_duration_unit=DEFAULT_DURATION_UNIT,
         started_at=now.isoformat(timespec="seconds"),
     )
     logger.info("Подписка %s активирована после первого подключения", key.get("id"))

@@ -45,7 +45,7 @@
       <div class="metric-card">
         <span class="metric-icon">{{ icon('clock', 18) }}</span>
         <div>
-          <strong>{% if nearest %}{{ nearest.days_left }} дн.{% else %}—{% endif %}</strong>
+          <strong>{% if nearest %}{{ nearest.time_left }}{% else %}—{% endif %}</strong>
           <span>до окончания</span>
         </div>
       </div>
@@ -78,11 +78,11 @@
               {% if nearest.is_pending %}
                 <div class="sub-progress-info">
                   <span>Срок начнётся после первого подключения</span>
-                  <span>{{ nearest.pending_months }} мес.</span>
+                  <span>{{ (nearest.pending_duration_value or nearest.pending_months)|duration(nearest.pending_duration_unit or 'month') }}</span>
                 </div>
               {% else %}
                 <div class="sub-progress-info">
-                  <span>Осталось {{ nearest.days_left }} дн.</span>
+                  <span>Осталось {{ nearest.time_left }}</span>
                   <span>до {{ nearest.expiry_at|dt }}</span>
                 </div>
               {% endif %}

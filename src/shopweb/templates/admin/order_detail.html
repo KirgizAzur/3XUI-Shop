@@ -47,7 +47,7 @@
       <div><dt>Тип</dt><dd>{{ 'Покупка' if order.kind == 'purchase' else 'Пополнение' }}</dd></div>
       <div><dt>Тариф</dt><dd>{{ order.plan_name or '—' }}</dd></div>
       <div><dt>Сервер</dt><dd>{{ order.host_name or '—' }}</dd></div>
-      <div><dt>Срок</dt><dd>{{ order.months }} мес.</dd></div>
+      <div><dt>Срок</dt><dd>{{ (order.duration_value or order.months)|duration(order.duration_unit or 'month') }}</dd></div>
       <div><dt>Сумма</dt><dd>{{ order.amount|money }}</dd></div>
       <div><dt>Скидка</dt><dd>{{ order.discount|money }}{% if order.promo_code %} · {{ order.promo_code }}{% endif %}</dd></div>
       <div><dt>Итого</dt><dd><strong>{{ order.total|money }}</strong></dd></div>

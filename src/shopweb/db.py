@@ -19,6 +19,7 @@ from typing import Any
 
 from .config import BACKUP_DIR, DB_PATH
 from .crypto import decrypt, encrypt
+from .durations import DEFAULT_DURATION_UNIT, duration_to_months, normalize_duration
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +207,8 @@ CREATE TABLE IF NOT EXISTS plans (
     host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
     name        TEXT NOT NULL,
     months      INTEGER NOT NULL,
+    duration_value INTEGER NOT NULL DEFAULT 1,
+    duration_unit  TEXT NOT NULL DEFAULT 'month',
     price       REAL NOT NULL,
     old_price   REAL,
     features    TEXT,
@@ -234,6 +237,8 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     pending_activation INTEGER NOT NULL DEFAULT 0,
     pending_months INTEGER NOT NULL DEFAULT 0,
+    pending_duration_value INTEGER NOT NULL DEFAULT 0,
+    pending_duration_unit TEXT NOT NULL DEFAULT 'month',
     started_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_keys_user ON vpn_keys(user_id);
@@ -248,6 +253,8 @@ CREATE TABLE IF NOT EXISTS orders (
     host_id         INTEGER REFERENCES hosts(id) ON DELETE SET NULL,
     key_id          INTEGER REFERENCES vpn_keys(id) ON DELETE SET NULL,
     months          INTEGER NOT NULL DEFAULT 0,
+    duration_value  INTEGER NOT NULL DEFAULT 0,
+    duration_unit   TEXT NOT NULL DEFAULT 'month',
     amount          REAL NOT NULL DEFAULT 0,
     discount        REAL NOT NULL DEFAULT 0,
     total           REAL NOT NULL DEFAULT 0,
@@ -388,11 +395,30 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "duration_value", "INTEGER NOT NULL DEFAULT 1")
+    _ensure_column(conn, "plans", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
+    _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "orders", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_months", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "pending_duration_value", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "pending_duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "vpn_keys", "started_at", "TEXT")
+    # Старые записи хранили только месяцы — переносим их в новые поля один раз.
+    conn.execute(
+        "UPDATE plans SET duration_value = months, duration_unit = 'month' "
+        "WHERE duration_value = 1 AND duration_unit = 'month' AND months <> 1"
+    )
+    conn.execute(
+        "UPDATE orders SET duration_value = months, duration_unit = 'month' "
+        "WHERE duration_value = 0"
+    )
+    conn.execute(
+        "UPDATE vpn_keys SET pending_duration_value = pending_months, pending_duration_unit = 'month' "
+        "WHERE pending_duration_value = 0 AND pending_months > 0"
+    )
     _migrate_usernames(conn)
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username "
@@ -960,17 +986,26 @@ def create_plan(
     device_limit: int = 0,
     traffic_limit_gb: int = 0,
     start_on_first_use: int = 0,
+    duration_value: int | None = None,
+    duration_unit: str = DEFAULT_DURATION_UNIT,
 ) -> int:
+    value, unit = normalize_duration(
+        months if duration_value is None else duration_value,
+        DEFAULT_DURATION_UNIT if duration_value is None else duration_unit,
+    )
+    months_compat = max(1, round(duration_to_months(value, unit)))
     with connect() as conn:
         cur = conn.execute(
             """
-            INSERT INTO plans (host_id, name, months, price, old_price, features,
-                               badge, is_active, sort_order, device_limit,
-                               traffic_limit_gb, start_on_first_use, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
+                               price, old_price, features, badge, is_active,
+                               sort_order, device_limit, traffic_limit_gb,
+                               start_on_first_use, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                int(host_id), name.strip(), int(months), round(float(price), 2),
+                int(host_id), name.strip(), months_compat, value, unit,
+                round(float(price), 2),
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
@@ -981,12 +1016,26 @@ def create_plan(
 
 
 def update_plan(plan_id: int, **fields: Any) -> bool:
-    allowed = {"host_id", "name", "months", "price", "old_price", "features",
-               "badge", "is_active", "sort_order", "device_limit",
-               "traffic_limit_gb", "start_on_first_use"}
+    allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
+               "price", "old_price", "features", "badge", "is_active",
+               "sort_order", "device_limit", "traffic_limit_gb", "start_on_first_use"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
+    if "duration_value" in updates or "duration_unit" in updates:
+        current = get_plan(plan_id) or {}
+        value, unit = normalize_duration(
+            updates.get("duration_value", current.get("duration_value") or 1),
+            updates.get("duration_unit", current.get("duration_unit") or DEFAULT_DURATION_UNIT),
+        )
+        updates["duration_value"] = value
+        updates["duration_unit"] = unit
+        updates["months"] = max(1, round(duration_to_months(value, unit)))
+    elif "months" in updates:
+        value, unit = normalize_duration(updates["months"], DEFAULT_DURATION_UNIT)
+        updates["months"] = max(1, round(duration_to_months(value, unit)))
+        updates["duration_value"] = value
+        updates["duration_unit"] = unit
     if "price" in updates:
         updates["price"] = round(float(updates["price"]), 2)
     if "old_price" in updates:
@@ -1073,6 +1122,8 @@ def create_key(
     traffic_limit_gb: int = 0,
     pending_activation: int = 0,
     pending_months: int = 0,
+    pending_duration_value: int = 0,
+    pending_duration_unit: str = DEFAULT_DURATION_UNIT,
 ) -> int:
     now = utcnow()
     with connect() as conn:
@@ -1081,12 +1132,14 @@ def create_key(
             INSERT INTO vpn_keys (user_id, host_id, client_uuid, sub_token, email,
                                   expiry_at, created_at, updated_at, comment,
                                   device_limit, traffic_limit_gb, pending_activation,
-                                  pending_months)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  pending_months, pending_duration_value,
+                                  pending_duration_unit)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (user_id, host_id, client_uuid, sub_token, email, expiry_at, now, now,
              comment, max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
-             1 if pending_activation else 0, max(0, int(pending_months))),
+             1 if pending_activation else 0, max(0, int(pending_months)),
+             max(0, int(pending_duration_value)), pending_duration_unit),
         )
         return int(cur.lastrowid)
 
@@ -1095,7 +1148,7 @@ def update_key(key_id: int, **fields: Any) -> bool:
     allowed = {
         "client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id",
         "device_limit", "traffic_limit_gb", "pending_activation", "pending_months",
-        "started_at",
+        "pending_duration_value", "pending_duration_unit", "started_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1130,16 +1183,37 @@ def get_key(key_id: int) -> dict[str, Any] | None:
     return key
 
 
+def remaining_label(expiry_at: str | None) -> str:
+    if not expiry_at:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(str(expiry_at).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        seconds = int((dt - datetime.now(timezone.utc)).total_seconds())
+    except Exception:
+        return "—"
+    if seconds <= 0:
+        return "истекла"
+    if seconds < 3600:
+        return f"{max(1, seconds // 60)} мин"
+    if seconds < 86400:
+        return f"{seconds // 3600} ч"
+    return f"{seconds // 86400} дн."
+
+
 def _decorate_key(row: dict[str, Any]) -> dict[str, Any]:
     pending = bool(row.get("pending_activation"))
     row["is_pending"] = pending
     if pending:
         row["is_active"] = True
         row["days_left"] = 0
+        row["time_left"] = "После подключения"
         row["progress"] = 0
     else:
         row["is_active"] = (row.get("expiry_at") or "") > utcnow()
         row["days_left"] = days_left(row.get("expiry_at"))
+        row["time_left"] = remaining_label(row.get("expiry_at"))
         row["progress"] = _key_progress(row)
     return row
 
@@ -1285,6 +1359,8 @@ def create_order(
     host_id: int | None = None,
     key_id: int | None = None,
     months: int = 0,
+    duration_value: int = 0,
+    duration_unit: str = DEFAULT_DURATION_UNIT,
     promo_code: str = "",
     email: str = "",
     payment_method: str = "",
@@ -1299,12 +1375,14 @@ def create_order(
             """
             INSERT INTO orders
                 (public_id, user_id, kind, plan_id, host_id, key_id, months,
-                 amount, discount, total, promo_code, payment_method, status,
-                 payment_id, payment_url, email, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 duration_value, duration_unit, amount, discount, total,
+                 promo_code, payment_method, status, payment_id, payment_url,
+                 email, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 public_id, user_id, kind, plan_id, host_id, key_id, int(months),
+                max(0, int(duration_value)), duration_unit,
                 round(float(amount), 2), round(float(discount), 2), round(float(total), 2),
                 promo_code or "", payment_method or "", status, payment_id, payment_url,
                 email or "", now, now,
