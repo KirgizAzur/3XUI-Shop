@@ -24,14 +24,6 @@
       </div>
     {% endif %}
 
-    {% if is_admin %}
-      <div class="callout">
-        {{ icon('shield', 20) }}
-        <div><strong>Вы администратор</strong><span>Управляйте серверами, тарифами и заказами в панели.</span></div>
-        <a class="btn btn-soft btn-sm" href="{{ url_for('admin.dashboard') }}">Открыть админ-панель</a>
-      </div>
-    {% endif %}
-
     <div class="metric-grid metric-grid-4">
       <div class="metric-card">
         <span class="metric-icon">{{ icon('key', 18) }}</span>

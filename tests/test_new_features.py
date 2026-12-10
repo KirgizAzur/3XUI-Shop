@@ -58,6 +58,8 @@ def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     html = client.get("/account/").get_data(as_text=True)
     assert 'class="account-balance"' not in html
     assert 'class="balance-chip"' in html
+    assert "Вы администратор" not in html
+    assert "Открыть админ-панель" not in html
 
 
 def test_pending_order_page_does_not_show_technical_expiry(app, client):
