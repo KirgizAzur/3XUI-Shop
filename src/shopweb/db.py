@@ -1283,9 +1283,19 @@ def all_keys(q: str = "", page: int = 1, per_page: int = 30) -> tuple[list[dict[
     offset = (page - 1) * per_page
     where, params = "", []
     if q.strip():
-        like = f"%{q.strip()}%"
-        where = "WHERE k.email LIKE ? OR u.email LIKE ? OR h.name LIKE ?"
+        q = q.strip()
+        like = f"%{q}%"
+        where = "WHERE (k.email LIKE ? OR u.email LIKE ? OR h.name LIKE ?"
         params = [like, like, like]
+        code_match = re.fullmatch(r"KZ-([0-9A-Za-z]{6})", q, flags=re.IGNORECASE)
+        if code_match:
+            code = code_match.group(1)
+            where += " OR k.sub_token LIKE ?"
+            params.append(code.lower() + "%")
+            if code.isdigit():
+                where += " OR k.id = ?"
+                params.append(int(code))
+        where += ")"
     with connect() as conn:
         total = int(
             conn.execute(

@@ -11,7 +11,7 @@
   <div class="panel-head">
     <form class="search-form" method="get" action="{{ url_for('admin.keys') }}">
       <span class="search-icon">{{ icon('key', 16) }}</span>
-      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Email клиента, пользователь или сервер">
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Email, KZ-код, пользователь или сервер">
       <button class="btn btn-soft btn-sm" type="submit">Найти</button>
       {% if q %}<a class="muted-link" href="{{ url_for('admin.keys') }}">Сбросить</a>{% endif %}
     </form>
@@ -20,10 +20,11 @@
   {% if keys %}
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Сервер</th><th>Клиент</th><th>Пользователь</th><th>Действует до</th><th>Осталось</th><th>Статус</th><th>Действия</th></tr></thead>
+        <thead><tr><th>Код</th><th>Сервер</th><th>Клиент</th><th>Пользователь</th><th>Действует до</th><th>Осталось</th><th>Статус</th><th>Действия</th></tr></thead>
         <tbody>
           {% for key in keys %}
             <tr>
+              <td class="mono small">{{ key|key_code }}</td>
               <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td><a href="{{ url_for('admin.user_detail', user_id=key.user_id) }}">{{ key.user_email }}</a></td>

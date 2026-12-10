@@ -10,6 +10,24 @@ from shopweb import db
 from shopweb.utils import subscription_code
 
 
+def test_admin_can_find_key_by_public_identifier(app, client, host_with_plan):
+    register(client, "codesearch@test.local")
+    user = db.get_user_by_email("codesearch@test.local")
+    host_id, _plan_id = host_with_plan
+    key_id = db.create_key(
+        int(user["id"]), host_id, "uuid-search", "c3ab5b62cb24b427369f1856",
+        "search@test.local", "2030-01-01T00:00:00+00:00",
+    )
+    keys, total = db.all_keys("KZ-C3AB5B")
+    assert total == 1
+    assert keys[0]["id"] == key_id
+    page = client.get("/admin/keys?q=KZ-C3AB5B")
+    html = page.get_data(as_text=True)
+    assert page.status_code == 200
+    assert "KZ-C3AB5B" in html
+    assert "search@test.local" in html
+
+
 def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     register(client, "balanceheader@test.local")
     html = client.get("/account/").get_data(as_text=True)
