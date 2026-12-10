@@ -73,7 +73,14 @@ def health():
 
 @bp.get("/robots.txt")
 def robots():
-    body = "User-agent: *\nDisallow: /admin/\nDisallow: /account/\nDisallow: /order/\nAllow: /\n"
+    prefix = request.script_root.rstrip("/")
+    body = (
+        "User-agent: *\n"
+        f"Disallow: {prefix}/admin/\n"
+        f"Disallow: {prefix}/account/\n"
+        f"Disallow: {prefix}/order/\n"
+        "Allow: /\n"
+    )
     return body, 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 

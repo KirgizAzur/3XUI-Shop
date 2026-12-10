@@ -112,6 +112,8 @@ def create_app() -> Flask:
         configured_domain = (settings.get("brand_domain") or "").strip().rstrip("/")
         if configured_domain and not configured_domain.startswith(("http://", "https://")):
             configured_domain = "https://" + configured_domain
+        if configured_domain:
+            configured_domain += request.script_root.rstrip("/")
         return {
             "settings": settings,
             "brand_name": brand,
