@@ -91,6 +91,15 @@ def available_methods(settings: dict[str, str], user: dict | None = None) -> lis
     if settings.get("yookassa_enabled") == "1" and settings.get("yookassa_shop_id") and settings.get("yookassa_secret_key"):
         methods.append(
             {
+                "id": "yookassa_sbp",
+                "name": "СБП по QR-коду",
+                "description": "Отсканируйте QR в приложении банка",
+                "icon": "qr",
+                "badge": "Без перехода",
+            }
+        )
+        methods.append(
+            {
                 "id": "yookassa",
                 "name": "Карта или СБП",
                 "description": "ЮKassa: МИР, Visa, Mastercard, СБП",
@@ -171,6 +180,8 @@ def create_payment(order: dict, method: str, settings: dict[str, str], public_ba
     return_url = f"{public_base}/account/order/{order['public_id']}/return"
     if method == "yookassa":
         result = _create_yookassa(order, settings, return_url)
+    elif method == "yookassa_sbp":
+        result = _create_yookassa_sbp(order, settings)
     elif method == "cryptobot":
         result = _create_cryptobot(order, settings, return_url)
     elif method == "heleket":
@@ -185,6 +196,7 @@ def create_payment(order: dict, method: str, settings: dict[str, str], public_ba
         payment_method=method,
         payment_id=result["payment_id"],
         payment_url=result["payment_url"],
+        payment_qr=result.get("qr_data") or "",
         status="created",
     )
     return result
@@ -231,6 +243,54 @@ def _create_yookassa(order: dict, settings: dict[str, str], return_url: str) -> 
     if not pay_url:
         raise PaymentError("ЮKassa не вернула ссылку на оплату")
     return {"payment_id": str(data.get("id")), "payment_url": pay_url}
+
+
+def _create_yookassa_sbp(order: dict, settings: dict[str, str]) -> dict:
+    shop_id = settings.get("yookassa_shop_id", "").strip()
+    secret = settings.get("yookassa_secret_key", "").strip()
+    if not shop_id or not secret:
+        raise PaymentError("ЮKassa не настроена")
+    body: dict[str, Any] = {
+        "amount": {"value": f"{float(order['total']):.2f}", "currency": "RUB"},
+        "capture": True,
+        "payment_method_data": {"type": "sbp"},
+        "confirmation": {"type": "qr"},
+        "description": f"Заказ {order['public_id']} — VPN-подписка",
+        "metadata": {"order_public_id": order["public_id"]},
+    }
+    if settings.get("yookassa_receipts") == "1" and order.get("email"):
+        body["receipt"] = {
+            "customer": {"email": order["email"]},
+            "items": [
+                {
+                    "description": "VPN-подписка",
+                    "quantity": "1.00",
+                    "amount": {"value": f"{float(order['total']):.2f}", "currency": "RUB"},
+                    "vat_code": 1,
+                    "payment_subject": "service",
+                    "payment_mode": "full_payment",
+                }
+            ],
+        }
+    resp = _post(
+        "https://api.yookassa.ru/v3/payments",
+        json_body=body,
+        headers={"Idempotence-Key": order["public_id"] + "-sbp"},
+        auth=(shop_id, secret),
+    )
+    data = _json(resp)
+    if resp.status_code not in (200, 201):
+        message = data.get("description") or data.get("type") or resp.text[:200]
+        raise PaymentError(f"ЮKassa СБП: {message}")
+    confirmation = data.get("confirmation") or {}
+    qr_data = confirmation.get("confirmation_data")
+    if not qr_data:
+        raise PaymentError("ЮKassa не вернула QR-код для оплаты")
+    return {
+        "payment_id": str(data.get("id")),
+        "payment_url": f"/account/order/{order['public_id']}",
+        "qr_data": str(qr_data),
+    }
 
 
 def get_usdt_rub_rate(settings: dict[str, str] | None = None) -> float:
@@ -379,7 +439,7 @@ def refresh_order(order: dict, settings: dict[str, str]) -> dict:
     method = order.get("payment_method") or ""
     paid = False
     try:
-        if method == "yookassa" and order.get("payment_id"):
+        if method in {"yookassa", "yookassa_sbp"} and order.get("payment_id"):
             paid = _check_yookassa(order["payment_id"], settings)
         elif method == "cryptobot" and order.get("payment_id"):
             paid = _check_cryptobot(str(order["payment_id"]), settings)

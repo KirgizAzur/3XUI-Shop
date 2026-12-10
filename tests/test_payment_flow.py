@@ -57,6 +57,28 @@ def test_create_yookassa_payment(order, monkeypatch):
     assert fresh["payment_method"] == "yookassa"
 
 
+def test_create_yookassa_sbp_payment(order, monkeypatch):
+    def fake_post(url, **kwargs):
+        assert kwargs["json_body"]["payment_method_data"] == {"type": "sbp"}
+        assert kwargs["json_body"]["confirmation"] == {"type": "qr"}
+        return FakeResponse({
+            "id": "yk-qr-123",
+            "status": "pending",
+            "confirmation": {"type": "qr", "confirmation_data": "https://qr.nspk.ru/test"},
+        })
+
+    monkeypatch.setattr(payments, "_post", fake_post)
+    settings = settings_with(
+        yookassa_enabled="1", yookassa_shop_id="shop", yookassa_secret_key="secret",
+    )
+    result = payments.create_payment(order, "yookassa_sbp", settings, "https://shop.test")
+    assert result["payment_id"] == "yk-qr-123"
+    assert result["qr_data"] == "https://qr.nspk.ru/test"
+    fresh = db.get_order(order["id"])
+    assert fresh["payment_qr"] == "https://qr.nspk.ru/test"
+    assert fresh["payment_method"] == "yookassa_sbp"
+
+
 def test_create_cryptobot_payment(order, monkeypatch):
     monkeypatch.setattr(payments, "get_usdt_rub_rate", lambda settings=None: 100.0)
     monkeypatch.setattr(

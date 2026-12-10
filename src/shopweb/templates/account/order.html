@@ -51,7 +51,25 @@
           </div>
         {% endif %}
 
-        {% if order.status in ['created', 'awaiting_payment'] and order.payment_method != 'manual' and order.payment_url and is_owner %}
+        {% if order.payment_method == 'yookassa_sbp' and order.status in ['created', 'awaiting_payment'] and order.payment_qr and is_owner %}
+          <div class="card sbp-qr-card">
+            <div class="card-head"><h3>{{ icon('qr', 18) }} Оплата через СБП</h3><span class="badge badge-success">QR-код</span></div>
+            <div class="sbp-qr-body">
+              <img class="sbp-qr-image" src="{{ url_for('account.order_qr', public_id=order.public_id) }}" alt="QR-код для оплаты через СБП">
+              <div>
+                <p>Откройте приложение банка → «Оплатить по QR» и отсканируйте код.</p>
+                <p class="muted small">Оплата появится в течение минуты. Не закрывайте эту страницу — статус обновится автоматически.</p>
+                <a class="btn btn-soft btn-sm" href="{{ order.payment_qr }}" target="_blank" rel="noopener">Открыть в приложении банка {{ icon('external', 14) }}</a>
+              </div>
+            </div>
+            <form method="post" action="{{ url_for('account.order_check', public_id=order.public_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-ghost" type="submit">{{ icon('refresh', 16) }} Проверить оплату</button>
+            </form>
+          </div>
+        {% endif %}
+
+        {% if order.status in ['created', 'awaiting_payment'] and order.payment_method not in ['manual', 'yookassa_sbp'] and order.payment_url and is_owner %}
           <div class="card pay-now-card">
             <div>
               <h3>Оплата не завершена</h3>

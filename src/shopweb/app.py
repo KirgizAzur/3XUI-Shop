@@ -197,6 +197,7 @@ def create_app() -> Flask:
         return {
             "balance": "Баланс",
             "yookassa": "ЮKassa",
+            "yookassa_sbp": "СБП по QR-коду",
             "cryptobot": "CryptoBot",
             "heleket": "Heleket",
             "platega": "Platega",

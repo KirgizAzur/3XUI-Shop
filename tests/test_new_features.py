@@ -30,6 +30,22 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Импорт" in dashboard.get_data(as_text=True)
 
 
+def test_order_sbp_qr_page(app, client):
+    register(client, "qrcode@test.local")
+    user = db.get_user_by_email("qrcode@test.local")
+    order = db.create_order(
+        user_id=user["id"], kind="topup", amount=100, discount=0, total=100,
+        payment_method="yookassa_sbp", status="created",
+    )
+    db.update_order(order["id"], payment_qr="https://qr.nspk.ru/test")
+    page = client.get(f"/account/order/{order['public_id']}")
+    assert page.status_code == 200
+    assert "Оплата через СБП" in page.get_data(as_text=True)
+    image = client.get(f"/account/order/{order['public_id']}/qr.png")
+    assert image.status_code == 200
+    assert image.mimetype == "image/png"
+
+
 def test_subscription_code_format():
     assert subscription_code("c3ab5b62cb24b427369f1856", 1) == "KZ-C3AB5B"
     assert subscription_code("", 7) == "KZ-000007"

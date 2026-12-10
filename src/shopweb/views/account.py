@@ -311,6 +311,24 @@ def order(public_id: str):
     )
 
 
+@bp.get("/order/<public_id>/qr.png")
+@login_required
+def order_qr(public_id: str):
+    user = auth.current_user()
+    order = db.get_order_by_public_id(public_id)
+    if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
+        abort(404)
+    if not order.get("payment_qr"):
+        abort(404)
+    image = qrcode.make(order["payment_qr"])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    response = send_file(buffer, mimetype="image/png", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.get("/order/<public_id>/status")
 @login_required
 def order_status(public_id: str):
