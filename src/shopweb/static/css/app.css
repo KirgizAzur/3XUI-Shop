@@ -483,8 +483,8 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .auth-points li { display: flex; align-items: center; gap: 10px; color: var(--text-2); font-size: 14px; }
 .auth-points .icon { color: var(--success); }
 .auth-aside-card, .auth-callout { display: flex; align-items: center; gap: 13px; margin-top: 30px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, .025); }
-.auth-aside-card strong, .auth-callout strong { display: block; font-size: 13.5px; }
-.auth-aside-card span, .auth-callout span { display: block; font-size: 12px; color: var(--muted); }
+.auth-aside-card > div > strong, .auth-callout > div > strong { display: block; font-size: 13.5px; }
+.auth-aside-card > div > span, .auth-callout > div > span { display: block; font-size: 12px; color: var(--muted); }
 .auth-callout { border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .06); }
 .auth-callout .icon { color: var(--warning); }
 .auth-card { padding: 34px; border-radius: var(--radius-lg); border: 1px solid var(--line-strong); background: linear-gradient(170deg, rgba(20, 29, 51, .9), rgba(10, 16, 30, .95)); box-shadow: var(--shadow); }
