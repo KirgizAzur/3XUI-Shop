@@ -7,7 +7,7 @@
   <title>{% block title %}Админ-панель{% endblock %} — {{ brand_name }}</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
 </head>
 <body class="page-admin">
 <div class="bg-aurora" aria-hidden="true"></div>
@@ -80,7 +80,7 @@
   </div>
 </div>
 <div class="sidebar-backdrop" data-sidebar-backdrop></div>
-<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js', v=asset_version) }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

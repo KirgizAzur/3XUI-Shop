@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from flask import Flask, g, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
@@ -13,6 +14,18 @@ from . import auth, config, db
 from .utils import fmt_date, fmt_dt, fmt_money, parse_features, relative_time, status_badge, status_label
 
 csrf = CSRFProtect()
+
+
+def _asset_version() -> str:
+    static = Path(__file__).resolve().parent / "static"
+    try:
+        stamp = max(
+            (static / "css" / "app.css").stat().st_mtime,
+            (static / "js" / "app.js").stat().st_mtime,
+        )
+        return str(int(stamp))
+    except OSError:
+        return "1"
 
 
 def create_app() -> Flask:
@@ -36,6 +49,8 @@ def create_app() -> Flask:
         MAX_CONTENT_LENGTH=config.MAX_CONTENT_LENGTH,
         WTF_CSRF_TIME_LIMIT=None,
         TEMPLATES_AUTO_RELOAD=bool(__debug__),
+        SEND_FILE_MAX_AGE_DEFAULT=0,
+        ASSET_VERSION=_asset_version(),
     )
     if config.BEHIND_PROXY:
         app.wsgi_app = ProxyFix(
@@ -120,6 +135,7 @@ def create_app() -> Flask:
             "current_user": g.get("current_user"),
             "is_admin": bool(g.get("current_user") and g.get("current_user", {}).get("is_admin")),
             "current_year": datetime.now().year,
+            "asset_version": app.config.get("ASSET_VERSION", "1"),
             "site_url": config.PUBLIC_URL or configured_domain or request.url_root.rstrip("/"),
         }
 
