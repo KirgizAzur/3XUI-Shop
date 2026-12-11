@@ -131,6 +131,12 @@ def test_admin_can_find_key_by_public_identifier(app, client, host_with_plan):
     assert "search@test.local" in html
 
 
+def test_landing_has_no_bottom_cta(app, client):
+    html = client.get("/").get_data(as_text=True)
+    assert "Готовы к интернету без границ" not in html
+    assert "cta-section" not in html
+
+
 def test_theme_switch_from_admin(app, client):
     register(client, "theme@test.local")
     response = client.post(

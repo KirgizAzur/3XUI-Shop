@@ -238,24 +238,4 @@
     </div>
   </div>
 </section>
-
-<section class="cta-section">
-  <div class="container">
-    <div class="cta-card">
-      <div class="cta-glow"></div>
-      <div>
-        <h2>Готовы к интернету без границ?</h2>
-        <p>Создайте аккаунт за 30 секунд и выберите тариф. Первый пользователь сайта получает права администратора.</p>
-      </div>
-      <div class="cta-actions">
-        {% if current_user %}
-          <a class="btn btn-primary btn-lg" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 17) }}</a>
-        {% else %}
-          <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Создать аккаунт {{ icon('arrow-right', 17) }}</a>
-          <a class="btn btn-ghost btn-lg" href="{{ url_for('auth.login') }}">У меня есть аккаунт</a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-</section>
 {% endblock %}

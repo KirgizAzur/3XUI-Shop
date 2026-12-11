@@ -450,11 +450,7 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .faq-list p { padding: 0 20px 18px; color: var(--muted); font-size: 13px; line-height: 1.65; }
 
 /* ---------- CTA ---------- */
-.cta-section { padding: 40px 0 96px; }
-.cta-card { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 40px; padding: 48px; border-radius: var(--radius-lg); border: 1px solid rgba(var(--accent-rgb), .28); background: linear-gradient(120deg, rgba(25, 38, 74, .8), rgba(25, 20, 58, .7)); overflow: hidden; }
-.cta-glow { position: absolute; right: -80px; top: -120px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), .4), transparent 65%); pointer-events: none; }
-.cta-card h2 { font-size: clamp(26px, 3.2vw, 38px); margin-bottom: 12px; }
-.cta-card p { color: var(--text-2); max-width: 540px; font-size: 14.5px; }
+
 .cta-actions { display: flex; flex-direction: column; gap: 10px; flex: none; }
 
 /* ---------- Страницы ---------- */
@@ -1210,7 +1206,6 @@ body[data-theme="anime"] .admin-nav-link.is-active {
   .feature-grid, .plan-grid { grid-template-columns: repeat(2, 1fr); }
   .steps { grid-template-columns: 1fr; }
   .faq-wrap { grid-template-columns: 1fr; gap: 30px; }
-  .cta-card { flex-direction: column; align-items: flex-start; padding: 34px; }
   .auth-grid { grid-template-columns: 1fr; gap: 30px; }
   .auth-aside { padding: 0; }
   .account-grid, .subscription-layout, .order-layout, .checkout-layout, .balance-layout, .referral-layout, .support-layout, .ticket-layout, .ticket-admin-grid, .settings-grid, .admin-grid-form { grid-template-columns: 1fr; }
@@ -1255,7 +1250,6 @@ body[data-theme="anime"] .admin-nav-link.is-active {
   .plan-grid { gap: 22px; }
   .section-head { flex-direction: column; align-items: flex-start; gap: 14px; }
   .protocol-apps { margin-left: 0; }
-  .cta-card { padding: 26px; }
   .cta-actions { width: 100%; }
   .cta-actions .btn { width: 100%; }
   .account-top { align-items: flex-start; }
