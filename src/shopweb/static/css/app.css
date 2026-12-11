@@ -966,7 +966,7 @@ a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #94a3b8; transition: transform .2s, background .2s; }
 .switch input:checked + span { background: rgba(var(--accent-rgb), .5); border-color: rgba(var(--accent-rgb), .6); }
 .switch input:checked + span::after { transform: translateX(18px); background: #fff; }
-.webhook-hint { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: rgba(6, 11, 23, .6); border: 1px dashed var(--line-strong); font-size: 11.5px; color: var(--muted); }
+.webhook-hint { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: var(--input-bg); border: 1px dashed var(--line-strong); font-size: 11.5px; color: var(--text-2); }
 .webhook-hint code { font-family: var(--mono); font-size: 11px; color: var(--accent); word-break: break-all; }
 .available-methods { display: flex; flex-wrap: wrap; gap: 8px; }
 .available-method { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(52, 211, 153, .22); background: rgba(52, 211, 153, .06); color: #86efac; font-size: 11.5px; font-weight: 600; }
