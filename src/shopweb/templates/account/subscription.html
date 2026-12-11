@@ -146,13 +146,6 @@
           <h3>Совет</h3>
           <p>Сохраните ссылку подписки в надёжном месте. По ней можно восстановить доступ на новом устройстве.</p>
         </div>
-        {% if is_admin %}
-          <div class="card">
-            <h3>Администратор</h3>
-            <p class="muted small">Вы можете управлять этим ключом в админ-панели.</p>
-            <a class="btn btn-soft btn-sm btn-block" href="{{ url_for('admin.keys', q=key.email) }}">Открыть в админке</a>
-          </div>
-        {% endif %}
       </aside>
     </div>
   </div>
