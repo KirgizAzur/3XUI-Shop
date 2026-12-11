@@ -1234,6 +1234,17 @@ body[data-color="red"] {
   --grad: linear-gradient(135deg, #f87171 0%, #fb7185 56%, #fca5a5 125%);
   --grad-soft: linear-gradient(135deg, rgba(248, 113, 113, .16), rgba(251, 113, 133, .12));
 }
+body[data-color="purple"] {
+  --accent: #a78bfa;
+  --accent-rgb: 167, 139, 250;
+  --accent-2: #c084fc;
+  --accent-2-rgb: 192, 132, 252;
+  --cyan: #7dd3fc;
+  --cyan-rgb: 125, 211, 252;
+  --info: #c4b5fd;
+  --grad: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 56%, #7dd3fc 125%);
+  --grad-soft: linear-gradient(135deg, rgba(167, 139, 250, .18), rgba(125, 211, 252, .11));
+}
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 1080px) {

@@ -150,7 +150,7 @@ def create_app() -> Flask:
         if theme not in {"classic", "anime"}:
             theme = "classic"
         theme_color = (settings.get("theme_color") or "blue").strip()
-        if theme_color not in {"blue", "pink", "green", "orange", "red"}:
+        if theme_color not in {"blue", "pink", "green", "orange", "red", "purple"}:
             theme_color = "blue"
         telegram_ready = (
             settings.get("telegram_login_enabled") == "1"

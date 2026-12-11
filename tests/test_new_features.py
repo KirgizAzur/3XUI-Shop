@@ -188,6 +188,15 @@ def test_theme_switch_from_admin(app, client):
     assert db.get_setting("theme_color") == "green"
     assert 'data-color="green"' in client.get("/").get_data(as_text=True)
 
+    client.post(
+        "/admin/settings?tab=general",
+        data={"tab": "general", "brand_name": "Theme Shop", "theme": "classic", "theme_color": "purple"},
+    )
+    assert db.get_setting("theme_color") == "purple"
+    html = client.get("/").get_data(as_text=True)
+    assert 'data-color="purple"' in html
+    assert 'value="purple"' in client.get("/admin/settings?tab=general").get_data(as_text=True)
+
 
 def test_admin_navigation_links(app, client):
     register(client, "adminnav@test.local")

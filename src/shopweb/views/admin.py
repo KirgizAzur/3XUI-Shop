@@ -739,7 +739,7 @@ def settings():
             )
             values["theme_color"] = (
                 values.get("theme_color")
-                if values.get("theme_color") in {"blue", "pink", "green", "orange", "red"}
+                if values.get("theme_color") in {"blue", "pink", "green", "orange", "red", "purple"}
                 else "blue"
             )
             values["telegram_bot_username"] = (
