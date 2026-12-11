@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Аниме-баннер: ночной город, луна, сакура и девушка на крыше">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0.85" y2="1">
-      <stop offset="0" stop-color="#070411"/>
-      <stop offset="0.42" stop-color="#150b2b"/>
-      <stop offset="0.72" stop-color="#2a1144"/>
-      <stop offset="1" stop-color="#100822"/>
+      <stop offset="0" stop-color="#06070a"/>
+      <stop offset="0.42" stop-color="#0c0e12"/>
+      <stop offset="0.72" stop-color="#171a20"/>
+      <stop offset="1" stop-color="#090a0d"/>
     </linearGradient>
     <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" stop-color="#fff9f1"/>
@@ -17,37 +17,37 @@
       <stop offset="1" stop-color="#a77bff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="city" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#261540"/>
-      <stop offset="0.6" stop-color="#150d2a"/>
-      <stop offset="1" stop-color="#090612"/>
+      <stop offset="0" stop-color="#202228"/>
+      <stop offset="0.6" stop-color="#111318"/>
+      <stop offset="1" stop-color="#08090c"/>
     </linearGradient>
     <linearGradient id="cityFar" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3a2057"/>
-      <stop offset="1" stop-color="#160c2a"/>
+      <stop offset="0" stop-color="#2a2d34"/>
+      <stop offset="1" stop-color="#141519"/>
     </linearGradient>
     <linearGradient id="torii" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#452650"/>
-      <stop offset="1" stop-color="#140a20"/>
+      <stop offset="0" stop-color="#2f292c"/>
+      <stop offset="1" stop-color="#0d0b0d"/>
     </linearGradient>
     <linearGradient id="figure" x1="0" y1="0" x2="0.5" y2="1">
-      <stop offset="0" stop-color="#2c183f"/>
-      <stop offset="0.55" stop-color="#150b26"/>
-      <stop offset="1" stop-color="#080410"/>
+      <stop offset="0" stop-color="#26242a"/>
+      <stop offset="0.55" stop-color="#121014"/>
+      <stop offset="1" stop-color="#08070a"/>
     </linearGradient>
     <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#40245e"/>
-      <stop offset="0.6" stop-color="#1b0d2e"/>
-      <stop offset="1" stop-color="#0a0514"/>
+      <stop offset="0" stop-color="#343138"/>
+      <stop offset="0.6" stop-color="#181519"/>
+      <stop offset="1" stop-color="#0a090b"/>
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#ff8fc5" stop-opacity="0"/>
       <stop offset="0.55" stop-color="#ff9fca" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#a78bfa" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#9a8f93" stop-opacity="0.1"/>
     </linearGradient>
     <linearGradient id="edgeFade" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#0b0715"/>
-      <stop offset="0.55" stop-color="#0b0715" stop-opacity="0.92"/>
-      <stop offset="1" stop-color="#0b0715" stop-opacity="0"/>
+      <stop offset="0" stop-color="#08090c"/>
+      <stop offset="0.55" stop-color="#08090c" stop-opacity="0.92"/>
+      <stop offset="1" stop-color="#08090c" stop-opacity="0"/>
     </linearGradient>
     <filter id="blur40" x="-40%" y="-40%" width="180%" height="180%">
       <feGaussianBlur stdDeviation="40"/>
@@ -85,13 +85,13 @@
     <circle cx="1300" cy="60" r="1.1" opacity="0.5"/>
   </g>
 
-  <g fill="#b99cff" opacity="0.16" filter="url(#blur12)">
+  <g fill="#b0a8aa" opacity="0.16" filter="url(#blur12)">
     <path d="M0 252C160 190 290 228 430 198C560 170 690 210 820 182C960 152 1120 208 1280 176C1400 152 1500 170 1600 148V330C1460 352 1350 312 1200 338C1040 366 930 322 780 350C620 380 480 334 330 360C200 382 90 356 0 376Z"/>
   </g>
 
   <g opacity="0.5" filter="url(#blur3)">
     <path d="M0 304C160 262 280 294 420 276C550 260 690 302 820 278C980 250 1100 296 1250 270C1390 246 1500 268 1600 250" fill="none" stroke="#ffb7d7" stroke-width="2" stroke-linecap="round"/>
-    <path d="M0 340C190 312 300 338 460 320C610 302 760 346 910 320C1070 292 1200 332 1350 312C1450 298 1520 312 1600 304" fill="none" stroke="#bda8ff" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M0 340C190 312 300 338 460 320C610 302 760 346 910 320C1070 292 1200 332 1350 312C1450 298 1520 312 1600 304" fill="none" stroke="#b0a8aa" stroke-width="1.4" stroke-linecap="round"/>
   </g>
 
   <g fill="url(#cityFar)">
@@ -131,12 +131,12 @@
     <path d="M420 590V414H498V590Z" fill="url(#torii)"/>
     <path d="M238 414H566L546 378H258Z" fill="#241331"/>
     <path d="M276 448H528L512 424H292Z" fill="#1a0d28"/>
-    <path d="M238 378H566" stroke="#6e3b68" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <path d="M238 378H566" stroke="#6b5656" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
     <path d="M305 414H383M420 414H498" stroke="#ff8fc5" stroke-width="2" opacity="0.25"/>
   </g>
 
   <path d="M1040 598H1600V618H1040Z" fill="#1a0e2a"/>
-  <path d="M1040 598H1600" stroke="#ff9ecb" stroke-width="1.5" opacity="0.2"/>
+  <path d="M1040 598H1600" stroke="#e58aa6" stroke-width="1.5" opacity="0.2"/>
   <path d="M1120 700V618M1190 700V618M1270 700V618M1440 700V618M1530 700V618" stroke="#12091e" stroke-width="8" opacity="0.8"/>
 
   <g>
@@ -154,7 +154,7 @@
     <path d="M1350 514L1362 508L1360 522Z" fill="#ffb3d2" opacity="0.55"/>
   </g>
 
-  <g fill="none" stroke="#3d2458" stroke-width="7" stroke-linecap="round">
+  <g fill="none" stroke="#322c2d" stroke-width="7" stroke-linecap="round">
     <path d="M1600 40C1518 78 1470 122 1444 178C1422 224 1398 252 1356 270"/>
     <path d="M1452 152C1424 136 1392 132 1362 142"/>
     <path d="M1514 106C1490 84 1462 74 1432 78"/>
@@ -196,7 +196,7 @@
     <path d="M716 242c6-5 10-1 6 5-3 5-9 8-9 8s-1-7 3-13Z" opacity="0.3"/>
   </g>
 
-  <rect x="0" y="0" width="360" height="700" fill="#0b0715" opacity="0.16"/>
+  <rect x="0" y="0" width="360" height="700" fill="#08090c" opacity="0.16"/>
   <rect x="0" y="580" width="1600" height="120" fill="#08050f" opacity="0.28"/>
   <rect x="0" y="0" width="520" height="700" fill="url(#edgeFade)"/>
 </svg>
