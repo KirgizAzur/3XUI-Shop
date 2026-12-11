@@ -637,6 +637,9 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 .data-table a:not(.btn) { color: var(--text-2); }
 .data-table a:not(.btn):hover { color: #fff; }
 .data-table .mono { font-size: 12px; }
+.order-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; max-width: 100%; }
+.order-cell > * { max-width: 100%; overflow-wrap: anywhere; }
+.order-cell .mono { line-height: 1.35; }
 .table-user { display: inline-flex; align-items: center; gap: 10px; }
 .table-user strong { display: block; font-size: 12.5px; }
 .table-user small { display: block; font-size: 11px; color: var(--muted); }
@@ -1506,6 +1509,7 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
   .data-table td[data-label=""]::before { display: none; }
   .data-table td[data-label=""] { justify-content: flex-end; }
   .data-table td > * { min-width: 0; }
+  .data-table .order-cell { align-items: flex-end; }
 
   /* Админ-шапка на телефоне */
   .admin-topbar { flex-wrap: wrap; padding: 14px 16px; gap: 10px; }

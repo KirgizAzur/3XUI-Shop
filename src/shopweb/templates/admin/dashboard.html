@@ -102,11 +102,11 @@
           <tbody>
             {% for order in orders %}
               <tr>
-                <td><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a><br><span class="muted small">{{ order.created_at|dt }}</span></td>
-                <td>{{ order.user_email }}<br><span class="muted small">{{ order.plan_name or 'Пополнение' }}</span></td>
-                <td>{{ order.total|money }}</td>
-                <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
-                <td><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+                <td data-label="Заказ"><div class="order-cell"><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a><span class="muted small">{{ order.created_at|dt }}</span></div></td>
+                <td data-label="Клиент"><div class="order-cell"><span>{{ order.user_email }}</span><span class="muted small">{{ order.plan_name or 'Пополнение' }}</span></div></td>
+                <td data-label="Сумма">{{ order.total|money }}</td>
+                <td data-label="Статус"><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+                <td data-label=""><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
               </tr>
             {% endfor %}
           </tbody>

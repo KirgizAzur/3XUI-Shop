@@ -102,11 +102,11 @@
                 <tbody>
                   {% for order in orders %}
                     <tr>
-                      <td><a class="mono" href="{{ url_for('account.order', public_id=order.public_id) }}">{{ order.public_id }}</a><br><span class="muted small">{{ order.created_at|dt }}</span></td>
-                      <td>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}</td>
-                      <td>{{ order.total|money }}</td>
-                      <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
-                      <td><a class="icon-link" href="{{ url_for('account.order', public_id=order.public_id) }}" aria-label="Открыть заказ">{{ icon('arrow-right', 16) }}</a></td>
+                      <td data-label="Заказ"><div class="order-cell"><a class="mono" href="{{ url_for('account.order', public_id=order.public_id) }}">{{ order.public_id }}</a><span class="muted small">{{ order.created_at|dt }}</span></div></td>
+                      <td data-label="Тариф">{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}</td>
+                      <td data-label="Сумма">{{ order.total|money }}</td>
+                      <td data-label="Статус"><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+                      <td data-label=""><a class="icon-link" href="{{ url_for('account.order', public_id=order.public_id) }}" aria-label="Открыть заказ">{{ icon('arrow-right', 16) }}</a></td>
                     </tr>
                   {% endfor %}
                 </tbody>
