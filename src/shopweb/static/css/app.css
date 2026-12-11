@@ -917,7 +917,7 @@ a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .onboarding-step small { display: block; font-size: 10px; color: var(--muted); }
 .onboarding-step > .icon:last-child { margin-left: auto; color: var(--muted); }
 .admin-metric { padding: 18px; }
-.admin-metric.featured { background: linear-gradient(135deg, rgba(35, 55, 105, .5), rgba(14, 22, 42, .6)); border-color: rgba(var(--accent-rgb), .28); }
+.admin-metric.featured { background: linear-gradient(135deg, rgba(var(--accent-rgb), .13), rgba(20, 21, 26, .68)); border-color: rgba(var(--accent-rgb), .28); }
 .admin-content .metric-grid { margin-bottom: 0; }
 .search-form { display: flex; align-items: center; gap: 9px; flex: 1; max-width: 560px; position: relative; }
 .search-form .input { padding-left: 38px; flex: 1; min-width: 180px; }
@@ -1171,7 +1171,7 @@ body[data-theme="dark"] .admin-sidebar {
 }
 body[data-theme="dark"] .admin-topbar { background: rgba(8, 9, 12, .86); }
 body[data-theme="dark"] .admin-metric.featured {
-  background: linear-gradient(135deg, rgba(45, 32, 38, .58), rgba(18, 15, 20, .7));
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .12), rgba(20, 21, 26, .72));
 }
 body[data-theme="dark"] .panel { background: rgba(255, 255, 255, .022); }
 body[data-theme="dark"] .admin-nav-link.is-active {
