@@ -125,4 +125,17 @@
     </div>
   </div>
 {% endif %}
+
+<div class="panel">
+  <div class="panel-head"><h3>{{ icon('alert', 18) }} Удалить аккаунт</h3></div>
+  <p class="field-hint">Будут удалены аккаунт, подписки и клиенты из панели, заказы, транзакции, тикеты, сессии и реферальная связь. Пользователи, которых он пригласил, останутся, но перестанут быть его рефералами.</p>
+  <form method="post" action="{{ url_for('admin.user_delete', user_id=target.id) }}" class="form-stack" data-confirm="Удалить аккаунт и все связанные данные?"> 
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required><span><strong>Подтверждаю удаление аккаунта</strong><small>Это действие нельзя отменить</small></span></label>
+    <label class="checkbox"><input type="checkbox" name="force" value="yes"><span><strong>Принудительно</strong><small>Удалить из базы, даже если клиента не удалось убрать из панели</small></span></label>
+    <div class="form-actions">
+      <button class="btn btn-danger" type="submit">{{ icon('alert', 16) }} Удалить аккаунт</button>
+    </div>
+  </form>
+</div>
 {% endblock %}

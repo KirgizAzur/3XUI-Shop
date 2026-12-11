@@ -817,6 +817,30 @@ def delete_user_sessions(user_id: int) -> None:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
 
+def delete_user_account(user_id: int) -> bool:
+    """Удаляет аккаунт и все связанные с ним данные магазина."""
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "UPDATE users SET referred_by = NULL WHERE referred_by = ?",
+            (user_id,),
+        )
+        conn.execute(
+            "DELETE FROM ticket_messages WHERE user_id = ? "
+            "OR ticket_id IN (SELECT id FROM tickets WHERE user_id = ?)",
+            (user_id, user_id),
+        )
+        conn.execute("DELETE FROM tickets WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM transactions WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM orders WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM vpn_keys WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM promo_usages WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM password_resets WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+        deleted = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        return deleted.rowcount > 0
+
+
 def cleanup_sessions(days: int = 45) -> int:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     with connect() as conn:

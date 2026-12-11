@@ -232,6 +232,45 @@ def user_logout(user_id: int):
     return redirect(url_for("admin.user_detail", user_id=user_id))
 
 
+@bp.post("/users/<int:user_id>/delete")
+def user_delete(user_id: int):
+    target = db.get_user(user_id)
+    if not target:
+        abort(404)
+    if int(target["id"]) == int(auth.current_user()["id"]):
+        flash("Нельзя удалить свой собственный аккаунт", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    if request.form.get("confirm") != "yes":
+        flash("Подтвердите удаление аккаунта", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+
+    failed_keys: list[str] = []
+    for key in db.user_keys(user_id):
+        host = db.get_host(int(key["host_id"]))
+        try:
+            removed = bool(host) and xui.delete_client(
+                host, key["email"], key.get("client_uuid") or ""
+            )
+        except xui.PanelError as exc:
+            logger.warning("Не удалось удалить клиента при удалении аккаунта: %s", exc)
+            removed = False
+        if not removed:
+            failed_keys.append(key["email"])
+    if failed_keys and request.form.get("force") != "yes":
+        flash(
+            "Не удалось удалить клиентов из панели. Включите принудительное удаление, "
+            "если хотите удалить аккаунт из базы в любом случае.",
+            "danger",
+        )
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+
+    if db.delete_user_account(user_id):
+        flash(f"Аккаунт {target['username'] or target['email']} и все его данные удалены", "success")
+    else:
+        flash("Не удалось удалить аккаунт", "danger")
+    return redirect(url_for("admin.users"))
+
+
 # ---------------------------------------------------------------------------
 # Серверы
 # ---------------------------------------------------------------------------
