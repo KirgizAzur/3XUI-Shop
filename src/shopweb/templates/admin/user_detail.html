@@ -81,6 +81,26 @@
 </div>
 
 <div class="panel">
+  <div class="panel-head"><h3>Выдать подписку</h3></div>
+  {% if plans %}
+    <form method="post" action="{{ url_for('admin.user_grant', user_id=target.id) }}" class="form-grid-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field"><span>Тариф</span>
+        <select class="input" name="plan_id" required>
+          {% for plan in plans %}
+            <option value="{{ plan.id }}">{{ plan.host_name }} — {{ plan.name }} — {{ plan.price|money }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-soft" type="submit">Выдать бесплатно</button>
+    </form>
+    <p class="field-hint">Будет создана подписка без списания денег. В истории появится заказ со стоимостью 0 ₽.</p>
+  {% else %}
+    <p class="field-hint">Нет активных тарифов. Сначала создайте тариф на странице «Тарифы».</p>
+  {% endif %}
+</div>
+
+<div class="panel">
   <div class="panel-head"><h3>Подписки</h3><a class="muted-link" href="{{ url_for('admin.keys', q=target.email) }}">Все подписки</a></div>
   {% if keys %}
     <div class="table-wrap">

@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import db, xui
+from . import db, notifications, xui
 from .config import DATA_DIR
 from .durations import (
     DEFAULT_DURATION_UNIT,
@@ -295,7 +295,10 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
                 meta=order.get("public_id") or "",
             )
         db.complete_order(order_id)
-        return {"ok": True, "order": db.get_order(order_id), "topup": True}
+        completed = db.get_order(order_id)
+        if completed and credited:
+            notifications.notify_topup(completed)
+        return {"ok": True, "order": completed, "topup": True}
 
     if order["status"] in {"created", "awaiting_payment", "awaiting_confirmation"}:
         db.mark_order_paid(order_id, method=method)
@@ -328,6 +331,7 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
     _record_purchase_transaction(order, method or order.get("payment_method") or "manual")
     _apply_promo(order)
     _credit_referral(order)
+    notifications.notify_purchase(order)
     logger.info("Заказ %s выполнен, ключ %s", order["public_id"], result["key_id"])
     return {"ok": True, "order": order, "key_id": result["key_id"]}
 

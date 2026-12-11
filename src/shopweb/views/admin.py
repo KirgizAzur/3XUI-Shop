@@ -38,13 +38,14 @@ BOOLEAN_SETTINGS = {
     "registration_enabled", "maintenance_mode", "balance_enabled", "manual_enabled",
     "yookassa_enabled", "yookassa_receipts", "cryptobot_enabled", "heleket_enabled",
     "platega_enabled", "referrals_enabled", "telegram_login_enabled",
-    "smtp_tls", "smtp_ssl",
+    "telegram_notifications_enabled", "smtp_tls", "smtp_ssl",
 }
 
 GENERAL_KEYS = [
     "brand_name", "brand_subtitle", "site_title", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme", "theme_color",
     "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
+    "telegram_notifications_enabled", "telegram_admin_chat_id",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
     "smtp_tls", "smtp_ssl", "reset_link_ttl_minutes",
 ]
@@ -143,9 +144,10 @@ def user_detail(user_id: int):
     keys = db.user_keys(user_id)
     orders = db.user_orders(user_id, 30)
     tickets = db.user_tickets(user_id)
+    plans = db.list_plans(active_only=True)
     return render_template(
         "admin/user_detail.html", target=user, keys=keys, orders=orders,
-        tickets=tickets, nav=_admin_nav(), active="admin.users",
+        tickets=tickets, plans=plans, nav=_admin_nav(), active="admin.users",
     )
 
 
@@ -229,6 +231,53 @@ def user_password(user_id: int):
 def user_logout(user_id: int):
     db.delete_user_sessions(user_id)
     flash("Сессии пользователя завершены", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
+@bp.post("/users/<int:user_id>/grant")
+def user_grant(user_id: int):
+    target = db.get_user(user_id)
+    if not target:
+        abort(404)
+    plan_id = request.form.get("plan_id", type=int)
+    plan = db.get_plan(plan_id) if plan_id else None
+    if not plan:
+        flash("Выберите тариф", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    host = db.get_host(int(plan["host_id"]))
+    if not host or not host.get("is_active"):
+        flash("Сервер тарифа отключён", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+
+    duration_value = int(plan.get("duration_value") or plan.get("months") or 0)
+    duration_unit = plan.get("duration_unit") or "month"
+    order = db.create_order(
+        user_id=user_id,
+        kind="purchase",
+        plan_id=plan_id,
+        host_id=int(plan["host_id"]),
+        months=int(plan.get("months") or 0),
+        duration_value=duration_value,
+        duration_unit=duration_unit,
+        amount=0,
+        discount=0,
+        total=0,
+        email=target.get("email") or "",
+        payment_method="gift",
+        status="created",
+    )
+    result = provisioning.provision_purchase(order)
+    if not result.get("ok"):
+        db.fail_order(int(order["id"]), result.get("error") or "Не удалось выдать подписку")
+        flash(f"Не удалось выдать подписку: {result.get('error') or 'ошибка панели'}", "danger")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+
+    db.update_order(int(order["id"]), key_id=int(result["key_id"]))
+    db.complete_order(int(order["id"]))
+    flash(
+        f"Пользователю выдана подписка «{plan['name']}» на сервере «{host['name']}»",
+        "success",
+    )
     return redirect(url_for("admin.user_detail", user_id=user_id))
 
 

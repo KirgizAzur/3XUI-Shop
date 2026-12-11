@@ -124,6 +124,8 @@
         <label class="field"><span>Username бота</span><input class="input" type="text" name="telegram_bot_username" value="{{ settings.get('telegram_bot_username') }}" placeholder="my_shop_bot" autocomplete="off"><span class="field-hint">Без @. Виджет Telegram показывает этот бот.</span></label>
         <label class="field"><span>Токен бота</span><input class="input" type="password" name="telegram_bot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('telegram_bot_token') else '123456:ABC...' }}" autocomplete="off"><span class="field-hint">Получите у @BotFather. Хранится зашифрованным.</span></label>
       </div>
+      <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_notifications_enabled" {{ 'checked' if settings.get('telegram_notifications_enabled') == '1' }}><span><strong>Уведомления в Telegram</strong><small>Новые пользователи, пополнения и покупки будут приходить администраторам</small></span></label>
+      <label class="field"><span>Chat ID для уведомлений</span><input class="input" type="text" name="telegram_admin_chat_id" value="{{ settings.get('telegram_admin_chat_id') }}" placeholder="Например: 696183392" autocomplete="off"><span class="field-hint">Можно несколько через запятую. Оставьте пустым — уведомления получат все админы с привязанным Telegram.</span></label>
       <div class="webhook-hint">
         В @BotFather выполните <code>/setdomain</code>, выберите бота и отправьте домен
         <code>{{ settings.get('brand_domain') or request.host.split(':')[0] }}</code>

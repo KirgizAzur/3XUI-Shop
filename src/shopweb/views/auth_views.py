@@ -8,7 +8,7 @@ import secrets
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from .. import auth, db, email_service
+from .. import auth, db, email_service, notifications
 from ..auth import rate_limit
 from ..telegram_auth import TelegramAuthError, verify_telegram_login
 from ..utils import (
@@ -126,6 +126,7 @@ def register():
             ), 409
 
         auth.login_user(user)
+        notifications.notify_new_user(user, first_admin=first_admin)
         if first_admin:
             flash("Вы зарегистрированы первым — вам выдан доступ администратора.", "success")
             return redirect(url_for("admin.dashboard"))
@@ -258,6 +259,8 @@ def telegram_callback():
 
     auth.login_user(user, remember=True)
     db.touch_login(int(user["id"]))
+    if not first_admin:
+        notifications.notify_new_user(user)
     if first_admin:
         flash("Аккаунт создан через Telegram — вы первый пользователь и администратор.", "success")
         return redirect(url_for("admin.dashboard"))

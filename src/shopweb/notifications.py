@@ -1,0 +1,124 @@
+"""Уведомления администраторов через Telegram-бота магазина."""
+
+from __future__ import annotations
+
+import html
+import logging
+import threading
+
+import requests
+
+from . import db
+
+logger = logging.getLogger(__name__)
+API_URL = "https://api.telegram.org/bot{token}/sendMessage"
+
+
+def _format_amount(value: object) -> str:
+    try:
+        return f"{float(value):g} ₽"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def _admin_chat_ids(settings: dict[str, str]) -> list[str]:
+    raw = (settings.get("telegram_admin_chat_id") or "").strip()
+    if raw:
+        return [part.strip() for part in raw.replace(";", ",").split(",") if part.strip()]
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT telegram_id FROM users "
+            "WHERE is_admin = 1 AND telegram_id IS NOT NULL"
+        ).fetchall()
+    return [str(row["telegram_id"]) for row in rows if row["telegram_id"]]
+
+
+def _send(chat_id: str, text: str) -> None:
+    settings = db.get_settings()
+    if settings.get("telegram_notifications_enabled") != "1":
+        return
+    token = (settings.get("telegram_bot_token") or "").strip()
+    if not token:
+        return
+    try:
+        response = requests.post(
+            API_URL.format(token=token),
+            json={
+                "chat_id": chat_id,
+                "text": text,
+                "parse_mode": "HTML",
+                "disable_web_page_preview": True,
+            },
+            timeout=8,
+        )
+        if response.status_code >= 400:
+            logger.warning("Telegram-уведомление не отправлено (%s): %s", chat_id, response.text[:200])
+    except requests.RequestException as exc:
+        logger.warning("Ошибка Telegram-уведомления: %s", exc)
+
+
+def notify_async(text: str) -> None:
+    """Отправляет уведомление администраторам в фоне, не задерживая запрос."""
+    settings = db.get_settings()
+    if settings.get("telegram_notifications_enabled") != "1":
+        return
+    if not (settings.get("telegram_bot_token") or "").strip():
+        return
+    chat_ids = _admin_chat_ids(settings)
+    if not chat_ids:
+        return
+    threading.Thread(
+        target=lambda: [_send(chat_id, text) for chat_id in chat_ids],
+        name="telegram-notify",
+        daemon=True,
+    ).start()
+
+
+def notify_new_user(user: dict, *, first_admin: bool = False) -> None:
+    username = user.get("username") or "—"
+    email = user.get("email") or "—"
+    referrer = ""
+    if user.get("referred_by"):
+        parent = db.get_user(int(user["referred_by"]))
+        if parent:
+            referrer = parent.get("username") or parent.get("email") or str(parent["id"])
+    lines = [
+        "🆕 <b>Новый пользователь</b>",
+        f"Логин: <b>{html.escape(str(username))}</b>",
+        f"E-mail: <code>{html.escape(str(email))}</code>",
+    ]
+    if referrer:
+        lines.append(f"Пригласил: <b>{html.escape(str(referrer))}</b>")
+    if first_admin:
+        lines.append("👑 Первый пользователь — администратор")
+    notify_async("\n".join(lines))
+
+
+def notify_topup(order: dict) -> None:
+    user = db.get_user(int(order["user_id"])) if order.get("user_id") else None
+    who = (user.get("username") or user.get("email") or "—") if user else "—"
+    lines = [
+        "💰 <b>Пополнение баланса</b>",
+        f"Пользователь: <b>{html.escape(str(who))}</b>",
+        f"Сумма: <b>{_format_amount(order.get('total'))}</b>",
+        f"Способ: {html.escape(str(order.get('payment_method') or '—'))}",
+    ]
+    if order.get("public_id"):
+        lines.append(f"Заказ: <code>{html.escape(str(order['public_id']))}</code>")
+    notify_async("\n".join(lines))
+
+
+def notify_purchase(order: dict) -> None:
+    user = db.get_user(int(order["user_id"])) if order.get("user_id") else None
+    who = (user.get("username") or user.get("email") or "—") if user else "—"
+    plan = order.get("plan_name") or "тариф"
+    lines = [
+        "✅ <b>Покупка подписки</b>",
+        f"Пользователь: <b>{html.escape(str(who))}</b>",
+        f"Тариф: <b>{html.escape(str(plan))}</b>",
+        f"Сумма: <b>{_format_amount(order.get('total'))}</b>",
+        f"Способ: {html.escape(str(order.get('payment_method') or '—'))}",
+    ]
+    if order.get("public_id"):
+        lines.append(f"Заказ: <code>{html.escape(str(order['public_id']))}</code>")
+    notify_async("\n".join(lines))

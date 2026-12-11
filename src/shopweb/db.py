@@ -88,6 +88,8 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "telegram_login_enabled": "0",
     "telegram_bot_token": "",
     "telegram_bot_username": "",
+    "telegram_notifications_enabled": "1",
+    "telegram_admin_chat_id": "",
     # Почта для восстановления пароля (SMTP)
     "smtp_host": "",
     "smtp_port": "587",
