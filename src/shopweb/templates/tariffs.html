@@ -6,7 +6,7 @@
 
 {% block content %}
 <section class="page-hero">
-  {% if theme == 'anime' %}
+  {% if theme != 'light' %}
     <img class="anime-page-character" src="{{ url_for('static', filename='img/theme-anime-character.svg') }}" alt="">
   {% endif %}
   <div class="container">

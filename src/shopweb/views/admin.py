@@ -734,8 +734,8 @@ def settings():
         if tab == "general":
             values["theme"] = (
                 values.get("theme")
-                if values.get("theme") in {"classic", "anime"}
-                else "classic"
+                if values.get("theme") in {"auto", "dark", "light"}
+                else "auto"
             )
             values["theme_color"] = (
                 values.get("theme_color")

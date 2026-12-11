@@ -39,8 +39,9 @@
     <div class="form-grid-2">
       <label class="field"><span>Тема</span>
         <select class="input" name="theme">
-          <option value="classic" {{ 'selected' if settings.get('theme', 'classic') == 'classic' }}>Классическая</option>
-          <option value="anime" {{ 'selected' if settings.get('theme') == 'anime' }}>Классическая тёмная</option>
+          <option value="auto" {{ 'selected' if settings.get('theme', 'auto') == 'auto' }}>Классическая (Авто)</option>
+          <option value="dark" {{ 'selected' if settings.get('theme') == 'dark' }}>Классическая (Тёмная)</option>
+          <option value="light" {{ 'selected' if settings.get('theme') == 'light' }}>Классическая (Белая)</option>
         </select>
       </label>
       <label class="field"><span>Цвет</span>

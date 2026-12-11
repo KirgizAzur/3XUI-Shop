@@ -146,9 +146,9 @@ def create_app() -> Flask:
         if configured_domain:
             configured_domain += request.script_root.rstrip("/")
         telegram_bot_username = (settings.get("telegram_bot_username") or "").strip().lstrip("@")
-        theme = (settings.get("theme") or "classic").strip()
-        if theme not in {"classic", "anime"}:
-            theme = "classic"
+        theme = (settings.get("theme") or "auto").strip()
+        if theme not in {"auto", "dark", "light"}:
+            theme = "auto"
         theme_color = (settings.get("theme_color") or "blue").strip()
         if theme_color not in {"blue", "pink", "green", "orange", "red", "purple"}:
             theme_color = "blue"
