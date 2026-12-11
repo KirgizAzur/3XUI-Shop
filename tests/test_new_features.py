@@ -161,7 +161,7 @@ def test_theme_switch_from_admin(app, client):
     assert 'data-theme="dark"' in html
     assert 'data-color="pink"' in html
     assert "theme-anime-banner-pink.svg" in client.get("/static/css/app.css").get_data(as_text=True)
-    assert "anime-page-character" in client.get("/tariffs").get_data(as_text=True)
+    assert "anime-page-character" not in client.get("/tariffs").get_data(as_text=True)
     admin_theme = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'data-theme="dark"' in admin_theme
     assert 'data-color="pink"' in admin_theme
@@ -180,7 +180,7 @@ def test_theme_switch_from_admin(app, client):
     default_html = client.get("/").get_data(as_text=True)
     assert 'data-theme="dark"' in default_html
     assert 'data-color="blue"' in default_html
-    assert "anime-page-character" in client.get("/tariffs").get_data(as_text=True)
+    assert "anime-page-character" not in client.get("/tariffs").get_data(as_text=True)
 
     client.post(
         "/admin/settings?tab=general",

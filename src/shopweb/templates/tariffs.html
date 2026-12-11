@@ -6,9 +6,6 @@
 
 {% block content %}
 <section class="page-hero">
-  {% if theme != 'light' %}
-    <img class="anime-page-character" src="{{ url_for('static', filename='img/theme-anime-character.svg') }}" alt="">
-  {% endif %}
   <div class="container">
     <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>Тарифы</span></div>
     <div class="page-hero-grid">
