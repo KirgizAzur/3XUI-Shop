@@ -1,4 +1,5 @@
 {% from "macros/icons.html" import icon %}
+{% set logo_image = settings.get('logo_image') %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -7,11 +8,10 @@
   <title>{% block title %}{{ brand_name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ settings.get('brand_tagline') or 'VPN-подписки с оплатой на сайте' }}{% endblock %}">
   <meta name="theme-color" content="{{ '#f3f5f8' if theme == 'light' else '#08090c' if theme == 'dark' else '#070b16' }}">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="icon" href="{% if logo_image %}{{ url_for('public.media', filename=logo_image) }}{% else %}{{ url_for('static', filename='img/favicon.svg') }}{% endif %}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
   {% block head_extra %}{% endblock %}
 </head>
-{% set logo_image = settings.get('logo_image') %}
 <body class="{% block body_class %}page-public{% endblock %}" data-theme="{{ theme }}" data-color="{{ theme_color }}">
 <div class="bg-aurora" aria-hidden="true"></div>
 

@@ -50,6 +50,7 @@ def test_admin_upload_logo_and_subtitle(app, client):
     home = client.get("/").get_data(as_text=True)
     assert "Мой VPN" in home
     assert "/media/" in home
+    assert f'<link rel="icon" href="/media/{logo}">' in home
     assert client.get(f"/media/{logo}").status_code == 200
     admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'data-logo-picker' in admin_html

@@ -1,4 +1,5 @@
 {% from "macros/icons.html" import icon %}
+{% set logo_image = settings.get('logo_image') %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -6,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Админ-панель{% endblock %} — {{ brand_name }}</title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="icon" href="{% if logo_image %}{{ url_for('public.media', filename=logo_image) }}{% else %}{{ url_for('static', filename='img/favicon.svg') }}{% endif %}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
 </head>
 <body class="page-admin" data-theme="{{ theme }}" data-color="{{ theme_color }}">
