@@ -722,6 +722,11 @@ def settings():
                     values[key] = submitted
             else:
                 values[key] = (request.form.get(key) or "").strip()
+        if tab == "general":
+            # Старые вкладки и сторонние клиенты не должны затирать новые поля.
+            for key in ("brand_subtitle", "site_title"):
+                if key not in request.form:
+                    values.pop(key, None)
         if tab == "referral":
             try:
                 percent = float(values.get("referral_percent", "0"))
