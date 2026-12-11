@@ -7,14 +7,14 @@
       <stop offset="1" stop-color="#090a0d"/>
     </linearGradient>
     <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#fff9f1"/>
-      <stop offset="0.58" stop-color="#ffe9f2"/>
-      <stop offset="1" stop-color="#ffc5dd"/>
+      <stop offset="0" stop-color="#dcfce7"/>
+      <stop offset="0.58" stop-color="#dcfce7"/>
+      <stop offset="1" stop-color="#bbf7d0"/>
     </radialGradient>
     <radialGradient id="moonGlow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ff9fd0" stop-opacity="0.35"/>
-      <stop offset="0.55" stop-color="#a77bff" stop-opacity="0.12"/>
-      <stop offset="1" stop-color="#a77bff" stop-opacity="0"/>
+      <stop offset="0" stop-color="#4ade80" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#2dd4bf" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="city" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#202228"/>
@@ -40,8 +40,8 @@
       <stop offset="1" stop-color="#0a090b"/>
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#ff8fc5" stop-opacity="0"/>
-      <stop offset="0.55" stop-color="#ff9fca" stop-opacity="0.85"/>
+      <stop offset="0" stop-color="#4ade80" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#4ade80" stop-opacity="0.85"/>
       <stop offset="1" stop-color="#9a8f93" stop-opacity="0.1"/>
     </linearGradient>
     <linearGradient id="edgeFade" x1="0" y1="0" x2="1" y2="0">
@@ -66,12 +66,12 @@
   <g>
     <circle cx="1200" cy="190" r="250" fill="url(#moonGlow)"/>
     <circle cx="1200" cy="190" r="105" fill="url(#moon)"/>
-    <circle cx="1200" cy="190" r="105" fill="none" stroke="#fff0f7" stroke-opacity="0.55" stroke-width="1.4"/>
-    <circle cx="1152" cy="164" r="18" fill="#f4d8e9" opacity="0.3" filter="url(#blur3)"/>
-    <circle cx="1238" cy="218" r="13" fill="#f4d8e9" opacity="0.24" filter="url(#blur3)"/>
+    <circle cx="1200" cy="190" r="105" fill="none" stroke="#dcfce7" stroke-opacity="0.55" stroke-width="1.4"/>
+    <circle cx="1152" cy="164" r="18" fill="#dcfce7" opacity="0.3" filter="url(#blur3)"/>
+    <circle cx="1238" cy="218" r="13" fill="#dcfce7" opacity="0.24" filter="url(#blur3)"/>
   </g>
 
-  <g fill="#ffe8f4">
+  <g fill="#dcfce7">
     <circle cx="142" cy="96" r="1.7" opacity="0.8"/>
     <circle cx="278" cy="154" r="1.2" opacity="0.6"/>
     <circle cx="438" cy="76" r="1.6" opacity="0.7"/>
@@ -90,7 +90,7 @@
   </g>
 
   <g opacity="0.5" filter="url(#blur3)">
-    <path d="M0 304C160 262 280 294 420 276C550 260 690 302 820 278C980 250 1100 296 1250 270C1390 246 1500 268 1600 250" fill="none" stroke="#ffb7d7" stroke-width="2" stroke-linecap="round"/>
+    <path d="M0 304C160 262 280 294 420 276C550 260 690 302 820 278C980 250 1100 296 1250 270C1390 246 1500 268 1600 250" fill="none" stroke="#bbf7d0" stroke-width="2" stroke-linecap="round"/>
     <path d="M0 340C190 312 300 338 460 320C610 302 760 346 910 320C1070 292 1200 332 1350 312C1450 298 1520 312 1600 304" fill="none" stroke="#b0a8aa" stroke-width="1.4" stroke-linecap="round"/>
   </g>
 
@@ -104,7 +104,7 @@
     <path d="M0 700V622H72V590H146V646H222V606H300V664H388V630H474V674H562V638H650V684H748V646H850V694H950V654H1054V686H1160V648H1260V690H1370V658H1472V696H1600V700Z" opacity="0.72"/>
   </g>
 
-  <g fill="#ff9fd0" opacity="0.4">
+  <g fill="#4ade80" opacity="0.4">
     <rect x="92" y="574" width="5" height="3" rx="1"/>
     <rect x="194" y="518" width="6" height="3" rx="1"/>
     <rect x="328" y="538" width="5" height="3" rx="1"/>
@@ -115,7 +115,7 @@
     <rect x="1362" y="612" width="6" height="3" rx="1"/>
     <rect x="1510" y="594" width="5" height="3" rx="1"/>
   </g>
-  <g fill="#a8e9ff" opacity="0.3">
+  <g fill="#dcfce7" opacity="0.3">
     <rect x="142" y="548" width="5" height="3" rx="1"/>
     <rect x="252" y="574" width="5" height="3" rx="1"/>
     <rect x="430" y="546" width="5" height="3" rx="1"/>
@@ -132,11 +132,11 @@
     <path d="M238 414H566L546 378H258Z" fill="#241331"/>
     <path d="M276 448H528L512 424H292Z" fill="#1a0d28"/>
     <path d="M238 378H566" stroke="#6b5656" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
-    <path d="M305 414H383M420 414H498" stroke="#ff8fc5" stroke-width="2" opacity="0.25"/>
+    <path d="M305 414H383M420 414H498" stroke="#4ade80" stroke-width="2" opacity="0.25"/>
   </g>
 
   <path d="M1040 598H1600V618H1040Z" fill="#1a0e2a"/>
-  <path d="M1040 598H1600" stroke="#e58aa6" stroke-width="1.5" opacity="0.2"/>
+  <path d="M1040 598H1600" stroke="#4ade80" stroke-width="1.5" opacity="0.2"/>
   <path d="M1120 700V618M1190 700V618M1270 700V618M1440 700V618M1530 700V618" stroke="#12091e" stroke-width="8" opacity="0.8"/>
 
   <g>
@@ -147,11 +147,11 @@
     <path d="M1328 490C1314 494 1304 506 1302 522C1300 536 1306 548 1318 554" fill="none" stroke="url(#rim)" stroke-width="3" stroke-linecap="round"/>
     <path d="M1296 530C1278 548 1266 574 1264 604C1260 630 1264 652 1272 676C1288 668 1302 654 1310 636C1318 618 1320 598 1314 580C1308 562 1298 546 1284 538Z" fill="url(#hair)"/>
     <path d="M1300 486C1282 474 1256 478 1240 496C1222 516 1218 544 1226 570C1232 592 1248 610 1268 618" fill="none" stroke="#2a163e" stroke-width="18" stroke-linecap="round"/>
-    <path d="M1300 486C1282 474 1256 478 1240 496C1222 516 1218 544 1226 570" fill="none" stroke="#ff9dca" stroke-width="2" opacity="0.35"/>
-    <path d="M1328 490C1340 484 1354 488 1364 498C1374 508 1378 522 1372 536" fill="none" stroke="#ff9dca" stroke-width="2.2" opacity="0.4"/>
-    <path d="M1352 548C1360 560 1364 574 1360 588" fill="none" stroke="#ffb3d2" stroke-width="1.6" opacity="0.35"/>
-    <circle cx="1354" cy="522" r="3" fill="#ffb3d2" opacity="0.7"/>
-    <path d="M1350 514L1362 508L1360 522Z" fill="#ffb3d2" opacity="0.55"/>
+    <path d="M1300 486C1282 474 1256 478 1240 496C1222 516 1218 544 1226 570" fill="none" stroke="#4ade80" stroke-width="2" opacity="0.35"/>
+    <path d="M1328 490C1340 484 1354 488 1364 498C1374 508 1378 522 1372 536" fill="none" stroke="#4ade80" stroke-width="2.2" opacity="0.4"/>
+    <path d="M1352 548C1360 560 1364 574 1360 588" fill="none" stroke="#bbf7d0" stroke-width="1.6" opacity="0.35"/>
+    <circle cx="1354" cy="522" r="3" fill="#bbf7d0" opacity="0.7"/>
+    <path d="M1350 514L1362 508L1360 522Z" fill="#bbf7d0" opacity="0.55"/>
   </g>
 
   <g fill="none" stroke="#322c2d" stroke-width="7" stroke-linecap="round">
@@ -163,7 +163,7 @@
   </g>
 
   <g>
-    <g fill="#ffb0d2" opacity="0.84">
+    <g fill="#bbf7d0" opacity="0.84">
       <circle cx="1432" cy="78" r="10"/>
       <circle cx="1416" cy="64" r="8"/>
       <circle cx="1448" cy="62" r="7"/>
@@ -177,7 +177,7 @@
       <circle cx="1544" cy="116" r="6"/>
       <circle cx="1516" cy="112" r="5"/>
     </g>
-    <g fill="#ffd3e5" opacity="0.6">
+    <g fill="#dcfce7" opacity="0.6">
       <circle cx="1424" cy="84" r="4"/>
       <circle cx="1456" cy="68" r="3.5"/>
       <circle cx="1354" cy="136" r="4"/>
@@ -187,7 +187,7 @@
     </g>
   </g>
 
-  <g fill="#ffadd0">
+  <g fill="#4ade80">
     <path d="M1160 134c10-8 16-2 10 8-5 9-14 14-14 14s-3-12 4-22Z" opacity="0.65"/>
     <path d="M1038 206c8-6 13-2 8 6-4 7-11 11-11 11s-2-9 3-17Z" opacity="0.46"/>
     <path d="M1352 316c9-7 15-2 9 7-4 8-13 12-13 12s-2-10 4-19Z" opacity="0.55"/>

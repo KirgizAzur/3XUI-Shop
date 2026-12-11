@@ -1078,14 +1078,14 @@ body[data-theme="dark"] .btn-primary:hover { box-shadow: 0 16px 36px -12px rgba(
 body[data-theme="dark"] .hero {
   background:
     linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .93) 30%, rgba(8, 9, 12, .6) 60%, rgba(8, 9, 12, .1) 100%),
-    url("../img/theme-anime-banner.svg") right center / auto 100% no-repeat,
+    var(--hero-art) right center / auto 100% no-repeat,
     var(--bg);
   border-bottom: 1px solid rgba(var(--accent-rgb), .1);
 }
 body[data-theme="dark"] .page-hero {
   background:
     linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .91) 38%, rgba(8, 9, 12, .5) 70%, rgba(8, 9, 12, .1) 100%),
-    url("../img/theme-anime-banner.svg") right center / auto 100% no-repeat,
+    var(--hero-art) right center / auto 100% no-repeat,
     var(--bg);
   border-bottom-color: rgba(var(--accent-rgb), .13);
   overflow: hidden;
@@ -1181,6 +1181,7 @@ body[data-theme="dark"] .admin-nav-link.is-active {
 
 /* Цветовые схемы — работают с обеими темами */
 body[data-color="blue"] {
+  --hero-art: url("../img/theme-anime-banner-blue.svg");
   --accent: #5b8cff;
   --accent-rgb: 91, 140, 255;
   --accent-2: #8b5cf6;
@@ -1192,6 +1193,7 @@ body[data-color="blue"] {
   --grad-soft: linear-gradient(135deg, rgba(91, 140, 255, .18), rgba(139, 92, 246, .12));
 }
 body[data-color="pink"] {
+  --hero-art: url("../img/theme-anime-banner-pink.svg");
   --accent: #f58aae;
   --accent-rgb: 245, 138, 174;
   --accent-2: #c986a1;
@@ -1203,6 +1205,7 @@ body[data-color="pink"] {
   --grad-soft: linear-gradient(135deg, rgba(245, 138, 174, .16), rgba(201, 134, 161, .11));
 }
 body[data-color="green"] {
+  --hero-art: url("../img/theme-anime-banner-green.svg");
   --accent: #4ade80;
   --accent-rgb: 74, 222, 128;
   --accent-2: #14b8a6;
@@ -1214,6 +1217,7 @@ body[data-color="green"] {
   --grad-soft: linear-gradient(135deg, rgba(74, 222, 128, .16), rgba(20, 184, 166, .12));
 }
 body[data-color="orange"] {
+  --hero-art: url("../img/theme-anime-banner-orange.svg");
   --accent: #fb923c;
   --accent-rgb: 251, 146, 60;
   --accent-2: #f59e0b;
@@ -1225,6 +1229,7 @@ body[data-color="orange"] {
   --grad-soft: linear-gradient(135deg, rgba(251, 146, 60, .16), rgba(245, 158, 11, .12));
 }
 body[data-color="red"] {
+  --hero-art: url("../img/theme-anime-banner-red.svg");
   --accent: #f87171;
   --accent-rgb: 248, 113, 113;
   --accent-2: #fb7185;
@@ -1236,6 +1241,7 @@ body[data-color="red"] {
   --grad-soft: linear-gradient(135deg, rgba(248, 113, 113, .16), rgba(251, 113, 133, .12));
 }
 body[data-color="purple"] {
+  --hero-art: url("../img/theme-anime-banner-purple.svg");
   --accent: #a78bfa;
   --accent-rgb: 167, 139, 250;
   --accent-2: #c084fc;
