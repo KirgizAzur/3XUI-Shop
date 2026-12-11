@@ -117,22 +117,24 @@
         toggle.setAttribute("aria-expanded", "false");
       }));
     }
+  }
 
+  function initAdminSidebar() {
     const sidebarToggle = $("[data-sidebar-toggle]");
     const sidebar = $("#adminSidebar");
     const backdrop = $("[data-sidebar-backdrop]");
-    if (sidebarToggle && sidebar) {
-      const close = () => {
-        sidebar.classList.remove("is-open");
-        if (backdrop) backdrop.classList.remove("is-open");
-      };
-      sidebarToggle.addEventListener("click", () => {
-        const open = sidebar.classList.toggle("is-open");
-        if (backdrop) backdrop.classList.toggle("is-open", open);
-      });
-      if (backdrop) backdrop.addEventListener("click", close);
-      $$(".admin-nav-link", sidebar).forEach((a) => a.addEventListener("click", close));
-    }
+    if (!sidebarToggle || !sidebar) return;
+    const close = () => {
+      sidebar.classList.remove("is-open");
+      if (backdrop) backdrop.classList.remove("is-open");
+    };
+    sidebarToggle.addEventListener("click", () => {
+      const open = sidebar.classList.toggle("is-open");
+      if (backdrop) backdrop.classList.toggle("is-open", open);
+    });
+    if (backdrop) backdrop.addEventListener("click", close);
+    $$(".admin-nav-link", sidebar).forEach((a) => a.addEventListener("click", close));
+  }
 
     document.addEventListener("click", (event) => {
       $$(".user-menu[open]").forEach((menu) => {
@@ -629,6 +631,7 @@
     initConfirm();
     initFileImports();
     initLogoPicker();
+    initAdminSidebar();
     initAccountDelete();
     initYooKassaWidgets();
     initHostFilter();
