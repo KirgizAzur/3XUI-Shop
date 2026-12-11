@@ -2,7 +2,7 @@
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
 
-{% block title %}{{ brand_name }} — {{ settings.get('site_title') or 'VPN-подписки с оплатой на сайте' }}{% endblock %}
+{% block title %}{{ brand_name }}{% if settings.get('site_title') %} — {{ settings.get('site_title') }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="hero">

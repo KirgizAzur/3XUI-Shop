@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>{{ brand_name }} — мини-приложение</title>
+  <title>{% if brand_name %}{{ brand_name }} — {% endif %}мини-приложение</title>
   <link rel="icon" href="{% if favicon_image %}{{ url_for('public.media', filename=favicon_image) }}{% else %}{{ url_for('static', filename='img/favicon.svg') }}{% endif %}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/telegram-app.css', v=asset_version) }}">

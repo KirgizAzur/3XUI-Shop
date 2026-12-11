@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon %}
 
-{% block title %}Новый пароль — {{ brand_name }}{% endblock %}
+{% block title %}Новый пароль{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="error-page">

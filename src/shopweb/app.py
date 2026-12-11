@@ -143,7 +143,7 @@ def create_app() -> Flask:
     @app.context_processor
     def inject_globals():
         settings = g.get("settings") or db.get_settings()
-        brand = settings.get("brand_name") or "3XUI Shop"
+        brand = settings.get("brand_name") or ""
         configured_domain = (settings.get("brand_domain") or "").strip().rstrip("/")
         if configured_domain and not configured_domain.startswith(("http://", "https://")):
             configured_domain = "https://" + configured_domain

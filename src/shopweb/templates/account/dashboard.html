@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 
-{% block title %}Личный кабинет — {{ brand_name }}{% endblock %}
+{% block title %}Личный кабинет{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="account-page">

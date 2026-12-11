@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon %}
 
-{% block title %}{{ ticket.subject }} — Поддержка — {{ brand_name }}{% endblock %}
+{% block title %}{{ ticket.subject }} — Поддержка{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="account-page">

@@ -2,7 +2,7 @@
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
 
-{% block title %}Тарифы — {{ brand_name }}{% endblock %}
+{% block title %}Тарифы{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
