@@ -117,6 +117,12 @@
         toggle.setAttribute("aria-expanded", "false");
       }));
     }
+
+    document.addEventListener("click", (event) => {
+      $$(".user-menu[open]").forEach((menu) => {
+        if (!menu.contains(event.target)) menu.removeAttribute("open");
+      });
+    });
   }
 
   function initAdminSidebar() {
@@ -134,13 +140,6 @@
     });
     if (backdrop) backdrop.addEventListener("click", close);
     $$(".admin-nav-link", sidebar).forEach((a) => a.addEventListener("click", close));
-  }
-
-    document.addEventListener("click", (event) => {
-      $$(".user-menu[open]").forEach((menu) => {
-        if (!menu.contains(event.target)) menu.removeAttribute("open");
-      });
-    });
   }
 
   function initToasts() {
