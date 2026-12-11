@@ -1389,13 +1389,7 @@ body[data-theme="light"] .admin-nav-link.is-active .icon { color: var(--accent);
 body[data-theme="light"] .nav-count { color: var(--accent); }
 body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); }
 
-/* Пользовательский фон из админки */
-body.has-custom-bg .bg-aurora {
-  background:
-    linear-gradient(var(--custom-bg-overlay), var(--custom-bg-overlay)),
-    var(--custom-bg) center / cover no-repeat;
-}
-body.has-custom-bg .bg-aurora::after { opacity: .22; }
+/* Пользовательский фон — только для двух баннеров (главная и тарифы) */
 body.has-custom-bg .hero {
   background:
     linear-gradient(90deg, var(--custom-bg-overlay) 0%, var(--custom-bg-overlay-soft) 58%, transparent 100%),

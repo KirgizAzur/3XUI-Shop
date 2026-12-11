@@ -38,7 +38,7 @@
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Логотип</span><input class="input" type="file" name="logo_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span></label>
-      <label class="field"><span>Фон сайта</span><input class="input" type="file" name="background_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит аниме-фон в шапке и подложку сайта.</span></label>
+      <label class="field"><span>Фон баннеров</span><input class="input" type="file" name="background_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит фон в шапке главной страницы и шапке тарифов.</span></label>
     </div>
     {% if settings.get('logo_image') or settings.get('background_image') %}
       <div class="media-previews">
