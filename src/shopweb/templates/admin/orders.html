@@ -30,14 +30,14 @@
         <tbody>
           {% for order in orders %}
             <tr>
-              <td><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a></td>
-              <td><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><br><span class="muted small">{{ order.user_username or order.user_name or '' }}</span></td>
-              <td>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}<br><span class="muted small">{{ order.host_name or '' }}</span></td>
-              <td>{{ order.total|money }}</td>
-              <td>{{ order.payment_method|method }}</td>
-              <td><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
-              <td>{{ order.created_at|dt }}</td>
-              <td><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
+              <td data-label="Заказ"><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a></td>
+              <td data-label="Клиент"><div class="order-cell"><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><span class="muted small">{{ order.user_username or order.user_name or '' }}</span></div></td>
+              <td data-label="Состав"><div class="order-cell"><span>{{ order.plan_name or ('Пополнение баланса' if order.kind == 'topup' else '—') }}</span><span class="muted small">{{ order.host_name or '' }}</span></div></td>
+              <td data-label="Сумма">{{ order.total|money }}</td>
+              <td data-label="Оплата">{{ order.payment_method|method }}</td>
+              <td data-label="Статус"><span class="badge badge-{{ order.status|status_badge }}">{{ order.status|status }}</span></td>
+              <td data-label="Дата">{{ order.created_at|dt }}</td>
+              <td data-label=""><a class="icon-link" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ icon('arrow-right', 15) }}</a></td>
             </tr>
           {% endfor %}
         </tbody>
