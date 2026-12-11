@@ -75,30 +75,6 @@
           </div>
         </div>
 
-        <div class="card" id="extend">
-          <div class="card-head">
-            <h3>{{ icon('refresh', 18) }} Продлить текущий тариф</h3>
-            <span class="muted small">Срок добавится к текущему</span>
-          </div>
-          {% if is_owner %}
-            {% if plans %}
-              <div class="extend-grid">
-                {% for plan in plans %}
-                  <a class="extend-option" href="{{ url_for('account.checkout', plan_id=plan.id, key_id=key.id) }}">
-                    <span class="extend-months">{{ plan.name }} · {{ plan.duration_value|duration(plan.duration_unit) }}</span>
-                    <span class="extend-price">{{ plan.price|money }}</span>
-                    <span class="extend-action">Продлить {{ icon('arrow-right', 14) }}</span>
-                  </a>
-                {% endfor %}
-              </div>
-            {% else %}
-              <p class="muted">Продление текущего тарифа сейчас недоступно. Напишите в поддержку.</p>
-            {% endif %}
-          {% else %}
-            <p class="muted">Это подписка другого пользователя. Продление доступно её владельцу.</p>
-          {% endif %}
-        </div>
-
         <div class="card">
           <div class="card-head"><h3>{{ icon('info', 18) }} Как подключиться</h3></div>
           <div class="howto-steps">

@@ -216,25 +216,38 @@ def subscription(key_id: int):
     key = _owned_key(key_id, user)
     host = db.get_host(int(key["host_id"]))
     link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
-    current_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
-    if current_plan and current_plan.get("is_active") and int(current_plan["host_id"]) == int(key["host_id"]):
-        plans = [current_plan]
-    elif key.get("plan_id"):
-        plans = []
-    else:
-        plans = [p for p in db.list_plans(active_only=True) if int(p["host_id"]) == int(key["host_id"])]
     traffic_used_gb, devices_used = _key_usage(key, host)
     return render_template(
         "account/subscription.html",
         key=key,
         host=host,
         link=link,
-        plans=plans,
-        current_plan=current_plan,
         traffic_used_gb=traffic_used_gb,
         devices_used=devices_used,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
+    )
+
+
+@bp.get("/subscriptions/<int:key_id>/renew")
+@login_required
+def subscription_renew(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    if int(key["user_id"]) != int(user["id"]):
+        flash("Продление чужой подписки доступно только через админ-панель", "danger")
+        return redirect(url_for("account.subscriptions"))
+    plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+    if (
+        not plan
+        or not plan.get("is_active")
+        or int(plan["host_id"]) != int(key["host_id"])
+        or not plan.get("host_active")
+    ):
+        flash("Не удалось определить тариф для продления. Выберите тариф заново.", "warning")
+        return redirect(url_for("public.tariffs"))
+    return redirect(
+        url_for("account.checkout", plan_id=plan["id"], key_id=key["id"])
     )
 
 

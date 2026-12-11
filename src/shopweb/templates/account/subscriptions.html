@@ -55,7 +55,7 @@
             </div>
             <div class="key-card-actions">
               <a class="btn btn-primary btn-sm" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть {{ icon('arrow-right', 14) }}</a>
-              <a class="btn btn-ghost btn-sm" href="{{ url_for('account.subscription', key_id=key.id) }}#extend">Продлить</a>
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('account.subscription_renew', key_id=key.id) }}">Продлить</a>
             </div>
           </article>
         {% endfor %}

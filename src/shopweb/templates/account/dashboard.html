@@ -77,7 +77,7 @@
             </div>
             <div class="sub-hero-actions">
               <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=nearest.id) }}">{{ icon('link', 16) }} Открыть подписку</a>
-              <a class="btn btn-ghost" href="{{ url_for('account.subscription', key_id=nearest.id) }}">Продлить</a>
+              <a class="btn btn-ghost" href="{{ url_for('account.subscription_renew', key_id=nearest.id) }}">Продлить</a>
             </div>
           </div>
         {% else %}

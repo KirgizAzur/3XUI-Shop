@@ -103,8 +103,12 @@ def test_subscription_renews_only_its_current_plan(app, client):
         "renew@test.local", "2030-01-01T00:00:00+00:00", plan_id=current_plan,
     )
     page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
-    assert "7 дней" in page
-    assert "Другой тариф" not in page
+    assert "Продлить текущий тариф" not in page
+
+    renew = client.get(f"/account/subscriptions/{key_id}/renew")
+    assert renew.status_code == 302
+    assert f"/account/checkout/{current_plan}" in renew.headers["Location"]
+    assert f"key_id={key_id}" in renew.headers["Location"]
 
     redirect = client.get(
         f"/account/checkout/{other_plan}?key_id={key_id}",
