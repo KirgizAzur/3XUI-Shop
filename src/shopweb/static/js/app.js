@@ -130,6 +130,8 @@
     const sidebar = $("#adminSidebar");
     const backdrop = $("[data-sidebar-backdrop]");
     if (!sidebarToggle || !sidebar) return;
+    if (sidebarToggle.dataset.sidebarInitialized === "1") return;
+    sidebarToggle.dataset.sidebarInitialized = "1";
     const close = () => {
       sidebar.classList.remove("is-open");
       if (backdrop) backdrop.classList.remove("is-open");
