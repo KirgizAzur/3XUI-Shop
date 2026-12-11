@@ -22,9 +22,11 @@ def _format_amount(value: object) -> str:
 
 
 def _admin_chat_ids(settings: dict[str, str]) -> list[str]:
-    raw = (settings.get("telegram_admin_chat_id") or "").strip()
-    if raw:
-        return [part.strip() for part in raw.replace(";", ",").split(",") if part.strip()]
+    admin_id = (settings.get("telegram_admin_user_id") or "").strip()
+    if admin_id.isdigit():
+        user = db.get_user(int(admin_id))
+        if user and user.get("telegram_id"):
+            return [str(user["telegram_id"])]
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT telegram_id FROM users "

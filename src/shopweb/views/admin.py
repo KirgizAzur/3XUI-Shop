@@ -45,7 +45,7 @@ GENERAL_KEYS = [
     "brand_name", "brand_subtitle", "site_title", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme", "theme_color",
     "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
-    "telegram_notifications_enabled", "telegram_admin_chat_id",
+    "telegram_notifications_enabled", "telegram_admin_user_id",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
     "smtp_tls", "smtp_ssl", "reset_link_ttl_minutes",
 ]
@@ -889,9 +889,16 @@ def settings():
                     media.delete_image(old_name)
         flash("Настройки сохранены", "success")
         return redirect(url_for("admin.settings", tab=tab))
+    if tab == "general":
+        admin_users = [
+            user for user in db.list_users(per_page=100)[0] if user.get("is_admin")
+        ]
+    else:
+        admin_users = []
     return render_template(
         "admin/settings.html", tab=tab, nav=_admin_nav(), active="admin.settings",
         payment_methods=payments.available_methods(db.get_settings(), {"balance": 100}),
+        admin_users=admin_users,
     )
 
 
