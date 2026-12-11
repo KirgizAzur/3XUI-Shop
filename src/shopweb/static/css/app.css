@@ -522,6 +522,22 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 .auth-divider::before, .auth-divider::after { content: ""; height: 1px; background: var(--line); flex: 1; }
 .telegram-login-wrap { display: flex; justify-content: center; padding: 4px 0 8px; }
 .telegram-login-wrap iframe { border-radius: 10px; }
+.telegram-account { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.telegram-account > div { min-width: 0; }
+.telegram-account p { margin: 0 0 9px; }
+.telegram-account form { flex: none; }
+.session-list { display: flex; flex-direction: column; margin: 14px 0 10px; border-top: 1px solid var(--line); }
+.session-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.session-icon { width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(var(--accent-rgb), .12); color: var(--accent-2); }
+.session-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.session-main strong { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; }
+.session-meta { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.session-row form { flex: none; }
+.session-current { padding: 2px 7px; font-size: 10px; }
+@media (max-width: 640px) {
+  .session-row { align-items: flex-start; }
+  .session-row form { margin-left: auto; }
+}
 .auth-switch { text-align: center; font-size: 13px; color: var(--muted); }
 .auth-switch a { color: var(--accent); font-weight: 650; }
 .auth-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 18px; font-size: 11px; color: var(--muted); }

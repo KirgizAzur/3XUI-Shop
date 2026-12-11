@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
 import io
+import ipaddress
 import logging
 import math
 
@@ -518,6 +520,65 @@ def referrals():
     return render_template("account/referrals.html", items=items, user=user, referral_link=referral_link)
 
 
+def _browser_label(user_agent: str) -> str:
+    ua = (user_agent or "").lower()
+    if "telegram" in ua:
+        browser = "Telegram"
+    elif "yabrowser" in ua:
+        browser = "Яндекс.Браузер"
+    elif "edg/" in ua:
+        browser = "Microsoft Edge"
+    elif "firefox/" in ua:
+        browser = "Firefox"
+    elif "opr/" in ua or "opera" in ua:
+        browser = "Opera"
+    elif "chrome/" in ua or "crios/" in ua:
+        browser = "Chrome"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = "Браузер"
+    if "windows" in ua:
+        system = "Windows"
+    elif "iphone" in ua:
+        system = "iPhone"
+    elif "ipad" in ua:
+        system = "iPad"
+    elif "android" in ua:
+        system = "Android"
+    elif "mac os x" in ua:
+        system = "macOS"
+    elif "linux" in ua:
+        system = "Linux"
+    else:
+        system = ""
+    return f"{browser} · {system}" if system else browser
+
+
+def _session_location(ip: str) -> str:
+    value = (ip or "").strip()
+    if not value:
+        return "Неизвестно"
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return value[:64]
+    if address.is_private or address.is_loopback:
+        return "Локальная сеть"
+    return str(address)
+
+
+def _session_rows(user_id: int) -> list[dict]:
+    current_hash = auth.current_session_hash()
+    rows = db.user_sessions(user_id)
+    for row in rows:
+        row["browser"] = _browser_label(str(row.get("user_agent") or ""))
+        row["location"] = _session_location(str(row.get("ip") or ""))
+        row["is_current"] = hmac.compare_digest(str(row.get("token_hash") or ""), current_hash)
+    rows.sort(key=lambda row: not row["is_current"])
+    return rows
+
+
 @bp.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
@@ -573,6 +634,29 @@ def profile():
                 auth.login_user(db.get_user(int(user["id"])))
                 flash("Пароль изменён. Остальные сессии завершены.", "success")
                 return redirect(url_for("account.profile"))
+        elif action == "logout_session":
+            session_id = (request.form.get("session_id") or "").strip()
+            if len(session_id) != 64:
+                flash("Сессия не найдена", "danger")
+            elif db.delete_user_session(int(user["id"]), session_id):
+                if session_id == auth.current_session_hash():
+                    auth.logout_user()
+                    flash("Вы вышли из аккаунта", "success")
+                    return redirect(url_for("auth.login"))
+                flash("Сессия завершена", "success")
+            else:
+                flash("Сессия не найдена", "danger")
+        elif action == "unlink_telegram":
+            if not user.get("telegram_id"):
+                flash("Telegram не привязан", "info")
+            elif not user.get("has_password", 1):
+                flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
+            else:
+                db.update_user(
+                    int(user["id"]), telegram_id=None, telegram_username=""
+                )
+                flash("Telegram отвязан", "success")
+                return redirect(url_for("account.profile"))
         elif action == "logout_all":
             db.delete_user_sessions(int(user["id"]))
             auth.login_user(db.get_user(int(user["id"])))
@@ -589,7 +673,10 @@ def profile():
         ):
             telegram_link = telegram_link_url(int(user["id"]))
     return render_template(
-        "account/profile.html", user=user, telegram_link=telegram_link
+        "account/profile.html",
+        user=user,
+        telegram_link=telegram_link,
+        sessions=_session_rows(int(user["id"])),
     )
 
 

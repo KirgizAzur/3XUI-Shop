@@ -815,6 +815,30 @@ def delete_session(token_hash: str) -> None:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
 
 
+def user_sessions(user_id: int) -> list[dict[str, Any]]:
+    now = utcnow()
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT token_hash, created_at, expires_at, ip, user_agent
+            FROM sessions
+            WHERE user_id = ? AND expires_at > ?
+            ORDER BY created_at DESC
+            """,
+            (user_id, now),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def delete_user_session(user_id: int, token_hash: str) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND token_hash = ?",
+            (user_id, token_hash),
+        )
+        return cur.rowcount > 0
+
+
 def delete_user_sessions(user_id: int) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

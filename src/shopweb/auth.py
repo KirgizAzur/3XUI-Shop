@@ -85,6 +85,11 @@ def logout_user() -> None:
     g.clear_session = True
 
 
+def current_session_hash() -> str:
+    token = request.cookies.get(config.SESSION_COOKIE)
+    return _token_hash(token) if token else ""
+
+
 def load_user() -> dict | None:
     if "current_user" in g:
         return g.current_user

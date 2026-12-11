@@ -64,25 +64,50 @@
 
       <div class="card">
         <div class="card-head"><h3>{{ icon('shield', 18) }} Безопасность</h3></div>
-        <p class="muted">Если вы входили с чужого устройства или считаете, что пароль мог утечь, завершите все сессии и смените пароль.</p>
+        <p class="muted">Устройства, с которых выполнен вход в аккаунт. Если видите незнакомое — завершите эту сессию.</p>
+        <div class="session-list">
+          {% for session in sessions %}
+            <div class="session-row">
+              <span class="session-icon">{{ icon('globe', 18) }}</span>
+              <div class="session-main">
+                <strong>{{ session.browser }}{% if session.is_current %} <span class="status-pill status-success session-current">Это устройство</span>{% endif %}</strong>
+                <span class="session-meta">Локация: {{ session.location }}{% if session.created_at %} · вход {{ session.created_at|dt }}{% endif %}</span>
+              </div>
+              <form method="post" action="{{ url_for('account.profile') }}" data-confirm="Завершить эту сессию?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="logout_session">
+                <input type="hidden" name="session_id" value="{{ session.token_hash }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Выйти</button>
+              </form>
+            </div>
+          {% else %}
+            <p class="field-hint">Активных сессий не найдено.</p>
+          {% endfor %}
+        </div>
         <form method="post" action="{{ url_for('account.profile') }}" data-confirm="Завершить все другие сессии?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="action" value="logout_all">
-          <button type="submit" class="btn btn-ghost">{{ icon('logout', 16) }} Завершить все сессии</button>
+          <button type="submit" class="btn btn-ghost btn-sm">{{ icon('logout', 16) }} Завершить все другие сессии</button>
         </form>
-        <div class="info-list">
-          <div><dt>Аккаунт создан</dt><dd>{{ user.created_at|dt }}</dd></div>
-          <div><dt>Последний вход</dt><dd>{{ user.last_login_at|dt }}</dd></div>
-          <div><dt>ID пользователя</dt><dd class="mono">#{{ user.id }}</dd></div>
-          <div><dt>Роль</dt><dd>{{ 'Администратор' if user.is_admin else 'Пользователь' }}</dd></div>
-        </div>
       </div>
 
       <div class="card">
         <div class="card-head"><h3>{{ icon('send', 18) }} Telegram</h3></div>
         {% if user.telegram_id %}
-          <p class="muted">Telegram привязан{% if user.telegram_username %} как <b>@{{ user.telegram_username }}</b>{% endif %}.</p>
-          <span class="status-pill status-success"><i></i> Вход через Telegram доступен</span>
+          <div class="telegram-account">
+            <div>
+              <p class="muted">Telegram привязан{% if user.telegram_username %} как <b>@{{ user.telegram_username }}</b>{% endif %}.</p>
+              <span class="status-pill status-success"><i></i> Вход через Telegram доступен</span>
+            </div>
+            <form method="post" action="{{ url_for('account.profile') }}" data-confirm="Отвязать Telegram от аккаунта?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="unlink_telegram">
+              <button class="btn btn-ghost btn-sm" type="submit">Отвязать</button>
+            </form>
+          </div>
+          {% if not user.has_password %}
+            <p class="field-hint">Сначала задайте пароль, иначе после отвязки не сможете войти в аккаунт.</p>
+          {% endif %}
         {% elif telegram_ready %}
           <p class="muted">Привяжите Telegram, чтобы входить на сайт в один клик.</p>
           <div class="telegram-login-wrap">
