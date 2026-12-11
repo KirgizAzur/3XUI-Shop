@@ -42,7 +42,7 @@ BOOLEAN_SETTINGS = {
 }
 
 GENERAL_KEYS = [
-    "brand_name", "brand_subtitle", "brand_tagline", "brand_domain", "support_email", "support_telegram",
+    "brand_name", "brand_subtitle", "site_title", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme", "theme_color",
     "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
@@ -754,6 +754,7 @@ def settings():
                 return redirect(url_for("admin.settings", tab="general"))
             values.update(upload_changes)
             values["brand_subtitle"] = (values.get("brand_subtitle") or "")[:80]
+            values["site_title"] = (values.get("site_title") or "")[:120]
             values["theme"] = (
                 values.get("theme")
                 if values.get("theme") in {"dark", "light"}

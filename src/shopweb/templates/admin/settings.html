@@ -34,9 +34,10 @@
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80" placeholder="VPN Shop"><span class="field-hint">Маленький текст под названием бренда.</span></label>
-      <label class="field"><span>Логотип</span><input class="input" type="file" name="logo_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span></label>
+      <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120" placeholder="VPN-подписки с оплатой на сайте"><span class="field-hint">Текст во вкладке браузера после названия бренда.</span></label>
     </div>
     <div class="form-grid-2">
+      <label class="field"><span>Логотип</span><input class="input" type="file" name="logo_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span></label>
       <label class="field"><span>Фон сайта</span><input class="input" type="file" name="background_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит аниме-фон в шапке и подложку сайта.</span></label>
     </div>
     {% if settings.get('logo_image') or settings.get('background_image') %}

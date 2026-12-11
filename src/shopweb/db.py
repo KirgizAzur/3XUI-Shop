@@ -70,6 +70,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     # Бренд и сайт
     "brand_name": "3XUI Shop",
     "brand_subtitle": "VPN Shop",
+    "site_title": "VPN-подписки с оплатой на сайте",
     "brand_tagline": "VPN без границ — быстро, приватно, надёжно",
     "brand_domain": "",
     "logo_image": "",

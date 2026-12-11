@@ -10,6 +10,26 @@ PNG_BYTES = base64.b64decode(
 )
 
 
+def test_site_title_can_be_changed(app, client):
+    register(client, "title@test.local")
+    response = client.post(
+        "/admin/settings?tab=general",
+        data={
+            "tab": "general",
+            "brand_name": "Title Shop",
+            "brand_subtitle": "VPN",
+            "site_title": "Быстрый VPN и подписки",
+            "theme": "dark",
+            "theme_color": "blue",
+        },
+    )
+    assert response.status_code in (200, 302)
+    assert db.get_setting("site_title") == "Быстрый VPN и подписки"
+    home = client.get("/").get_data(as_text=True)
+    assert "<title>Title Shop — Быстрый VPN и подписки</title>" in home
+    assert 'name="site_title"' in client.get("/admin/settings?tab=general").get_data(as_text=True)
+
+
 def test_admin_upload_logo_background_and_subtitle(app, client):
     register(client, "brand@test.local")
     response = client.post(
