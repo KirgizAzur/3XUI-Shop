@@ -590,6 +590,36 @@
     });
   }
 
+  function initAccountDelete() {
+    const form = $("[data-account-delete-form]");
+    const dialog = $("[data-account-delete-dialog]");
+    if (!form || !dialog) return;
+    const open = $("[data-account-delete-open]", form);
+    const cancel = $("[data-account-delete-cancel]", dialog);
+    const confirm = $("[data-account-delete-confirm]", dialog);
+    if (!open || !cancel || !confirm) return;
+
+    open.addEventListener("click", () => {
+      if (typeof dialog.showModal === "function") {
+        dialog.showModal();
+      } else if (window.confirm("Удалить аккаунт и все связанные данные?")) {
+        form.submit();
+      }
+    });
+    cancel.addEventListener("click", () => {
+      if (typeof dialog.close === "function") dialog.close();
+    });
+    confirm.addEventListener("click", () => {
+      if (typeof dialog.close === "function") dialog.close();
+      form.submit();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog && typeof dialog.close === "function") {
+        dialog.close();
+      }
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -597,6 +627,7 @@
     initConfirm();
     initFileImports();
     initLogoPicker();
+    initAccountDelete();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();

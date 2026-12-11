@@ -36,7 +36,9 @@ def test_admin_can_delete_user_and_related_data(app, client, monkeypatch, host_w
     )
     assert order
     detail = client.get(f"/admin/users/{target['id']}").get_data(as_text=True)
-    assert "Удалить аккаунт" in detail
+    assert "data-account-delete-form" in detail
+    assert "data-account-delete-confirm" in detail
+    assert ">Отмена<" in detail
 
     from shopweb.views import admin as admin_views
     monkeypatch.setattr(admin_views.xui, "delete_client", lambda *args, **kwargs: True)

@@ -31,8 +31,26 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-ghost btn-sm" type="submit">{{ icon('logout', 15) }} Завершить сессии</button>
     </form>
+    {% if target.id != current_user.id %}
+      <form method="post" action="{{ url_for('admin.user_delete', user_id=target.id) }}" data-account-delete-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="confirm" value="yes">
+        <button class="btn btn-danger btn-sm" type="button" data-account-delete-open>{{ icon('alert', 15) }} Удалить</button>
+      </form>
+    {% endif %}
   </div>
 </div>
+
+<dialog class="confirm-dialog" data-account-delete-dialog>
+  <div class="confirm-dialog-card">
+    <h3>Удалить аккаунт?</h3>
+    <p>Аккаунт, подписки, заказы, платежи, тикеты и сессии будут удалены безвозвратно.</p>
+    <div class="confirm-dialog-actions">
+      <button class="btn btn-ghost" type="button" data-account-delete-cancel>Отмена</button>
+      <button class="btn btn-danger" type="button" data-account-delete-confirm>Удалить</button>
+    </div>
+  </div>
+</dialog>
 
 <div class="metric-grid metric-grid-4">
   <div class="metric-card admin-metric"><span class="metric-icon">{{ icon('wallet', 18) }}</span><div><strong>{{ target.balance|money }}</strong><span>баланс</span></div></div>
@@ -125,17 +143,4 @@
     </div>
   </div>
 {% endif %}
-
-<div class="panel">
-  <div class="panel-head"><h3>{{ icon('alert', 18) }} Удалить аккаунт</h3></div>
-  <p class="field-hint">Будут удалены аккаунт, подписки и клиенты из панели, заказы, транзакции, тикеты, сессии и реферальная связь. Пользователи, которых он пригласил, останутся, но перестанут быть его рефералами.</p>
-  <form method="post" action="{{ url_for('admin.user_delete', user_id=target.id) }}" class="form-stack" data-confirm="Удалить аккаунт и все связанные данные?"> 
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required><span><strong>Подтверждаю удаление аккаунта</strong><small>Это действие нельзя отменить</small></span></label>
-    <label class="checkbox"><input type="checkbox" name="force" value="yes"><span><strong>Принудительно</strong><small>Удалить из базы, даже если клиента не удалось убрать из панели</small></span></label>
-    <div class="form-actions">
-      <button class="btn btn-danger" type="submit">{{ icon('alert', 16) }} Удалить аккаунт</button>
-    </div>
-  </form>
-</div>
 {% endblock %}
