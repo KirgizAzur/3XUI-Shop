@@ -43,7 +43,7 @@ BOOLEAN_SETTINGS = {
 
 GENERAL_KEYS = [
     "brand_name", "brand_tagline", "brand_domain", "support_email", "support_telegram",
-    "announcement", "timezone", "registration_enabled", "maintenance_mode",
+    "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme",
     "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
     "smtp_tls", "smtp_ssl", "reset_link_ttl_minutes",
@@ -732,6 +732,11 @@ def settings():
                 percent = 10.0
             values["referral_percent"] = f"{percent:g}"
         if tab == "general":
+            values["theme"] = (
+                values.get("theme")
+                if values.get("theme") in {"default", "anime"}
+                else "default"
+            )
             values["telegram_bot_username"] = (
                 values.get("telegram_bot_username") or ""
             ).strip().lstrip("@")[:64]

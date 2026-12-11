@@ -76,6 +76,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "announcement": "",
     "registration_enabled": "1",
     "maintenance_mode": "0",
+    "theme": "default",
     "timezone": "Europe/Moscow",
     "currency": "RUB",
     # Вход через Telegram

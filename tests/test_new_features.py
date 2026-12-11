@@ -131,6 +131,29 @@ def test_admin_can_find_key_by_public_identifier(app, client, host_with_plan):
     assert "search@test.local" in html
 
 
+def test_theme_switch_from_admin(app, client):
+    register(client, "theme@test.local")
+    response = client.post(
+        "/admin/settings?tab=general",
+        data={"tab": "general", "brand_name": "Theme Shop", "theme": "anime"},
+    )
+    assert response.status_code in (200, 302)
+    assert db.get_setting("theme") == "anime"
+    admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
+    assert 'name="theme"' in admin_html
+    assert 'value="anime"' in admin_html
+    html = client.get("/").get_data(as_text=True)
+    assert 'data-theme="anime"' in html
+    assert "theme-anime-banner.svg" in client.get("/static/css/app.css").get_data(as_text=True)
+
+    client.post(
+        "/admin/settings?tab=general",
+        data={"tab": "general", "brand_name": "Theme Shop", "theme": "unknown"},
+    )
+    assert db.get_setting("theme") == "default"
+    assert 'data-theme="default"' in client.get("/").get_data(as_text=True)
+
+
 def test_admin_navigation_links(app, client):
     register(client, "adminnav@test.local")
     html = client.get("/admin/").get_data(as_text=True)

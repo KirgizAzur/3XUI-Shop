@@ -36,6 +36,13 @@
       <label class="field"><span>E-mail поддержки</span><input class="input" type="email" name="support_email" value="{{ settings.get('support_email') }}" placeholder="support@example.com"></label>
       <label class="field"><span>Ссылка на поддержку (Telegram и т.п.)</span><input class="input" type="url" name="support_telegram" value="{{ settings.get('support_telegram') }}" placeholder="https://t.me/..."></label>
     </div>
+    <label class="field"><span>Тема оформления</span>
+      <select class="input" name="theme">
+        <option value="default" {{ 'selected' if settings.get('theme', 'default') == 'default' }}>Классическая тёмная</option>
+        <option value="anime" {{ 'selected' if settings.get('theme') == 'anime' }}>Аниме — ночной город и сакура</option>
+      </select>
+      <span class="field-hint">Влияет на публичную часть сайта: главную, тарифы и страницы входа.</span>
+    </label>
     <label class="field"><span>Объявление на сайте</span><textarea class="input textarea" name="announcement" rows="2" maxlength="300" placeholder="Например: сегодня скидка 20% на годовые тарифы">{{ settings.get('announcement') }}</textarea></label>
     <div class="form-grid-2">
       <label class="checkbox checkbox-card"><input type="checkbox" name="registration_enabled" {{ 'checked' if settings.get('registration_enabled') == '1' }}><span><strong>Регистрация открыта</strong><small>Новые пользователи могут создавать аккаунты</small></span></label>

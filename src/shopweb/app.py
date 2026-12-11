@@ -146,6 +146,9 @@ def create_app() -> Flask:
         if configured_domain:
             configured_domain += request.script_root.rstrip("/")
         telegram_bot_username = (settings.get("telegram_bot_username") or "").strip().lstrip("@")
+        theme = (settings.get("theme") or "default").strip()
+        if theme not in {"default", "anime"}:
+            theme = "default"
         telegram_ready = (
             settings.get("telegram_login_enabled") == "1"
             and bool(telegram_bot_username)
@@ -158,6 +161,7 @@ def create_app() -> Flask:
             "is_admin": bool(g.get("current_user") and g.get("current_user", {}).get("is_admin")),
             "current_year": datetime.now().year,
             "asset_version": app.config.get("ASSET_VERSION", "1"),
+            "theme": theme,
             "site_url": config.PUBLIC_URL or configured_domain or request.url_root.rstrip("/"),
             "telegram_ready": telegram_ready,
             "telegram_bot_username": telegram_bot_username,

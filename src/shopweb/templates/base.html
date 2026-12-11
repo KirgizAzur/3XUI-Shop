@@ -6,12 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ brand_name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}{{ settings.get('brand_tagline') or 'VPN-подписки с оплатой на сайте' }}{% endblock %}">
-  <meta name="theme-color" content="#070b16">
+  <meta name="theme-color" content="{{ '#0b0715' if theme == 'anime' else '#070b16' }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
   {% block head_extra %}{% endblock %}
 </head>
-<body class="{% block body_class %}page-public{% endblock %}">
+<body class="{% block body_class %}page-public{% endblock %}" data-theme="{{ theme }}">
 <div class="bg-aurora" aria-hidden="true"></div>
 
 <header class="site-header" id="siteHeader">
