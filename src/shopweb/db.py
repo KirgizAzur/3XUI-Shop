@@ -1334,14 +1334,27 @@ def remaining_label(expiry_at: str | None) -> str:
     return f"{seconds // 86400} дн."
 
 
+UNLIMITED_EXPIRY = "2099-12-31T23:59:59+00:00"
+
+
+def is_unlimited_expiry(value: str | None) -> bool:
+    return str(value or "") >= "2099-01-01"
+
+
 def _decorate_key(row: dict[str, Any]) -> dict[str, Any]:
     pending = bool(row.get("pending_activation"))
     row["is_pending"] = pending
+    row["is_unlimited"] = is_unlimited_expiry(row.get("expiry_at"))
     if pending:
         row["is_active"] = True
         row["days_left"] = 0
         row["time_left"] = "После подключения"
         row["progress"] = 0
+    elif row["is_unlimited"]:
+        row["is_active"] = True
+        row["days_left"] = 0
+        row["time_left"] = "Бессрочно"
+        row["progress"] = 100
     else:
         row["is_active"] = (row.get("expiry_at") or "") > utcnow()
         row["days_left"] = days_left(row.get("expiry_at"))

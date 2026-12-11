@@ -187,6 +187,12 @@ def create_app() -> Flask:
     def _date(value):
         return fmt_date(value, (g.get("settings") or {}).get("timezone", "Europe/Moscow"))
 
+    @app.template_filter("expiry")
+    def _expiry(value):
+        if db.is_unlimited_expiry(value):
+            return "Бессрочно"
+        return fmt_dt(value, (g.get("settings") or {}).get("timezone", "Europe/Moscow"))
+
     @app.template_filter("relative")
     def _relative(value):
         return relative_time(value, (g.get("settings") or {}).get("timezone", "Europe/Moscow"))

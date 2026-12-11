@@ -666,14 +666,20 @@ def key_expiry(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
-    days = request.form.get("days", type=int) or 0
-    if not -3650 <= days <= 3650 or days == 0:
-        flash("Укажите число дней (может быть отрицательным)", "danger")
-        return redirect(url_for("admin.keys"))
-    dt = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    new_dt = dt + timedelta(days=days)
+    mode = (request.form.get("mode") or "").strip()
+    if mode == "unlimited":
+        new_dt = datetime.fromisoformat(db.UNLIMITED_EXPIRY)
+        success_message = "Срок снят — подписка стала бессрочной"
+    else:
+        days = request.form.get("days", type=int) or 0
+        if not -3650 <= days <= 3650 or days == 0:
+            flash("Укажите число дней (может быть отрицательным)", "danger")
+            return redirect(url_for("admin.keys"))
+        dt = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        new_dt = dt + timedelta(days=days)
+        success_message = "Срок подписки обновлён в базе и в панели"
     db.update_key(key_id, expiry_at=new_dt.isoformat(timespec="seconds"))
     host = db.get_host(int(key["host_id"]))
     try:
@@ -681,7 +687,7 @@ def key_expiry(key_id: int):
             host, email=key["email"], expiry_ms=int(new_dt.timestamp() * 1000),
             client_uuid=key.get("client_uuid") or "", sub_token=key.get("sub_token") or "",
         )
-        flash("Срок подписки обновлён в базе и в панели", "success")
+        flash(success_message, "success")
     except xui.PanelError as exc:
         flash(f"В базе срок изменён, но панель вернула ошибку: {exc}", "warning")
     return redirect(url_for("admin.keys"))

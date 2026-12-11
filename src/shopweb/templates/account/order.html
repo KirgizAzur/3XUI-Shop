@@ -56,7 +56,7 @@
                 {% if key.is_pending %}
                   <span>Срок начнётся после первого подключения · {{ (key.pending_duration_value or key.pending_months)|duration(key.pending_duration_unit or 'month') }}</span>
                 {% else %}
-                  <span>Действует до {{ key.expiry_at|dt }}</span>
+                  <span>Действует до {{ key.expiry_at|expiry }}</span>
                 {% endif %}
               </div>
               <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть подписку {{ icon('arrow-right', 15) }}</a>

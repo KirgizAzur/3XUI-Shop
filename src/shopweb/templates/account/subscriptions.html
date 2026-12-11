@@ -38,7 +38,7 @@
                 <div><span>Срок</span><strong>После подключения</strong></div>
                 <div><span>Тариф</span><strong>{{ (key.pending_duration_value or key.pending_months)|duration(key.pending_duration_unit or 'month') }}</strong></div>
               {% else %}
-                <div><span>Действует до</span><strong>{{ key.expiry_at|dt }}</strong></div>
+                <div><span>Действует до</span><strong>{{ key.expiry_at|expiry }}</strong></div>
                 <div><span>Осталось</span><strong>{{ key.time_left }}</strong></div>
               {% endif %}
               {% if key.device_limit %}<div><span>Устройств</span><strong>{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}</strong></div>{% endif %}

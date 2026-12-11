@@ -108,7 +108,7 @@
             {% if key.is_pending %}
               <div><dt>Срок</dt><dd>Начнётся после первого подключения</dd></div>
             {% else %}
-              <div><dt>Действует до</dt><dd>{{ key.expiry_at|dt }}</dd></div>
+              <div><dt>Действует до</dt><dd>{{ key.expiry_at|expiry }}</dd></div>
               <div><dt>Осталось</dt><dd>{{ key.time_left }}</dd></div>
             {% endif %}
             {% if key.device_limit %}<div><dt>Устройств</dt><dd>{{ devices_used if devices_used is not none else '—' }} / {{ key.device_limit }}</dd></div>{% endif %}

@@ -28,7 +28,7 @@
               <td>{{ flags(key.flag, 15) }} {{ key.host_name }}</td>
               <td class="mono small">{{ key.email }}</td>
               <td><a href="{{ url_for('admin.user_detail', user_id=key.user_id) }}">{{ key.user_email }}</a></td>
-              <td>{% if key.is_pending %}После подключения{% else %}{{ key.expiry_at|dt }}{% endif %}</td>
+              <td>{% if key.is_pending %}После подключения{% else %}{{ key.expiry_at|expiry }}{% endif %}</td>
               <td>{{ key.time_left }}</td>
               <td><span class="badge badge-{{ 'warning' if key.is_pending else ('success' if key.is_active else 'muted') }}">{{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}</span></td>
               <td>
@@ -39,6 +39,11 @@
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input class="input input-xs" type="number" name="days" placeholder="+30 / -1" required>
                       <button class="btn btn-soft btn-xs" type="submit">Изменить срок</button>
+                    </form>
+                    <form method="post" action="{{ url_for('admin.key_expiry', key_id=key.id) }}" data-confirm="Снять срок и сделать подписку бессрочной?">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="mode" value="unlimited">
+                      <button class="btn btn-ghost btn-xs" type="submit">Снять срок</button>
                     </form>
                     <form method="post" action="{{ url_for('admin.key_sync', key_id=key.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

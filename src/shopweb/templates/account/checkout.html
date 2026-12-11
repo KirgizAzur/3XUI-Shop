@@ -80,7 +80,7 @@
             <div><span>Трафик</span><strong>{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Без лимита{% endif %}</strong></div>
             <div><span>Старт</span><strong>{{ 'После подключения' if plan.start_on_first_use else 'После покупки' }}</strong></div>
             {% if key %}
-              <div><span>Продление</span><strong>до {{ key.expiry_at|dt }}</strong></div>
+              <div><span>Продление</span><strong>до {{ key.expiry_at|expiry }}</strong></div>
             {% endif %}
           </div>
           <div class="summary-total">

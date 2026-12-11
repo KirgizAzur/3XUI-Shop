@@ -70,7 +70,7 @@
               {% else %}
                 <div class="sub-progress-info">
                   <span>Осталось {{ nearest.time_left }}</span>
-                  <span>до {{ nearest.expiry_at|dt }}</span>
+                  <span>до {{ nearest.expiry_at|expiry }}</span>
                 </div>
               {% endif %}
               <div class="progress"><i style="width: {{ nearest.progress }}%"></i></div>
