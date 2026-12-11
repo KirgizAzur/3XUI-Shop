@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import db, notifications, xui
-from .config import DATA_DIR
+from .config import CLEANUP_ENABLED, DATA_DIR
 from .durations import (
     DEFAULT_DURATION_UNIT,
     add_duration,
@@ -22,6 +22,8 @@ from .durations import (
 from .utils import slugify
 
 logger = logging.getLogger(__name__)
+_expired_cleanup_started = False
+_expired_cleanup_lock = threading.Lock()
 
 
 def _now() -> datetime:
@@ -271,6 +273,67 @@ def _credit_referral(order: dict) -> None:
             logger.info("Реферальное начисление %.2f пользователю %s", reward, referrer)
     except sqlite3.Error:
         logger.exception("Ошибка реферального начисления по заказу %s", order.get("public_id"))
+
+
+def cleanup_expired_keys(grace_hours: int = 24) -> dict[str, int]:
+    """Удаляет подписки, истёкшие более grace_hours назад, из базы и 3x-ui."""
+    cutoff = (_now() - timedelta(hours=grace_hours)).isoformat(timespec="seconds")
+    keys = db.keys_expired_before(cutoff)
+    deleted = 0
+    panel_failed = 0
+    for key in keys:
+        host = db.get_host(int(key["host_id"])) if key.get("host_id") else None
+        if host:
+            try:
+                if not xui.delete_client(
+                    host,
+                    key.get("email") or "",
+                    key.get("client_uuid") or "",
+                ):
+                    panel_failed += 1
+                    logger.warning(
+                        "Не удалось удалить клиента %s из панели, удаляю из базы",
+                        key.get("email"),
+                    )
+            except Exception:
+                panel_failed += 1
+                logger.exception(
+                    "Ошибка панели при удалении истёкшей подписки %s", key.get("id")
+                )
+        db.clear_order_key_reference(int(key["id"]))
+        db.delete_key(int(key["id"]))
+        deleted += 1
+    if deleted or panel_failed:
+        logger.info(
+            "Очистка истёкших подписок: удалено %s, ошибок панели %s",
+            deleted,
+            panel_failed,
+        )
+    return {"deleted": deleted, "panel_failed": panel_failed}
+
+
+def _expired_cleanup_loop() -> None:
+    while True:
+        try:
+            cleanup_expired_keys()
+        except Exception:
+            logger.exception("Ошибка фоновой очистки истёкших подписок")
+        time.sleep(900)
+
+
+def start_expired_keys_cleanup() -> None:
+    if not CLEANUP_ENABLED:
+        return
+    global _expired_cleanup_started
+    with _expired_cleanup_lock:
+        if _expired_cleanup_started:
+            return
+        _expired_cleanup_started = True
+    threading.Thread(
+        target=_expired_cleanup_loop,
+        name="expired-keys-cleanup",
+        daemon=True,
+    ).start()
 
 
 def fulfill_order(order_id: int, *, method: str | None = None) -> dict:

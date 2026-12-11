@@ -81,6 +81,7 @@ if BASE_PATH and not BASE_PATH.startswith("/"):
 BASE_PATH = BASE_PATH.rstrip("/")
 
 BEHIND_PROXY = _env_bool("SHOP_BEHIND_PROXY", True)
+CLEANUP_ENABLED = _env_bool("SHOP_CLEANUP_ENABLED", True)
 SECURE_COOKIES = _env_bool("SHOP_SECURE_COOKIES", PUBLIC_URL.startswith("https://"))
 
 SESSION_DAYS = _env_int("SHOP_SESSION_DAYS", 30)

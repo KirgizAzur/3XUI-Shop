@@ -10,7 +10,7 @@ from flask import Flask, g, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import auth, config, db, telegram_app, telegram_bot
+from . import auth, config, db, provisioning, telegram_app, telegram_bot
 from .durations import duration_label, duration_short
 from .utils import (
     fmt_date,
@@ -267,4 +267,5 @@ def create_app() -> Flask:
         return redirect(url_for("static", filename="img/favicon.svg"))
 
     telegram_bot.ensure_webhook_async()
+    provisioning.start_expired_keys_cleanup()
     return app

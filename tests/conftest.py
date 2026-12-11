@@ -10,6 +10,7 @@ os.environ["SHOP_SECRET_KEY"] = "test-secret-key-0123456789abcdef"
 os.environ["SHOP_DATA_DIR"] = str(_TEST_DATA)
 os.environ["SHOP_PUBLIC_URL"] = "https://shop.test"
 os.environ["SHOP_BEHIND_PROXY"] = "true"
+os.environ["SHOP_CLEANUP_ENABLED"] = "0"
 
 import pytest  # noqa: E402
 

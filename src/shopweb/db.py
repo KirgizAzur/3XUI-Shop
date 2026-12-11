@@ -1297,6 +1297,27 @@ def delete_key(key_id: int) -> None:
         conn.execute("DELETE FROM vpn_keys WHERE id = ?", (key_id,))
 
 
+def clear_order_key_reference(key_id: int) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE orders SET key_id = NULL WHERE key_id = ?", (key_id,))
+
+
+def keys_expired_before(cutoff: str) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT k.*, h.name AS host_name
+                FROM vpn_keys k LEFT JOIN hosts h ON h.id = k.host_id
+                WHERE k.expiry_at <= ?
+                  AND COALESCE(k.pending_activation, 0) = 0
+                ORDER BY k.expiry_at
+                """,
+                (cutoff,),
+            )
+        )
+
+
 def get_key(key_id: int) -> dict[str, Any] | None:
     with connect() as conn:
         key = _one(
