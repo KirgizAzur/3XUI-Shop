@@ -12,8 +12,7 @@
   {% block head_extra %}{% endblock %}
 </head>
 {% set logo_image = settings.get('logo_image') %}
-{% set background_image = settings.get('background_image') %}
-<body class="{% block body_class %}page-public{% endblock %}{% if background_image %} has-custom-bg{% endif %}"{% if background_image %} style="--custom-bg: url('{{ url_for('public.media', filename=background_image) }}')"{% endif %} data-theme="{{ theme }}" data-color="{{ theme_color }}">
+<body class="{% block body_class %}page-public{% endblock %}" data-theme="{{ theme }}" data-color="{{ theme_color }}">
 <div class="bg-aurora" aria-hidden="true"></div>
 
 <header class="site-header" id="siteHeader">

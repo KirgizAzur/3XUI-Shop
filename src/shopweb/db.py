@@ -74,7 +74,6 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "brand_tagline": "VPN без границ — быстро, приватно, надёжно",
     "brand_domain": "",
     "logo_image": "",
-    "background_image": "",
     "support_email": "",
     "support_telegram": "",
     "announcement": "",

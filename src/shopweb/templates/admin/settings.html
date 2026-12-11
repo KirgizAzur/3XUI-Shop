@@ -38,22 +38,13 @@
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Логотип</span><input class="input" type="file" name="logo_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span></label>
-      <label class="field"><span>Фон баннеров</span><input class="input" type="file" name="background_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит фон в шапке главной страницы и шапке тарифов.</span></label>
     </div>
-    {% if settings.get('logo_image') or settings.get('background_image') %}
+    {% if settings.get('logo_image') %}
       <div class="media-previews">
-        {% if settings.get('logo_image') %}
-          <div class="media-preview">
-            <img src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="Логотип">
-            <div><strong>Логотип</strong><label class="checkbox tiny"><input type="checkbox" name="remove_logo_image"><span>Удалить логотип</span></label></div>
-          </div>
-        {% endif %}
-        {% if settings.get('background_image') %}
-          <div class="media-preview">
-            <img src="{{ url_for('public.media', filename=settings.get('background_image')) }}" alt="Фон сайта">
-            <div><strong>Фон сайта</strong><label class="checkbox tiny"><input type="checkbox" name="remove_background_image"><span>Удалить фон</span></label></div>
-          </div>
-        {% endif %}
+        <div class="media-preview">
+          <img src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="Логотип">
+          <div><strong>Логотип</strong><label class="checkbox tiny"><input type="checkbox" name="remove_logo_image"><span>Удалить логотип</span></label></div>
+        </div>
       </div>
     {% endif %}
     <div class="form-grid-2">

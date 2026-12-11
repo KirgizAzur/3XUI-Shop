@@ -1026,8 +1026,7 @@ main.site-main, .admin-content { transition: opacity .15s ease; }
 /* ---------- Тема «Аниме» ---------- */
 body[data-theme="dark"] {
   --bg: #08090c;
-  --custom-bg-overlay: rgba(8, 9, 12, .8);
-  --custom-bg-overlay-soft: rgba(8, 9, 12, .5);  --bg-2: #0e0f13;
+  --bg-2: #0e0f13;
   --surface: rgba(20, 21, 26, .8);
   --surface-solid: #131418;
   --surface-2: rgba(29, 30, 36, .82);
@@ -1264,8 +1263,6 @@ body[data-color="purple"] {
 /* ---------- Светлая классическая тема ---------- */
 body[data-theme="light"] {
   --bg: #f3f5f8;
-  --custom-bg-overlay: rgba(247, 249, 251, .84);
-  --custom-bg-overlay-soft: rgba(247, 249, 251, .6);
   --bg-2: #e9edf2;
   --surface: rgba(255, 255, 255, .88);
   --surface-solid: #ffffff;
@@ -1388,18 +1385,6 @@ body[data-theme="light"] .admin-nav-link.is-active { color: var(--text); backgro
 body[data-theme="light"] .admin-nav-link.is-active .icon { color: var(--accent); }
 body[data-theme="light"] .nav-count { color: var(--accent); }
 body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); }
-
-/* Пользовательский фон — только для двух баннеров (главная и тарифы) */
-body.has-custom-bg .hero {
-  background:
-    linear-gradient(90deg, var(--custom-bg-overlay) 0%, var(--custom-bg-overlay-soft) 58%, transparent 100%),
-    var(--custom-bg) center / cover no-repeat;
-}
-body.has-custom-bg .page-hero {
-  background:
-    linear-gradient(90deg, var(--custom-bg-overlay) 0%, var(--custom-bg-overlay-soft) 62%, transparent 100%),
-    var(--custom-bg) center / cover no-repeat;
-}
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 1080px) {

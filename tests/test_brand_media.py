@@ -30,7 +30,7 @@ def test_site_title_can_be_changed(app, client):
     assert 'name="site_title"' in client.get("/admin/settings?tab=general").get_data(as_text=True)
 
 
-def test_admin_upload_logo_background_and_subtitle(app, client):
+def test_admin_upload_logo_and_subtitle(app, client):
     register(client, "brand@test.local")
     response = client.post(
         "/admin/settings?tab=general",
@@ -41,20 +41,17 @@ def test_admin_upload_logo_background_and_subtitle(app, client):
             "theme": "dark",
             "theme_color": "purple",
             "logo_image": (BytesIO(PNG_BYTES), "logo.png"),
-            "background_image": (BytesIO(PNG_BYTES), "background.png"),
         },
         content_type="multipart/form-data",
     )
     assert response.status_code in (200, 302)
     logo = db.get_setting("logo_image")
-    background = db.get_setting("background_image")
-    assert logo and background
+    assert logo
     home = client.get("/").get_data(as_text=True)
     assert "Мой VPN" in home
     assert "/media/" in home
-    assert "has-custom-bg" in home
     assert client.get(f"/media/{logo}").status_code == 200
-    assert client.get(f"/media/{background}").status_code == 200
+    assert 'name="background_image"' not in client.get("/admin/settings?tab=general").get_data(as_text=True)
 
     client.post(
         "/admin/settings?tab=general",
@@ -65,11 +62,9 @@ def test_admin_upload_logo_background_and_subtitle(app, client):
             "theme": "dark",
             "theme_color": "purple",
             "remove_logo_image": "on",
-            "remove_background_image": "on",
         },
     )
     assert db.get_setting("logo_image") == ""
-    assert db.get_setting("background_image") == ""
 
 
 def test_invalid_brand_image_is_rejected(app, client):
