@@ -76,7 +76,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "announcement": "",
     "registration_enabled": "1",
     "maintenance_mode": "0",
-    "theme": "auto",
+    "theme": "dark",
     "theme_color": "blue",
     "timezone": "Europe/Moscow",
     "currency": "RUB",
@@ -465,8 +465,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     color_row = conn.execute(
         "SELECT value FROM settings WHERE key = 'theme_color'"
     ).fetchone()
-    if theme_row and theme_row["value"] in {"default", "classic"}:
-        conn.execute("UPDATE settings SET value = 'auto' WHERE key = 'theme'")
+    if theme_row and theme_row["value"] in {"default", "classic", "auto"}:
+        conn.execute("UPDATE settings SET value = 'dark' WHERE key = 'theme'")
     if theme_row and theme_row["value"] == "anime":
         conn.execute("UPDATE settings SET value = 'dark' WHERE key = 'theme'")
         theme_row = conn.execute(

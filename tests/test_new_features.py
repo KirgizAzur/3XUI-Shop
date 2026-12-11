@@ -175,10 +175,10 @@ def test_theme_switch_from_admin(app, client):
             "theme_color": "unknown",
         },
     )
-    assert db.get_setting("theme") == "auto"
+    assert db.get_setting("theme") == "dark"
     assert db.get_setting("theme_color") == "blue"
     default_html = client.get("/").get_data(as_text=True)
-    assert 'data-theme="auto"' in default_html
+    assert 'data-theme="dark"' in default_html
     assert 'data-color="blue"' in default_html
     assert "anime-page-character" in client.get("/tariffs").get_data(as_text=True)
 
@@ -199,7 +199,7 @@ def test_theme_switch_from_admin(app, client):
     assert 'data-theme="light"' in html
     assert "anime-page-character" not in client.get("/tariffs").get_data(as_text=True)
     assert 'value="purple"' in client.get("/admin/settings?tab=general").get_data(as_text=True)
-    assert "Классическая (Авто)" in client.get("/admin/settings?tab=general").get_data(as_text=True)
+    assert "Классическая (Авто)" not in client.get("/admin/settings?tab=general").get_data(as_text=True)
 
 
 def test_admin_navigation_links(app, client):
