@@ -5,6 +5,11 @@
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
+  function themeValue(name, fallback) {
+    const value = getComputedStyle(document.body).getPropertyValue(name).trim();
+    return value || fallback;
+  }
+
   function onReady(fn) {
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", fn);
@@ -246,10 +251,10 @@
             return_url: holder.dataset.returnUrl,
             customization: {
               colors: {
-                control_primary: "#5b8cff",
+                control_primary: themeValue("--accent", "#5b8cff"),
                 control_primary_content: "#ffffff",
-                background: "#0d1424",
-                text: "#e8eefc",
+                background: themeValue("--surface-solid", "#0d1424"),
+                text: themeValue("--text", "#e8eefc"),
                 border: "#243453",
               },
             },
@@ -410,8 +415,9 @@
     const gap = Math.max(2, width / count * 0.28);
     const barWidth = Math.max(2, (width - gap * (count - 1)) / count);
     const gradient = ctx.createLinearGradient(0, pad.top, 0, pad.top + h);
-    gradient.addColorStop(0, "rgba(91,140,255,.85)");
-    gradient.addColorStop(1, "rgba(91,140,255,.12)");
+    const accentRgb = themeValue("--accent-rgb", "91, 140, 255");
+    gradient.addColorStop(0, `rgba(${accentRgb}, .85)`);
+    gradient.addColorStop(1, `rgba(${accentRgb}, .12)`);
 
     const points = [];
     series.forEach((item, index) => {

@@ -144,14 +144,20 @@ def test_theme_switch_from_admin(app, client):
     assert 'value="anime"' in admin_html
     html = client.get("/").get_data(as_text=True)
     assert 'data-theme="anime"' in html
+    assert "anime-banner" in html
+    assert "theme-anime-character.svg" in html
     assert "theme-anime-banner.svg" in client.get("/static/css/app.css").get_data(as_text=True)
+    admin_theme = client.get("/admin/settings?tab=general").get_data(as_text=True)
+    assert 'data-theme="anime"' in admin_theme
 
     client.post(
         "/admin/settings?tab=general",
         data={"tab": "general", "brand_name": "Theme Shop", "theme": "unknown"},
     )
     assert db.get_setting("theme") == "default"
-    assert 'data-theme="default"' in client.get("/").get_data(as_text=True)
+    default_html = client.get("/").get_data(as_text=True)
+    assert 'data-theme="default"' in default_html
+    assert "anime-banner" not in default_html
 
 
 def test_admin_navigation_links(app, client):

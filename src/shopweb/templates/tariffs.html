@@ -18,7 +18,24 @@
   </div>
 </section>
 
-<section class="section section-tight">
+{% if theme == 'anime' %}
+<section class="anime-banner">
+  <div class="container">
+    <div class="anime-banner-inner">
+      <div class="anime-banner-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Один ключ · все миры</div>
+        <h2>Выбери свой ритм</h2>
+        <p>Один сервер, все локации и протоколы. Подключение занимает меньше времени, чем выбор аниме на вечер.</p>
+      </div>
+      <div class="anime-banner-art" aria-hidden="true">
+        <img src="{{ url_for('static', filename='img/theme-anime-character.svg') }}" alt="">
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section section-tight" id="tariffs">
   <div class="container">
     {% if groups %}
       <div class="filter-row">

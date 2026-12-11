@@ -70,6 +70,24 @@
   </div>
 </section>
 
+{% if theme == 'anime' %}
+<section class="anime-banner">
+  <div class="container">
+    <div class="anime-banner-inner">
+      <div class="anime-banner-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Твой вайб · твой интернет</div>
+        <h2>Подключись к своей истории</h2>
+        <p>Быстрый VPN, любимые сервисы и ни одной лишней настройки. Выбери срок — остальное мы уже сделали.</p>
+        <a class="btn btn-primary" href="#tariffs">Выбрать тариф {{ icon('arrow-right', 16) }}</a>
+      </div>
+      <div class="anime-banner-art" aria-hidden="true">
+        <img src="{{ url_for('static', filename='img/theme-anime-character.svg') }}" alt="">
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 <section class="section" id="tariffs">
   <div class="container">
     <div class="section-head">

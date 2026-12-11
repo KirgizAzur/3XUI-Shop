@@ -41,7 +41,7 @@
         <option value="default" {{ 'selected' if settings.get('theme', 'default') == 'default' }}>Классическая тёмная</option>
         <option value="anime" {{ 'selected' if settings.get('theme') == 'anime' }}>Аниме — ночной город и сакура</option>
       </select>
-      <span class="field-hint">Влияет на публичную часть сайта: главную, тарифы и страницы входа.</span>
+      <span class="field-hint">Меняет оформление всего сайта, включая админ-панель, личный кабинет и страницы оплаты.</span>
     </label>
     <label class="field"><span>Объявление на сайте</span><textarea class="input textarea" name="announcement" rows="2" maxlength="300" placeholder="Например: сегодня скидка 20% на годовые тарифы">{{ settings.get('announcement') }}</textarea></label>
     <div class="form-grid-2">
