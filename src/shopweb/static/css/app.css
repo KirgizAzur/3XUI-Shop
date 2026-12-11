@@ -396,9 +396,9 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .plan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .plan-card { position: relative; display: flex; flex-direction: column; padding: 24px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(170deg, rgba(18, 27, 48, .72), rgba(10, 16, 30, .75)); transition: transform .2s, border-color .2s, box-shadow .2s; }
 .plan-card:hover { transform: translateY(-4px); border-color: rgba(var(--accent-rgb), .35); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .8); }
-.plan-card.is-featured { border-color: rgba(var(--accent-rgb), .5); background: linear-gradient(170deg, rgba(35, 48, 90, .6), rgba(15, 22, 42, .85)); box-shadow: 0 30px 70px -40px rgba(var(--accent-rgb), .6); }
+.plan-card.is-featured { border-color: rgba(var(--accent-rgb), .5); background: linear-gradient(170deg, rgba(var(--accent-rgb), .14), rgba(15, 22, 42, .85) 75%); box-shadow: 0 30px 70px -40px rgba(var(--accent-rgb), .6); }
 .plan-card.is-featured::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(var(--accent-rgb),.7), rgba(var(--accent-2-rgb),.4), transparent 60%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
-.plan-badge { position: absolute; top: -11px; right: 18px; padding: 4px 10px; border-radius: 999px; background: var(--grad); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; box-shadow: 0 6px 18px -6px rgba(var(--accent-rgb), .9); }
+.plan-badge { position: absolute; top: -11px; right: 18px; padding: 4px 10px; border-radius: 999px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; box-shadow: 0 6px 18px -6px rgba(var(--accent-rgb), .9); }
 .plan-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .plan-name { font-size: 16px; font-weight: 700; }
 .plan-months { font-size: 11.5px; color: var(--muted); }
@@ -1116,7 +1116,7 @@ body[data-theme="anime"] .plan-card:hover {
 }
 body[data-theme="anime"] .plan-card.is-featured {
   border-color: rgba(var(--accent-rgb), .42);
-  background: linear-gradient(170deg, rgba(48, 34, 40, .7), rgba(19, 16, 21, .92));
+  background: linear-gradient(170deg, rgba(var(--accent-rgb), .13), rgba(19, 16, 21, .92) 72%);
   box-shadow: 0 30px 70px -40px rgba(var(--accent-rgb), .35);
 }
 body[data-theme="anime"] .plan-card.is-featured::before {

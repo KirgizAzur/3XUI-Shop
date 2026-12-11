@@ -154,6 +154,7 @@ def test_theme_switch_from_admin(app, client):
     admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'name="theme"' in admin_html
     assert 'name="theme_color"' in admin_html
+    assert "Классическая тёмная" in admin_html
     assert 'value="anime"' in admin_html
     assert 'value="pink"' in admin_html
     html = client.get("/").get_data(as_text=True)
