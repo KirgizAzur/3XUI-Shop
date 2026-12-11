@@ -76,7 +76,8 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "announcement": "",
     "registration_enabled": "1",
     "maintenance_mode": "0",
-    "theme": "default",
+    "theme": "classic",
+    "theme_color": "blue",
     "timezone": "Europe/Moscow",
     "currency": "RUB",
     # Вход через Telegram
@@ -458,6 +459,22 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_one_active "
         "ON tickets(user_id) WHERE status <> 'closed'"
     )
+    theme_row = conn.execute(
+        "SELECT value FROM settings WHERE key = 'theme'"
+    ).fetchone()
+    color_row = conn.execute(
+        "SELECT value FROM settings WHERE key = 'theme_color'"
+    ).fetchone()
+    if theme_row and theme_row["value"] == "default":
+        conn.execute("UPDATE settings SET value = 'classic' WHERE key = 'theme'")
+    if (
+        theme_row
+        and theme_row["value"] == "anime"
+        and color_row is None
+    ):
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('theme_color', 'pink')"
+        )
 
 
 def init_db() -> None:

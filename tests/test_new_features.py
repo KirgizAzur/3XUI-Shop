@@ -141,28 +141,52 @@ def test_theme_switch_from_admin(app, client):
     register(client, "theme@test.local")
     response = client.post(
         "/admin/settings?tab=general",
-        data={"tab": "general", "brand_name": "Theme Shop", "theme": "anime"},
+        data={
+            "tab": "general",
+            "brand_name": "Theme Shop",
+            "theme": "anime",
+            "theme_color": "pink",
+        },
     )
     assert response.status_code in (200, 302)
     assert db.get_setting("theme") == "anime"
+    assert db.get_setting("theme_color") == "pink"
     admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'name="theme"' in admin_html
+    assert 'name="theme_color"' in admin_html
     assert 'value="anime"' in admin_html
+    assert 'value="pink"' in admin_html
     html = client.get("/").get_data(as_text=True)
     assert 'data-theme="anime"' in html
+    assert 'data-color="pink"' in html
     assert "theme-anime-banner.svg" in client.get("/static/css/app.css").get_data(as_text=True)
     assert "anime-page-character" in client.get("/tariffs").get_data(as_text=True)
     admin_theme = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'data-theme="anime"' in admin_theme
+    assert 'data-color="pink"' in admin_theme
 
     client.post(
         "/admin/settings?tab=general",
-        data={"tab": "general", "brand_name": "Theme Shop", "theme": "unknown"},
+        data={
+            "tab": "general",
+            "brand_name": "Theme Shop",
+            "theme": "unknown",
+            "theme_color": "unknown",
+        },
     )
-    assert db.get_setting("theme") == "default"
+    assert db.get_setting("theme") == "classic"
+    assert db.get_setting("theme_color") == "blue"
     default_html = client.get("/").get_data(as_text=True)
-    assert 'data-theme="default"' in default_html
+    assert 'data-theme="classic"' in default_html
+    assert 'data-color="blue"' in default_html
     assert "anime-page-character" not in client.get("/tariffs").get_data(as_text=True)
+
+    client.post(
+        "/admin/settings?tab=general",
+        data={"tab": "general", "brand_name": "Theme Shop", "theme": "classic", "theme_color": "green"},
+    )
+    assert db.get_setting("theme_color") == "green"
+    assert 'data-color="green"' in client.get("/").get_data(as_text=True)
 
 
 def test_admin_navigation_links(app, client):
