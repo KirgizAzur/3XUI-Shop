@@ -14,7 +14,7 @@
 </div>
 
 {% if tab == 'general' %}
-  <form method="post" action="{{ url_for('admin.settings', tab='general') }}" class="panel form-panel">
+  <form method="post" action="{{ url_for('admin.settings', tab='general') }}" class="panel form-panel" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tab" value="general">
     <div class="panel-head"><h3>{{ icon('globe', 18) }} Бренд и сайт</h3></div>
@@ -32,6 +32,29 @@
         </select>
       </label>
     </div>
+    <div class="form-grid-2">
+      <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80" placeholder="VPN Shop"><span class="field-hint">Маленький текст под названием бренда.</span></label>
+      <label class="field"><span>Логотип</span><input class="input" type="file" name="logo_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span></label>
+    </div>
+    <div class="form-grid-2">
+      <label class="field"><span>Фон сайта</span><input class="input" type="file" name="background_image" accept="image/png,image/jpeg,image/webp"><span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит аниме-фон в шапке и подложку сайта.</span></label>
+    </div>
+    {% if settings.get('logo_image') or settings.get('background_image') %}
+      <div class="media-previews">
+        {% if settings.get('logo_image') %}
+          <div class="media-preview">
+            <img src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="Логотип">
+            <div><strong>Логотип</strong><label class="checkbox tiny"><input type="checkbox" name="remove_logo_image"><span>Удалить логотип</span></label></div>
+          </div>
+        {% endif %}
+        {% if settings.get('background_image') %}
+          <div class="media-preview">
+            <img src="{{ url_for('public.media', filename=settings.get('background_image')) }}" alt="Фон сайта">
+            <div><strong>Фон сайта</strong><label class="checkbox tiny"><input type="checkbox" name="remove_background_image"><span>Удалить фон</span></label></div>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
     <div class="form-grid-2">
       <label class="field"><span>E-mail поддержки</span><input class="input" type="email" name="support_email" value="{{ settings.get('support_email') }}" placeholder="support@example.com"></label>
       <label class="field"><span>Ссылка на поддержку (Telegram и т.п.)</span><input class="input" type="url" name="support_telegram" value="{{ settings.get('support_telegram') }}" placeholder="https://t.me/..."></label>

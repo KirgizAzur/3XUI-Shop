@@ -69,8 +69,11 @@ SENSITIVE_SETTINGS = {
 DEFAULT_SETTINGS: dict[str, str] = {
     # Бренд и сайт
     "brand_name": "3XUI Shop",
+    "brand_subtitle": "VPN Shop",
     "brand_tagline": "VPN без границ — быстро, приватно, надёжно",
     "brand_domain": "",
+    "logo_image": "",
+    "background_image": "",
     "support_email": "",
     "support_telegram": "",
     "announcement": "",

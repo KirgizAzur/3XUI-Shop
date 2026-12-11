@@ -25,7 +25,7 @@ from flask import (
     url_for,
 )
 
-from .. import auth, db, payments, provisioning, xui
+from .. import auth, db, media, payments, provisioning, xui
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import normalize_duration
@@ -42,7 +42,7 @@ BOOLEAN_SETTINGS = {
 }
 
 GENERAL_KEYS = [
-    "brand_name", "brand_tagline", "brand_domain", "support_email", "support_telegram",
+    "brand_name", "brand_subtitle", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme", "theme_color",
     "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
@@ -732,6 +732,28 @@ def settings():
                 percent = 10.0
             values["referral_percent"] = f"{percent:g}"
         if tab == "general":
+            old_settings = db.get_settings()
+            upload_changes: dict[str, str] = {}
+            saved_files: list[str] = []
+            try:
+                for field, setting, prefix, remove_field in (
+                    ("logo_image", "logo_image", "logo", "remove_logo_image"),
+                    ("background_image", "background_image", "background", "remove_background_image"),
+                ):
+                    upload = request.files.get(field)
+                    if upload and upload.filename:
+                        filename = media.save_image(upload, prefix)
+                        upload_changes[setting] = filename
+                        saved_files.append(filename)
+                    elif request.form.get(remove_field):
+                        upload_changes[setting] = ""
+            except ValueError as exc:
+                for filename in saved_files:
+                    media.delete_image(filename)
+                flash(str(exc), "danger")
+                return redirect(url_for("admin.settings", tab="general"))
+            values.update(upload_changes)
+            values["brand_subtitle"] = (values.get("brand_subtitle") or "")[:80]
             values["theme"] = (
                 values.get("theme")
                 if values.get("theme") in {"dark", "light"}
@@ -764,6 +786,13 @@ def settings():
                 except ValueError:
                     values["usdt_rub_rate"] = ""
         db.set_settings(values)
+        if tab == "general":
+            for setting, old_name in (
+                ("logo_image", old_settings.get("logo_image", "")),
+                ("background_image", old_settings.get("background_image", "")),
+            ):
+                if setting in upload_changes and upload_changes[setting] != old_name:
+                    media.delete_image(old_name)
         flash("Настройки сохранены", "success")
         return redirect(url_for("admin.settings", tab=tab))
     return render_template(

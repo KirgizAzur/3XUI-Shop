@@ -265,6 +265,13 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .header-inner { display: flex; align-items: center; gap: 30px; height: 72px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; }
 .brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: var(--grad); color: #fff; box-shadow: 0 8px 20px -8px rgba(var(--accent-rgb), .8); flex: none; }
+.brand-mark.has-image { background: transparent; box-shadow: none; overflow: hidden; }
+.brand-logo { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.input[type="file"] { padding: 8px 10px; font-size: 12.5px; }
+.media-previews { display: flex; flex-wrap: wrap; gap: 12px; }
+.media-preview { display: flex; align-items: center; gap: 12px; min-width: 230px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--input-bg); }
+.media-preview img { width: 70px; height: 52px; object-fit: contain; border-radius: 7px; background: rgba(148, 163, 184, .08); }
+.media-preview strong { display: block; font-size: 12px; margin-bottom: 3px; }
 .brand-mark .icon { stroke-width: 2.1; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
 .brand-text strong { font-size: 15.5px; letter-spacing: -.02em; }
@@ -1019,7 +1026,8 @@ main.site-main, .admin-content { transition: opacity .15s ease; }
 /* ---------- Тема «Аниме» ---------- */
 body[data-theme="dark"] {
   --bg: #08090c;
-  --bg-2: #0e0f13;
+  --custom-bg-overlay: rgba(8, 9, 12, .8);
+  --custom-bg-overlay-soft: rgba(8, 9, 12, .5);  --bg-2: #0e0f13;
   --surface: rgba(20, 21, 26, .8);
   --surface-solid: #131418;
   --surface-2: rgba(29, 30, 36, .82);
@@ -1256,6 +1264,8 @@ body[data-color="purple"] {
 /* ---------- Светлая классическая тема ---------- */
 body[data-theme="light"] {
   --bg: #f3f5f8;
+  --custom-bg-overlay: rgba(247, 249, 251, .84);
+  --custom-bg-overlay-soft: rgba(247, 249, 251, .6);
   --bg-2: #e9edf2;
   --surface: rgba(255, 255, 255, .88);
   --surface-solid: #ffffff;
@@ -1378,6 +1388,24 @@ body[data-theme="light"] .admin-nav-link.is-active { color: var(--text); backgro
 body[data-theme="light"] .admin-nav-link.is-active .icon { color: var(--accent); }
 body[data-theme="light"] .nav-count { color: var(--accent); }
 body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); }
+
+/* Пользовательский фон из админки */
+body.has-custom-bg .bg-aurora {
+  background:
+    linear-gradient(var(--custom-bg-overlay), var(--custom-bg-overlay)),
+    var(--custom-bg) center / cover no-repeat;
+}
+body.has-custom-bg .bg-aurora::after { opacity: .22; }
+body.has-custom-bg .hero {
+  background:
+    linear-gradient(90deg, var(--custom-bg-overlay) 0%, var(--custom-bg-overlay-soft) 58%, transparent 100%),
+    var(--custom-bg) center / cover no-repeat;
+}
+body.has-custom-bg .page-hero {
+  background:
+    linear-gradient(90deg, var(--custom-bg-overlay) 0%, var(--custom-bg-overlay-soft) 62%, transparent 100%),
+    var(--custom-bg) center / cover no-repeat;
+}
 
 /* ---------- Адаптив ---------- */
 @media (max-width: 1080px) {

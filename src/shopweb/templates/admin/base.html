@@ -14,7 +14,9 @@
 <div class="admin-shell">
   <aside class="admin-sidebar" id="adminSidebar">
     <a class="brand admin-brand" href="{{ url_for('admin.dashboard') }}">
-      <span class="brand-mark">{{ icon('shield', 20) }}</span>
+      <span class="brand-mark{% if settings.get('logo_image') %} has-image{% endif %}">
+        {% if settings.get('logo_image') %}<img class="brand-logo" src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="">{% else %}{{ icon('shield', 20) }}{% endif %}
+      </span>
       <span class="brand-text"><strong>{{ brand_name }}</strong><small>Админ-панель</small></span>
     </a>
 

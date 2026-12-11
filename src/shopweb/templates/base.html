@@ -11,16 +11,20 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
   {% block head_extra %}{% endblock %}
 </head>
-<body class="{% block body_class %}page-public{% endblock %}" data-theme="{{ theme }}" data-color="{{ theme_color }}">
+{% set logo_image = settings.get('logo_image') %}
+{% set background_image = settings.get('background_image') %}
+<body class="{% block body_class %}page-public{% endblock %}{% if background_image %} has-custom-bg{% endif %}"{% if background_image %} style="--custom-bg: url('{{ url_for('public.media', filename=background_image) }}')"{% endif %} data-theme="{{ theme }}" data-color="{{ theme_color }}">
 <div class="bg-aurora" aria-hidden="true"></div>
 
 <header class="site-header" id="siteHeader">
   <div class="container header-inner">
     <a class="brand" href="{{ url_for('public.index') }}" aria-label="{{ brand_name }} — на главную">
-      <span class="brand-mark">{{ icon('shield', 22) }}</span>
+      <span class="brand-mark{% if logo_image %} has-image{% endif %}">
+        {% if logo_image %}<img class="brand-logo" src="{{ url_for('public.media', filename=logo_image) }}" alt="">{% else %}{{ icon('shield', 22) }}{% endif %}
+      </span>
       <span class="brand-text">
         <strong>{{ brand_name }}</strong>
-        <small>VPN Shop</small>
+        <small>{{ settings.get('brand_subtitle') or 'VPN Shop' }}</small>
       </span>
     </a>
 
@@ -101,8 +105,10 @@
   <div class="container footer-grid">
     <div class="footer-brand">
       <a class="brand" href="{{ url_for('public.index') }}">
-        <span class="brand-mark">{{ icon('shield', 20) }}</span>
-        <span class="brand-text"><strong>{{ brand_name }}</strong><small>VPN Shop</small></span>
+        <span class="brand-mark{% if logo_image %} has-image{% endif %}">
+          {% if logo_image %}<img class="brand-logo" src="{{ url_for('public.media', filename=logo_image) }}" alt="">{% else %}{{ icon('shield', 20) }}{% endif %}
+        </span>
+        <span class="brand-text"><strong>{{ brand_name }}</strong><small>{{ settings.get('brand_subtitle') or 'VPN Shop' }}</small></span>
       </a>
       <p>Быстрый и приватный интернет на всех устройствах. Оплата на сайте — без ботов и мессенджеров.</p>
       {% if settings.get('support_email') %}

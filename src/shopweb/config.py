@@ -63,6 +63,8 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = Path(os.getenv("SHOP_DB_PATH") or (DATA_DIR / "shop.db")).expanduser()
 BACKUP_DIR = Path(os.getenv("SHOP_BACKUP_DIR") or (DATA_DIR / "backups")).expanduser()
 BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR = Path(os.getenv("SHOP_UPLOAD_DIR") or (DATA_DIR / "uploads")).expanduser()
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 BIND_HOST = (os.getenv("SHOP_BIND_HOST") or "127.0.0.1").strip() or "127.0.0.1"
 PORT = _env_int("SHOP_PORT", 1488)

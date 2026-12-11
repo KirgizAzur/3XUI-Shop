@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, send_from_directory, url_for
 
-from .. import db
+from .. import config, db
 from ..auth import current_user
 from ..durations import duration_to_months
 from ..utils import plan_discount_percent
 
 bp = Blueprint("public", __name__)
+
+
+@bp.get("/media/<path:filename>")
+def media(filename: str):
+    """Публичные изображения оформления, загруженные из админки."""
+    return send_from_directory(config.UPLOAD_DIR, filename, max_age=3600)
 
 
 def _landing_data() -> dict:
