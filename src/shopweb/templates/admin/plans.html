@@ -86,7 +86,7 @@
             <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button>
           </form>
           <div class="plan-delete">
-            <form method="post" action="{{ url_for('admin.plan_delete', plan_id=plan.id) }}" data-confirm="Удалить тариф «{{ plan.name }}»?">
+            <form method="post" action="{{ url_for('admin.plan_delete', plan_id=plan.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 14) }} Удалить тариф</button>
             </form>
