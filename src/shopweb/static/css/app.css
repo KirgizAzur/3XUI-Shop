@@ -843,7 +843,7 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .admin-user div { min-width: 0; }
 .admin-user strong { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-user span { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-user > div > span { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .admin-main { min-width: 0; display: flex; flex-direction: column; }
 .admin-topbar { display: flex; align-items: center; gap: 16px; padding: 20px 30px; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; background: rgba(5, 8, 17, .82); backdrop-filter: blur(14px); }
