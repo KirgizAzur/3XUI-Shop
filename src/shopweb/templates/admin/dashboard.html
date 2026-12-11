@@ -4,10 +4,6 @@
 {% block title %}Обзор{% endblock %}
 {% block page_title %}Обзор{% endblock %}
 {% block page_subtitle %}Ключевые показатели магазина{% endblock %}
-{% block page_actions %}
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('settings', 15) }} Настройки</a>
-  <a class="btn btn-primary btn-sm" href="{{ url_for('admin.plans') }}">{{ icon('plus', 15) }} Новый тариф</a>
-{% endblock %}
 
 {% block content %}
 {% if steps and not (steps|selectattr('done')|list|length == steps|length) %}

@@ -34,15 +34,11 @@
     </nav>
 
     <div class="admin-sidebar-bottom">
-      <a class="admin-nav-link" href="{{ url_for('public.index') }}" target="_blank" rel="noopener">{{ icon('external', 18) }} <span>Открыть сайт</span></a>
-      <div class="admin-user">
+      <a class="admin-user" href="{{ url_for('account.dashboard') }}" title="Открыть личный кабинет">
         <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
         <div><strong>{{ current_user.username or current_user.name or 'Администратор' }}</strong><span>{{ current_user.email }}</span></div>
-      </div>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="admin-logout" type="submit">{{ icon('logout', 16) }} Выйти</button>
-      </form>
+      </a>
+      <a class="admin-logout" href="{{ url_for('admin.exit_admin') }}">{{ icon('logout', 16) }} Выйти</a>
     </div>
   </aside>
 

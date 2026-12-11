@@ -829,7 +829,8 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 .nav-count { margin-left: auto; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 6px; background: rgba(91, 140, 255, .18); color: #bfdbfe; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .nav-count.warn { background: rgba(251, 191, 36, .16); color: #fde68a; }
 .admin-sidebar-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
-.admin-user { display: flex; align-items: center; gap: 9px; padding: 9px 10px; }
+.admin-user { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 8px; color: inherit; }
+a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .admin-user div { min-width: 0; }
 .admin-user strong { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-user span { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

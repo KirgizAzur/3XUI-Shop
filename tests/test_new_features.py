@@ -131,6 +131,22 @@ def test_admin_can_find_key_by_public_identifier(app, client, host_with_plan):
     assert "search@test.local" in html
 
 
+def test_admin_navigation_links(app, client):
+    register(client, "adminnav@test.local")
+    html = client.get("/admin/").get_data(as_text=True)
+    topbar = html.split("admin-topbar-actions", 1)[1].split("</header>", 1)[0]
+    assert "admin/plans" not in topbar
+    assert "admin/settings" not in topbar
+    assert "Открыть сайт" not in html
+    assert 'class="admin-user" href="/account/"' in html
+    assert 'class="admin-logout" href="/admin/exit"' in html
+
+    response = client.get("/admin/exit", follow_redirects=True)
+    assert response.status_code == 200
+    assert "Вы вышли из админ-панели" in response.get_data(as_text=True)
+    assert client.get("/account/").status_code == 200
+
+
 def test_account_dashboard_has_no_duplicate_balance_card(app, client):
     register(client, "balanceheader@test.local")
     html = client.get("/account/").get_data(as_text=True)
