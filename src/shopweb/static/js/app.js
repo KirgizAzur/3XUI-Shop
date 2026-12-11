@@ -506,12 +506,97 @@
     $$(".reveal").forEach((el) => observer.observe(el));
   }
 
+  function initLogoPicker() {
+    $$("[data-logo-picker]").forEach((picker) => {
+      const input = $("[data-logo-input]", picker);
+      const preview = $("[data-logo-preview]", picker);
+      const fallback = $("[data-logo-default]", picker);
+      const label = $("[data-logo-label]", picker);
+      const removeButton = $("[data-logo-remove]", picker);
+      const removeInput = $("[data-logo-remove-input]", picker);
+      if (!input || !preview || !label || !removeButton || !removeInput) return;
+      const originalSrc = preview.getAttribute("src") || "";
+      let objectUrl = "";
+      let pending = false;
+
+      function clearObjectUrl() {
+        if (objectUrl) {
+          URL.revokeObjectURL(objectUrl);
+          objectUrl = "";
+        }
+      }
+
+      function showDefault() {
+        clearObjectUrl();
+        pending = false;
+        preview.hidden = true;
+        preview.removeAttribute("src");
+        if (fallback) fallback.hidden = false;
+        label.textContent = "Стандартная картинка сайта";
+        removeButton.hidden = true;
+        removeInput.value = "";
+        input.value = "";
+      }
+
+      function showImage(src, isPending) {
+        pending = isPending;
+        preview.src = src;
+        preview.hidden = false;
+        if (fallback) fallback.hidden = true;
+        label.textContent = "Иконка";
+        removeButton.hidden = false;
+      }
+
+      function showStored() {
+        clearObjectUrl();
+        pending = false;
+        removeInput.value = "";
+        input.value = "";
+        if (originalSrc) {
+          showImage(originalSrc, false);
+        } else {
+          showDefault();
+        }
+      }
+
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        clearObjectUrl();
+        objectUrl = URL.createObjectURL(file);
+        removeInput.value = "";
+        showImage(objectUrl, true);
+      });
+
+      removeButton.addEventListener("click", () => {
+        if (pending) {
+          showStored();
+          return;
+        }
+        if (picker.dataset.hasLogo === "1") {
+          clearObjectUrl();
+          pending = false;
+          preview.hidden = true;
+          preview.removeAttribute("src");
+          if (fallback) fallback.hidden = false;
+          label.textContent = "Стандартная картинка сайта";
+          removeButton.hidden = true;
+          removeInput.value = "1";
+          input.value = "";
+        } else {
+          showDefault();
+        }
+      });
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
     initPassword();
     initConfirm();
     initFileImports();
+    initLogoPicker();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();

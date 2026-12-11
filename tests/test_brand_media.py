@@ -51,7 +51,10 @@ def test_admin_upload_logo_and_subtitle(app, client):
     assert "Мой VPN" in home
     assert "/media/" in home
     assert client.get(f"/media/{logo}").status_code == 200
-    assert 'name="background_image"' not in client.get("/admin/settings?tab=general").get_data(as_text=True)
+    admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
+    assert 'data-logo-picker' in admin_html
+    assert "Стандартная картинка сайта" not in admin_html
+    assert 'name="background_image"' not in admin_html
 
     client.post(
         "/admin/settings?tab=general",
