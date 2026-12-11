@@ -839,6 +839,14 @@ def delete_user_session(user_id: int, token_hash: str) -> bool:
         return cur.rowcount > 0
 
 
+def delete_user_device_sessions(user_id: int, ip: str, user_agent: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM sessions WHERE user_id = ? AND ip = ? AND user_agent = ?",
+            (user_id, ip[:64], user_agent[:255]),
+        )
+
+
 def delete_user_sessions(user_id: int) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))

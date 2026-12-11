@@ -45,12 +45,15 @@ def _token_hash(token: str) -> str:
 
 def login_user(user: dict, remember: bool = True) -> None:
     token = secrets.token_urlsafe(32)
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
+    user_agent = request.headers.get("User-Agent", "")
+    db.delete_user_device_sessions(int(user["id"]), ip, user_agent)
     db.create_session(
         _token_hash(token),
         int(user["id"]),
         config.SESSION_DAYS,
-        request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip(),
-        request.headers.get("User-Agent", ""),
+        ip,
+        user_agent,
     )
     # Значение cookie устанавливается в after_request; здесь используем g.
     g.new_session_token = token
