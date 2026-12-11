@@ -638,6 +638,57 @@
     });
   }
 
+  function initRegisterValidation() {
+    const form = $("[data-register-form]");
+    if (!form || form.dataset.registerBound === "1") return;
+    form.dataset.registerBound = "1";
+    const box = $("[data-register-error]", form);
+    const username = form.elements.username;
+    const email = form.elements.email;
+    const password = form.elements.password;
+    const password2 = form.elements.password2;
+    const terms = form.elements.terms;
+
+    const fail = (message, field) => {
+      if (box) {
+        box.textContent = message;
+        box.hidden = false;
+        box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+      if (field) field.focus();
+    };
+
+    form.addEventListener("submit", (event) => {
+      const loginValue = username ? username.value.trim() : "";
+      const emailValue = email ? email.value.trim() : "";
+      const passwordValue = password ? password.value : "";
+      const repeatValue = password2 ? password2.value : "";
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$/.test(loginValue)) {
+        event.preventDefault();
+        fail("Логин: 3–32 символа, латиница, цифры, точка, дефис или _", username);
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+        event.preventDefault();
+        fail("Укажите корректный e-mail для восстановления пароля", email);
+      } else if (passwordValue.length < 8 || passwordValue.length > 200) {
+        event.preventDefault();
+        fail("Пароль должен содержать минимум 8 символов", password);
+      } else if (passwordValue === passwordValue.toLowerCase() && /^[a-z]+$/.test(passwordValue)) {
+        event.preventDefault();
+        fail("Добавьте в пароль цифры или заглавные буквы — так надёжнее", password);
+      } else if (passwordValue !== repeatValue) {
+        event.preventDefault();
+        fail("Пароли не совпадают. Проверьте повторный пароль.", password2);
+      } else if (terms && !terms.checked) {
+        event.preventDefault();
+        fail("Подтвердите согласие с условиями и политикой конфиденциальности", terms);
+      }
+    });
+
+    form.addEventListener("input", () => {
+      if (box) box.hidden = true;
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -654,6 +705,7 @@
     initOrderPoll();
     initCharts();
     initTables();
+    initRegisterValidation();
     initReveal();
   }
 

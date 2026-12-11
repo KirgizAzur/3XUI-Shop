@@ -30,7 +30,7 @@
         <h1>Создать аккаунт</h1>
         <p>Заполните данные — это займёт меньше минуты</p>
       </div>
-      <form method="post" action="{{ url_for('auth.register') }}" class="form-stack" novalidate>
+      <form method="post" action="{{ url_for('auth.register') }}" class="form-stack" novalidate data-register-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ next_url }}">
         <input type="hidden" name="ref" value="{{ ref_code }}">
@@ -41,7 +41,7 @@
           <span>Логин</span>
           <div class="input-icon">
             {{ icon('user', 17) }}
-            <input type="text" name="username" value="{{ form.username if form else '' }}" required minlength="3" maxlength="32" autocomplete="username" placeholder="например: vpn_user">
+            <input type="text" name="username" value="{{ form.username if form else '' }}" required minlength="3" maxlength="32" autocomplete="username" placeholder="например: user_2456">
           </div>
           <span class="field-hint">3–32 символа: латиница, цифры, точка, дефис или _. По нему вы будете входить.</span>
         </label>
@@ -78,6 +78,7 @@
           <input type="checkbox" name="terms" required>
           <span>Я принимаю <a href="{{ url_for('public.terms') }}" target="_blank" rel="noopener">условия использования</a> и <a href="{{ url_for('public.privacy') }}" target="_blank" rel="noopener">политику конфиденциальности</a></span>
         </label>
+        <div class="form-error" data-register-error role="alert" hidden></div>
         <button type="submit" class="btn btn-primary btn-block btn-lg">Создать аккаунт {{ icon('arrow-right', 17) }}</button>
       </form>
 
