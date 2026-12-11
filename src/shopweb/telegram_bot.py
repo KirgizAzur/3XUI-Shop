@@ -121,6 +121,7 @@ def _send_app_button(chat_id: int | str, user: dict) -> None:
     keyboard = {
         "inline_keyboard": [
             [{"text": "🚀 Открыть кабинет", "web_app": {"url": url}}],
+            [{"text": "🌐 Открыть на сайте", "url": _site_url("/account/")}],
         ]
     }
     send_message(
