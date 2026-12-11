@@ -26,6 +26,9 @@ def test_admin_can_make_key_unlimited(app, client, monkeypatch, host_with_plan):
         email="unlimited@test.local",
         expiry_at=(datetime.now(timezone.utc) + timedelta(days=30)).isoformat(timespec="seconds"),
         plan_id=plan_id,
+        pending_activation=1,
+        pending_months=1,
+        pending_duration_value=1,
     )
     monkeypatch.setattr(
         "shopweb.xui.upsert_client",

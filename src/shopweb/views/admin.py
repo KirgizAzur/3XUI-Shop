@@ -680,7 +680,13 @@ def key_expiry(key_id: int):
             dt = dt.replace(tzinfo=timezone.utc)
         new_dt = dt + timedelta(days=days)
         success_message = "Срок подписки обновлён в базе и в панели"
-    db.update_key(key_id, expiry_at=new_dt.isoformat(timespec="seconds"))
+    db.update_key(
+        key_id,
+        expiry_at=new_dt.isoformat(timespec="seconds"),
+        pending_activation=0,
+        pending_months=0,
+        pending_duration_value=0,
+    )
     host = db.get_host(int(key["host_id"]))
     try:
         xui.upsert_client(
