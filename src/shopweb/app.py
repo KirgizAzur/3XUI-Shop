@@ -10,7 +10,7 @@ from flask import Flask, g, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import auth, config, db, telegram_bot
+from . import auth, config, db, telegram_app, telegram_bot
 from .durations import duration_label, duration_short
 from .utils import (
     fmt_date,
@@ -87,8 +87,10 @@ def create_app() -> Flask:
     app.register_blueprint(admin.bp)
     app.register_blueprint(webhooks.bp)
     app.register_blueprint(telegram_bot.bp)
+    app.register_blueprint(telegram_app.bp)
     csrf.exempt(webhooks.bp)
     csrf.exempt(telegram_bot.bp)
+    csrf.exempt(telegram_app.bp)
 
     @app.before_request
     def load_context():

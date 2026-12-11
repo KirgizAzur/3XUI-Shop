@@ -1,0 +1,23 @@
+{% from "macros/icons.html" import icon %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ brand_name }} — мини-приложение</title>
+  <link rel="icon" href="{% if favicon_image %}{{ url_for('public.media', filename=favicon_image) }}{% else %}{{ url_for('static', filename='img/favicon.svg') }}{% endif %}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_version) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/telegram-app.css', v=asset_version) }}">
+</head>
+<body class="tg-mini-app" data-theme="{{ theme }}" data-color="{{ theme_color }}">
+  <main class="tg-auth-screen">
+    <div class="brand-mark tg-auth-logo">{{ icon('shield', 24) }}</div>
+    <h1>{{ brand_name }}</h1>
+    <p class="tg-auth-status" data-tg-status>Открываем личный кабинет…</p>
+    <span class="tg-auth-spinner" data-tg-spinner aria-hidden="true"></span>
+    <a class="btn btn-ghost btn-sm tg-auth-fallback" data-tg-fallback href="{{ url_for('auth.login') }}" hidden>Войти на сайте</a>
+  </main>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="{{ url_for('static', filename='js/telegram-app.js', v=asset_version) }}"></script>
+</body>
+</html>

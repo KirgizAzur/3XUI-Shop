@@ -1,0 +1,30 @@
+.tg-mini-app {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
+.tg-auth-screen {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+.tg-auth-logo { width: 64px; height: 64px; border-radius: 20px; margin-bottom: 4px; }
+.tg-auth-screen h1 { font-size: 25px; letter-spacing: -.03em; }
+.tg-auth-status { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.tg-auth-spinner {
+  width: 26px;
+  height: 26px;
+  margin-top: 8px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--accent-rgb), .2);
+  border-top-color: var(--accent);
+  animation: tg-spin .8s linear infinite;
+}
+.tg-auth-spinner[hidden] { display: none; }
+.tg-auth-fallback { margin-top: 10px; }
+@keyframes tg-spin { to { transform: rotate(360deg); } }

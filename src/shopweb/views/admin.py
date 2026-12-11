@@ -25,7 +25,7 @@ from flask import (
     url_for,
 )
 
-from .. import auth, db, media, payments, provisioning, xui
+from .. import auth, db, media, payments, provisioning, telegram_bot, xui
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import normalize_duration
@@ -44,10 +44,12 @@ BOOLEAN_SETTINGS = {
 GENERAL_KEYS = [
     "brand_name", "brand_subtitle", "site_title", "brand_tagline", "brand_domain", "support_email", "support_telegram",
     "announcement", "timezone", "registration_enabled", "maintenance_mode", "theme", "theme_color",
-    "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
-    "telegram_notifications_enabled", "telegram_admin_user_id",
     "smtp_host", "smtp_port", "smtp_user", "smtp_password", "smtp_from",
     "smtp_tls", "smtp_ssl", "reset_link_ttl_minutes",
+]
+TELEGRAM_KEYS = [
+    "telegram_login_enabled", "telegram_bot_username", "telegram_bot_token",
+    "telegram_notifications_enabled", "telegram_admin_user_id",
 ]
 PAYMENT_KEYS = [
     "balance_enabled", "manual_enabled", "manual_details", "yookassa_enabled",
@@ -795,6 +797,7 @@ def settings():
         tab = request.form.get("tab") or "general"
         mapping = {
             "general": GENERAL_KEYS,
+            "telegram": TELEGRAM_KEYS,
             "payments": PAYMENT_KEYS,
             "content": CONTENT_KEYS,
             "referral": REFERRAL_KEYS,
@@ -824,6 +827,18 @@ def settings():
             except ValueError:
                 percent = 10.0
             values["referral_percent"] = f"{percent:g}"
+        if tab == "telegram":
+            values["telegram_bot_username"] = (
+                values.get("telegram_bot_username") or ""
+            ).strip().lstrip("@")[:64]
+            admin_user_id = (values.get("telegram_admin_user_id") or "").strip()
+            if admin_user_id:
+                admin_user = db.get_user(int(admin_user_id)) if admin_user_id.isdigit() else None
+                values["telegram_admin_user_id"] = (
+                    str(admin_user["id"]) if admin_user and admin_user.get("is_admin") else ""
+                )
+            else:
+                values["telegram_admin_user_id"] = ""
         if tab == "general":
             old_settings = db.get_settings()
             upload_changes: dict[str, str] = {}
@@ -858,9 +873,6 @@ def settings():
                 if values.get("theme_color") in {"blue", "pink", "green", "orange", "red", "purple"}
                 else "blue"
             )
-            values["telegram_bot_username"] = (
-                values.get("telegram_bot_username") or ""
-            ).strip().lstrip("@")[:64]
             domain = values.get("brand_domain") or ""
             if "://" in domain:
                 domain = domain.split("://", 1)[1]
@@ -880,6 +892,8 @@ def settings():
                 except ValueError:
                     values["usdt_rub_rate"] = ""
         db.set_settings(values)
+        if tab == "telegram":
+            telegram_bot.ensure_webhook_async()
         if tab == "general":
             for setting, old_name in (
                 ("logo_image", old_settings.get("logo_image", "")),
@@ -889,7 +903,7 @@ def settings():
                     media.delete_image(old_name)
         flash("Настройки сохранены", "success")
         return redirect(url_for("admin.settings", tab=tab))
-    if tab == "general":
+    if tab in {"general", "telegram"}:
         admin_users = [
             user for user in db.list_users(per_page=100)[0] if user.get("is_admin")
         ]

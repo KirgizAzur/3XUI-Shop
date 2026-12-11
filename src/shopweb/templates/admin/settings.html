@@ -8,6 +8,7 @@
 {% block content %}
 <div class="settings-tabs">
   <a data-pjax class="{{ 'is-active' if tab == 'general' }}" href="{{ url_for('admin.settings', tab='general') }}">{{ icon('settings', 16) }} Общие</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'telegram' }}" href="{{ url_for('admin.settings', tab='telegram') }}">{{ icon('send', 16) }} Telegram</a>
   <a data-pjax class="{{ 'is-active' if tab == 'payments' }}" href="{{ url_for('admin.settings', tab='payments') }}">{{ icon('card', 16) }} Платежи</a>
   <a data-pjax class="{{ 'is-active' if tab == 'content' }}" href="{{ url_for('admin.settings', tab='content') }}">{{ icon('edit', 16) }} Контент</a>
   <a data-pjax class="{{ 'is-active' if tab == 'referral' }}" href="{{ url_for('admin.settings', tab='referral') }}">{{ icon('gift', 16) }} Рефералы</a>
@@ -118,34 +119,6 @@
     </div>
 
     <div class="form-section">
-      <div class="panel-head"><h3>{{ icon('send', 18) }} Вход через Telegram</h3></div>
-      <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_login_enabled" {{ 'checked' if settings.get('telegram_login_enabled') == '1' }}><span><strong>Разрешить вход через Telegram</strong><small>Дополнительный способ входа и регистрации</small></span></label>
-      <div class="form-grid-2">
-        <label class="field"><span>Username бота</span><input class="input" type="text" name="telegram_bot_username" value="{{ settings.get('telegram_bot_username') }}" placeholder="my_shop_bot" autocomplete="off"><span class="field-hint">Без @. Виджет Telegram показывает этот бот.</span></label>
-        <label class="field"><span>Токен бота</span><input class="input" type="password" name="telegram_bot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('telegram_bot_token') else '123456:ABC...' }}" autocomplete="off"><span class="field-hint">Получите у @BotFather. Хранится зашифрованным.</span></label>
-      </div>
-      <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_notifications_enabled" {{ 'checked' if settings.get('telegram_notifications_enabled') == '1' }}><span><strong>Уведомления в Telegram</strong><small>Новые пользователи, пополнения и покупки будут приходить администраторам</small></span></label>
-      <label class="field"><span>Администратор для уведомлений</span>
-        <select class="input" name="telegram_admin_user_id">
-          <option value="">Все администраторы с привязанным Telegram</option>
-          {% for admin_user in admin_users %}
-            <option value="{{ admin_user.id }}" {{ 'selected' if settings.get('telegram_admin_user_id') == admin_user.id|string }}>
-              {{ admin_user.username or admin_user.email }}{% if admin_user.telegram_id %} — Telegram привязан{% else %} — Telegram не привязан{% endif %}
-            </option>
-          {% endfor %}
-        </select>
-        <span class="field-hint">Уведомления и админ-меню в боте будут привязаны к этому пользователю. Telegram должен быть привязан в его профиле.</span>
-      </label>
-      <div class="webhook-hint">
-        В @BotFather выполните <code>/setdomain</code>, выберите бота и отправьте домен
-        <code>{{ settings.get('brand_domain') or request.host.split(':')[0] }}</code>
-        — без <code>https://</code>, без <code>/shop</code> и без порта.
-        Если Telegram пишет <b>Bot domain invalid</b> — домен в BotFather не совпадает
-        с адресной строкой (частая ошибка: указан <code>www</code> или другой поддомен).
-      </div>
-    </div>
-
-    <div class="form-section">
       <div class="panel-head"><h3>{{ icon('mail', 18) }} Почта для восстановления пароля</h3></div>
       <p class="field-hint">Если SMTP не заполнен, восстановление пароля выполняет администратор вручную. E-mail пользователя всё равно сохраняется при регистрации.</p>
       <div class="form-grid-2">
@@ -163,6 +136,39 @@
     </div>
 
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
+  </form>
+{% elif tab == 'telegram' %}
+  <form method="post" action="{{ url_for('admin.settings', tab='telegram') }}" class="panel form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="telegram">
+    <div class="panel-head"><h3>{{ icon('send', 18) }} Telegram-бот</h3></div>
+    <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_login_enabled" {{ 'checked' if settings.get('telegram_login_enabled') == '1' }}><span><strong>Разрешить вход через Telegram</strong><small>Дополнительный способ входа и регистрации на сайте</small></span></label>
+    <div class="form-grid-2">
+      <label class="field"><span>Username бота</span><input class="input" type="text" name="telegram_bot_username" value="{{ settings.get('telegram_bot_username') }}" placeholder="my_shop_bot" autocomplete="off"><span class="field-hint">Без @.</span></label>
+      <label class="field"><span>Токен бота</span><input class="input" type="password" name="telegram_bot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('telegram_bot_token') else '123456:ABC...' }}" autocomplete="off"><span class="field-hint">Получите у @BotFather. Хранится зашифрованным.</span></label>
+    </div>
+    <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_notifications_enabled" {{ 'checked' if settings.get('telegram_notifications_enabled') == '1' }}><span><strong>Уведомления в Telegram</strong><small>Новые пользователи, пополнения и покупки</small></span></label>
+    <label class="field"><span>Администратор для уведомлений</span>
+      <select class="input" name="telegram_admin_user_id">
+        <option value="">Все администраторы с привязанным Telegram</option>
+        {% for admin_user in admin_users %}
+          <option value="{{ admin_user.id }}" {{ 'selected' if settings.get('telegram_admin_user_id') == admin_user.id|string }}>
+            {{ admin_user.username or admin_user.email }}{% if admin_user.telegram_id %} — Telegram привязан{% else %} — Telegram не привязан{% endif %}
+          </option>
+        {% endfor %}
+      </select>
+      <span class="field-hint">Уведомления и доступ к мини-приложению будут привязаны к этому пользователю.</span>
+    </label>
+    <div class="webhook-hint">
+      В @BotFather выполните <code>/setdomain</code>, выберите бота и отправьте домен
+      <code>{{ settings.get('brand_domain') or request.host.split(':')[0] }}</code>
+      — без <code>https://</code>, без <code>/shop</code> и без порта.
+      Если Telegram пишет <b>Bot domain invalid</b> — домен в BotFather не совпадает с адресной строкой.
+    </div>
+    <div class="webhook-hint">
+      Мини-приложение: <code>{{ site_url }}/telegram-app</code> — открывается кнопкой в боте и входит автоматически.
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить Telegram</button></div>
   </form>
 {% elif tab == 'payments' %}
   <form method="post" action="{{ url_for('admin.settings', tab='payments') }}" class="form-panel">

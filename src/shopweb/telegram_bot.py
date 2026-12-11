@@ -113,6 +113,24 @@ def _menu_keyboard(user: dict) -> dict:
     return _keyboard(rows)
 
 
+def _send_app_button(chat_id: int | str, user: dict) -> None:
+    url = _site_url("/telegram-app")
+    if not url.startswith("https://"):
+        _send_menu(chat_id, user)
+        return
+    keyboard = {
+        "inline_keyboard": [
+            [{"text": "🚀 Открыть кабинет", "web_app": {"url": url}}],
+        ]
+    }
+    send_message(
+        chat_id,
+        f"Привет, <b>{html.escape(_user_label(user))}</b>!\n"
+        "Открой кабинет кнопкой ниже — профиль, подписки и тарифы в одном окне.",
+        keyboard,
+    )
+
+
 def _send_menu(chat_id: int | str, user: dict, text: str | None = None) -> None:
     send_message(
         chat_id,
@@ -442,11 +460,7 @@ def _handle_message(message: dict) -> None:
     if not user:
         send_message(chat_id, "Регистрация через бота сейчас закрыта. Зарегистрируйся на сайте.")
         return
-    text = (message.get("text") or "").strip().lower()
-    if text.startswith("/start") or text.startswith("/menu"):
-        _send_menu(chat_id, user)
-    else:
-        _send_menu(chat_id, user, "Выбери раздел:")
+    _send_app_button(chat_id, user)
 
 
 def _handle_callback(callback: dict) -> None:

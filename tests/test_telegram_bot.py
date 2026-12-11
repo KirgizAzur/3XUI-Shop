@@ -1,6 +1,14 @@
 from __future__ import annotations
 
-from shopweb import db, telegram_bot
+import hashlib
+import hmac
+import json
+import time
+from urllib.parse import urlencode
+
+from conftest import register
+
+from shopweb import db, telegram_app, telegram_bot
 
 
 def test_telegram_webhook_rejects_bad_secret(client):
@@ -15,6 +23,56 @@ def test_telegram_webhook_accepts_correct_secret(client):
     )
     assert response.status_code == 200
     assert response.get_json() == {"ok": True}
+
+
+def _signed_webapp_data(token: str, telegram_id: int = 777001) -> str:
+    values = {
+        "auth_date": str(int(time.time())),
+        "query_id": "test-query",
+        "user": json.dumps(
+            {"id": telegram_id, "first_name": "Mini", "username": "mini_user"},
+            ensure_ascii=False,
+        ),
+    }
+    check = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
+    secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
+    values["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    return urlencode(values)
+
+
+def test_telegram_mini_app_signature_and_login(app, client):
+    token = "123456:TEST_BOT_TOKEN"
+    db.set_setting("telegram_bot_token", token)
+    db.set_setting("telegram_notifications_enabled", "0")
+    init_data = _signed_webapp_data(token)
+    assert telegram_app._verify_init_data(init_data)["id"] == 777001
+    assert telegram_app._verify_init_data(init_data + "x") is None
+
+    page = client.get("/telegram-app")
+    assert page.status_code == 200
+    assert "Открываем личный кабинет" in page.get_data(as_text=True)
+    response = client.post(
+        "/telegram-app/auth", json={"init_data": init_data}
+    )
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["ok"] is True
+    assert data["redirect"].endswith("/admin/")
+    user = db.get_user_by_telegram_id(777001)
+    assert user is not None
+
+
+def test_telegram_settings_are_separate_tab(app, client):
+    register(client, "tgsettings@test.local")
+    owner = db.get_user_by_email("tgsettings@test.local")
+    db.update_user(int(owner["id"]), is_admin=1)
+    page = client.get("/admin/settings?tab=telegram")
+    html = page.get_data(as_text=True)
+    assert "Telegram-бот" in html
+    assert 'name="telegram_bot_token"' in html
+    assert 'name="telegram_admin_user_id"' in html
+    general = client.get("/admin/settings?tab=general").get_data(as_text=True)
+    assert 'name="telegram_bot_token"' not in general
 
 
 def test_telegram_balance_purchase_creates_subscription(app, monkeypatch, host_with_plan):
