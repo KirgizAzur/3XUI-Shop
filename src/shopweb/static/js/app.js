@@ -516,6 +516,8 @@
       const removeInput = $("[data-logo-remove-input]", picker);
       if (!input || !preview || !label || !removeButton || !removeInput) return;
       const originalSrc = preview.getAttribute("src") || "";
+      const defaultLabel = picker.dataset.defaultLabel || "Стандартная картинка сайта";
+      const selectedLabel = picker.dataset.selectedLabel || "Иконка";
       let objectUrl = "";
       let pending = false;
 
@@ -532,7 +534,7 @@
         preview.hidden = true;
         preview.removeAttribute("src");
         if (fallback) fallback.hidden = false;
-        label.textContent = "Стандартная картинка сайта";
+        label.textContent = defaultLabel;
         removeButton.hidden = true;
         removeInput.value = "";
         input.value = "";
@@ -543,7 +545,7 @@
         preview.src = src;
         preview.hidden = false;
         if (fallback) fallback.hidden = true;
-        label.textContent = "Иконка";
+        label.textContent = selectedLabel;
         removeButton.hidden = false;
       }
 
@@ -579,7 +581,7 @@
           preview.hidden = true;
           preview.removeAttribute("src");
           if (fallback) fallback.hidden = false;
-          label.textContent = "Стандартная картинка сайта";
+          label.textContent = defaultLabel;
           removeButton.hidden = true;
           removeInput.value = "1";
           input.value = "";

@@ -782,6 +782,7 @@ def settings():
             try:
                 for field, setting, prefix, remove_field in (
                     ("logo_image", "logo_image", "logo", "remove_logo_image"),
+                    ("favicon_image", "favicon_image", "favicon", "remove_favicon_image"),
                 ):
                     upload = request.files.get(field)
                     if upload and upload.filename:
@@ -833,6 +834,7 @@ def settings():
         if tab == "general":
             for setting, old_name in (
                 ("logo_image", old_settings.get("logo_image", "")),
+                ("favicon_image", old_settings.get("favicon_image", "")),
             ):
                 if setting in upload_changes and upload_changes[setting] != old_name:
                     media.delete_image(old_name)

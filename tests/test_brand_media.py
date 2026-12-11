@@ -53,8 +53,8 @@ def test_admin_upload_logo_and_subtitle(app, client):
     assert f'<link rel="icon" href="/media/{logo}">' in home
     assert client.get(f"/media/{logo}").status_code == 200
     admin_html = client.get("/admin/settings?tab=general").get_data(as_text=True)
-    assert 'data-logo-picker' in admin_html
-    assert "Стандартная картинка сайта" not in admin_html
+    assert admin_html.count("data-logo-picker") == 2
+    assert "Логотип вкладки" in admin_html
     assert 'name="background_image"' not in admin_html
 
     client.post(
@@ -69,6 +69,26 @@ def test_admin_upload_logo_and_subtitle(app, client):
         },
     )
     assert db.get_setting("logo_image") == ""
+
+
+def test_admin_upload_favicon(app, client):
+    register(client, "favicon@test.local")
+    response = client.post(
+        "/admin/settings?tab=general",
+        data={
+            "tab": "general",
+            "brand_name": "Favicon Shop",
+            "theme": "dark",
+            "theme_color": "blue",
+            "favicon_image": (BytesIO(PNG_BYTES), "favicon.png"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code in (200, 302)
+    favicon = db.get_setting("favicon_image")
+    assert favicon
+    home = client.get("/").get_data(as_text=True)
+    assert f'<link rel="icon" href="/media/{favicon}">' in home
 
 
 def test_invalid_brand_image_is_rejected(app, client):

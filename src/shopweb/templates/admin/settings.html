@@ -23,6 +23,10 @@
       <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
     </div>
     <div class="form-grid-2">
+      <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80" placeholder="VPN Shop"><span class="field-hint">Маленький текст под названием бренда.</span></label>
+      <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120" placeholder="VPN-подписки с оплатой на сайте"><span class="field-hint">Текст во вкладке браузера после названия бренда.</span></label>
+    </div>
+    <div class="form-grid-2">
       <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
       <label class="field"><span>Часовой пояс</span>
         <select class="input" name="timezone">
@@ -31,35 +35,6 @@
           {% endfor %}
         </select>
       </label>
-    </div>
-    <div class="form-grid-2">
-      <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80" placeholder="VPN Shop"><span class="field-hint">Маленький текст под названием бренда.</span></label>
-      <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120" placeholder="VPN-подписки с оплатой на сайте"><span class="field-hint">Текст во вкладке браузера после названия бренда.</span></label>
-    </div>
-    <div class="field field-wide">
-      <span>Логотип</span>
-      <div class="logo-picker" data-logo-picker data-has-logo="{{ '1' if settings.get('logo_image') else '0' }}">
-        <div class="logo-picker-preview">
-          {% if settings.get('logo_image') %}
-            <img data-logo-preview src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="Логотип">
-          {% else %}
-            <span class="brand-mark" data-logo-default aria-hidden="true">{{ icon('shield', 22) }}</span>
-            <img data-logo-preview alt="" hidden>
-          {% endif %}
-        </div>
-        <div class="logo-picker-body">
-          <strong data-logo-label>{{ 'Иконка' if settings.get('logo_image') else 'Стандартная картинка сайта' }}</strong>
-          <div class="logo-picker-actions">
-            <label class="btn btn-ghost btn-sm">
-              <input type="file" name="logo_image" accept="image/png,image/jpeg,image/webp" data-logo-input hidden>
-              Выбрать
-            </label>
-            <button type="button" class="btn btn-danger btn-sm" data-logo-remove {% if not settings.get('logo_image') %}hidden{% endif %}>Удалить</button>
-          </div>
-        </div>
-        <input type="hidden" name="remove_logo_image" value="" data-logo-remove-input>
-      </div>
-      <span class="field-hint">PNG, JPEG или WebP до 12 МБ. Заменит щит рядом с названием.</span>
     </div>
     <div class="form-grid-2">
       <label class="field"><span>E-mail поддержки</span><input class="input" type="email" name="support_email" value="{{ settings.get('support_email') }}" placeholder="support@example.com"></label>
@@ -84,6 +59,58 @@
       </label>
     </div>
     <span class="field-hint">Меняет оформление всего сайта, включая админ-панель, личный кабинет и страницы оплаты.</span>
+    <div class="form-grid-2">
+      <div class="field">
+        <span>Логотип</span>
+        <div class="logo-picker" data-logo-picker data-has-logo="{{ '1' if settings.get('logo_image') else '0' }}" data-default-label="Стандартная картинка сайта" data-selected-label="Иконка">
+          <div class="logo-picker-preview">
+            {% if settings.get('logo_image') %}
+              <img data-logo-preview src="{{ url_for('public.media', filename=settings.get('logo_image')) }}" alt="Логотип">
+            {% else %}
+              <span class="brand-mark" data-logo-default aria-hidden="true">{{ icon('shield', 22) }}</span>
+              <img data-logo-preview alt="" hidden>
+            {% endif %}
+          </div>
+          <div class="logo-picker-body">
+            <strong data-logo-label>{{ 'Иконка' if settings.get('logo_image') else 'Стандартная картинка сайта' }}</strong>
+            <div class="logo-picker-actions">
+              <label class="btn btn-ghost btn-sm">
+                <input type="file" name="logo_image" accept="image/png,image/jpeg,image/webp" data-logo-input hidden>
+                Выбрать
+              </label>
+              <button type="button" class="btn btn-danger btn-sm" data-logo-remove {% if not settings.get('logo_image') %}hidden{% endif %}>Удалить</button>
+            </div>
+          </div>
+          <input type="hidden" name="remove_logo_image" value="" data-logo-remove-input>
+        </div>
+        <span class="field-hint">PNG, JPEG или WebP до 12 МБ.</span>
+      </div>
+      <div class="field">
+        <span>Логотип вкладки</span>
+        <div class="logo-picker" data-logo-picker data-has-logo="{{ '1' if settings.get('favicon_image') else '0' }}" data-default-label="Стандартная иконка сайта" data-selected-label="Иконка вкладки">
+          <div class="logo-picker-preview">
+            {% if settings.get('favicon_image') %}
+              <img data-logo-preview src="{{ url_for('public.media', filename=settings.get('favicon_image')) }}" alt="Логотип вкладки">
+            {% else %}
+              <img class="favicon-preview-default" data-logo-default src="{{ url_for('static', filename='img/favicon.svg') }}" alt="">
+              <img data-logo-preview alt="" hidden>
+            {% endif %}
+          </div>
+          <div class="logo-picker-body">
+            <strong data-logo-label>{{ 'Иконка вкладки' if settings.get('favicon_image') else 'Стандартная иконка сайта' }}</strong>
+            <div class="logo-picker-actions">
+              <label class="btn btn-ghost btn-sm">
+                <input type="file" name="favicon_image" accept="image/png,image/jpeg,image/webp" data-logo-input hidden>
+                Выбрать
+              </label>
+              <button type="button" class="btn btn-danger btn-sm" data-logo-remove {% if not settings.get('favicon_image') %}hidden{% endif %}>Удалить</button>
+            </div>
+          </div>
+          <input type="hidden" name="remove_favicon_image" value="" data-logo-remove-input>
+        </div>
+        <span class="field-hint">Иконка во вкладке браузера. Если не задана, используется логотип сайта.</span>
+      </div>
+    </div>
     <label class="field"><span>Объявление на сайте</span><textarea class="input textarea" name="announcement" rows="2" maxlength="300" placeholder="Например: сегодня скидка 20% на годовые тарифы">{{ settings.get('announcement') }}</textarea></label>
     <div class="form-grid-2">
       <label class="checkbox checkbox-card"><input type="checkbox" name="registration_enabled" {{ 'checked' if settings.get('registration_enabled') == '1' }}><span><strong>Регистрация открыта</strong><small>Новые пользователи могут создавать аккаунты</small></span></label>
