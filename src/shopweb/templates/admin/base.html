@@ -38,7 +38,6 @@
         <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
         <div><strong>{{ current_user.username or current_user.name or 'Администратор' }}</strong><span>{{ current_user.email }}</span></div>
       </a>
-      <a class="admin-logout" href="{{ url_for('admin.exit_admin') }}">{{ icon('logout', 16) }} Выйти</a>
     </div>
   </aside>
 

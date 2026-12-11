@@ -139,12 +139,8 @@ def test_admin_navigation_links(app, client):
     assert "admin/settings" not in topbar
     assert "Открыть сайт" not in html
     assert 'class="admin-user" href="/account/"' in html
-    assert 'class="admin-logout" href="/admin/exit"' in html
-
-    response = client.get("/admin/exit", follow_redirects=True)
-    assert response.status_code == 200
-    assert "Вы вышли из админ-панели" in response.get_data(as_text=True)
-    assert client.get("/account/").status_code == 200
+    assert 'class="admin-logout"' not in html
+    assert ">Выйти<" not in html
 
 
 def test_account_dashboard_has_no_duplicate_balance_card(app, client):
