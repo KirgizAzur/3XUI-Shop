@@ -810,8 +810,8 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 
 /* ---------- Balance / transactions ---------- */
 .balance-layout { display: grid; grid-template-columns: .82fr 1.18fr; gap: 20px; align-items: start; margin-bottom: 20px; }
-.balance-card { background: linear-gradient(150deg, rgba(35, 60, 110, .55), rgba(12, 20, 38, .9)); border-color: rgba(var(--accent-rgb), .3); position: relative; overflow: hidden; }
-.balance-card::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--cyan-rgb), .18), transparent 65%); }
+.balance-card { background: linear-gradient(150deg, rgba(var(--accent-rgb), .16), var(--surface) 72%); border-color: rgba(var(--accent-rgb), .3); position: relative; overflow: hidden; }
+.balance-card::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), .13), transparent 68%); }
 .balance-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em; color: var(--muted); }
 .balance-value { display: block; font-size: 42px; letter-spacing: -.045em; margin: 8px 0 10px; }
 .balance-card p { color: var(--text-2); font-size: 12.5px; max-width: 300px; }
@@ -1179,7 +1179,7 @@ body[data-theme="dark"] .toast { border-color: rgba(255, 255, 255, .14); }
 body[data-theme="dark"] .site-footer { background: rgba(8, 9, 12, .82); }
 body[data-theme="dark"] .stats-strip { background: rgba(18, 19, 23, .62); }
 body[data-theme="dark"] .balance-card {
-  background: linear-gradient(150deg, rgba(42, 33, 39, .62), rgba(15, 15, 19, .94));
+  background: linear-gradient(150deg, rgba(var(--accent-rgb), .14), rgba(12, 14, 20, .94) 74%);
 }
 body[data-theme="dark"] .user-menu-pop,
 body[data-theme="dark"] .row-actions-pop,

@@ -7,6 +7,7 @@ import io
 import ipaddress
 import logging
 import math
+from datetime import datetime, timedelta, timezone
 
 import qrcode
 from flask import (
@@ -38,6 +39,36 @@ logger = logging.getLogger(__name__)
 
 MIN_TOPUP = 1.0
 MAX_TOPUP = 100000.0
+PAYMENT_WINDOW = timedelta(minutes=10)
+PAYMENT_TIMEOUT_ERROR = "Время оплаты истекло. Создайте новый заказ."
+
+
+def _payment_deadline(order: dict) -> datetime | None:
+    if order.get("payment_method") == "manual":
+        return None
+    try:
+        created = datetime.fromisoformat(
+            str(order.get("created_at") or "").replace("Z", "+00:00")
+        )
+    except (TypeError, ValueError):
+        return None
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return created + PAYMENT_WINDOW
+
+
+def _expire_stale_order(order: dict | None) -> dict | None:
+    if not order or order.get("status") not in {"created", "awaiting_payment"}:
+        return order
+    deadline = _payment_deadline(order)
+    if not deadline or datetime.now(timezone.utc) < deadline:
+        return order
+    db.update_order(
+        int(order["id"]),
+        status="cancelled",
+        error=PAYMENT_TIMEOUT_ERROR,
+    )
+    return db.get_order_by_public_id(order["public_id"]) or order
 
 
 def _base_url() -> str:
@@ -336,6 +367,7 @@ def order(public_id: str):
         abort(404)
     if int(order["user_id"]) != int(user["id"]) and not user.get("is_admin"):
         abort(403)
+    order = _expire_stale_order(order)
     manual_details = ""
     if order["payment_method"] == "manual":
         template = db.get_setting("manual_details", "")
@@ -352,6 +384,7 @@ def order(public_id: str):
         user=user,
         is_owner=int(order["user_id"]) == int(user["id"]),
         manual_details=manual_details,
+        payment_deadline=_payment_deadline(order),
     )
 
 
@@ -380,6 +413,7 @@ def order_status(public_id: str):
     order = db.get_order_by_public_id(public_id)
     if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
         abort(404)
+    order = _expire_stale_order(order)
     return jsonify(
         {
             "status": order["status"],
@@ -417,8 +451,12 @@ def order_check(public_id: str):
     if not order or (int(order["user_id"]) != int(user["id"]) and not user.get("is_admin")):
         abort(404)
     result = payments.refresh_order(order, db.get_settings())
-    if result.get("status") == "completed":
+    fresh = db.get_order_by_public_id(public_id) or order
+    fresh = _expire_stale_order(fresh)
+    if fresh.get("status") == "completed":
         flash("Оплата получена, подписка выдана!", "success")
+    elif fresh.get("status") == "cancelled":
+        flash(fresh.get("error") or "Заказ отменён", "warning")
     elif result.get("error"):
         flash(result["error"], "warning")
     else:

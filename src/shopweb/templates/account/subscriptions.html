@@ -12,7 +12,9 @@
         <h1>Мои подписки</h1>
         <p>Ссылки для подключения, срок действия и продление.</p>
       </div>
-      <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">{{ icon('plus', 16) }} Новая подписка</a>
+      {% if keys %}
+        <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">{{ icon('plus', 16) }} Новая подписка</a>
+      {% endif %}
     </div>
 
     {% include "account/_nav.html" %}

@@ -365,7 +365,15 @@
     let attempts = 0;
     orderPollTimer = setInterval(async () => {
       attempts++;
-      if (attempts > 180 || document.hidden) return;
+      if (attempts > 120 || document.hidden) {
+        if (attempts > 120) {
+          clearInterval(orderPollTimer);
+          orderPollTimer = null;
+          showToast("Время оплаты истекло. Создайте новый заказ.", "warning");
+          setTimeout(() => window.location.reload(), 700);
+        }
+        return;
+      }
       try {
         const response = await fetch(url, { headers: { Accept: "application/json" } });
         if (!response.ok) return;
@@ -375,6 +383,11 @@
           orderPollTimer = null;
           showToast("Оплата получена! Подписка выдана.", "success");
           setTimeout(() => window.location.reload(), 700);
+        } else if (data.status === "cancelled") {
+          clearInterval(orderPollTimer);
+          orderPollTimer = null;
+          showToast(data.error || "Время оплаты истекло. Создайте новый заказ.", "warning");
+          setTimeout(() => window.location.reload(), 900);
         } else if (data.status === "failed") {
           clearInterval(orderPollTimer);
           orderPollTimer = null;

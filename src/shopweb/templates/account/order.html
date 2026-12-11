@@ -31,7 +31,7 @@
               {% elif order.status == 'awaiting_confirmation' %}
                 Вы отметили оплату. Администратор проверит платёж и активирует подписку.
               {% elif order.status == 'cancelled' %}
-                Заказ отменён.
+                {{ order.error or 'Заказ отменён.' }}
               {% elif order.status in ['created', 'awaiting_payment'] and order.payment_method == 'yookassa_sbp' %}
                 Отсканируйте QR-код в приложении банка. Статус обновится автоматически.
               {% elif order.status in ['created', 'awaiting_payment'] and order.payment_method == 'yookassa_embedded' %}
@@ -82,7 +82,7 @@
               <img class="sbp-qr-image" src="{{ url_for('account.order_qr', public_id=order.public_id) }}" alt="QR-код для оплаты через СБП">
               <div>
                 <p>Откройте приложение банка → «Оплатить по QR» и отсканируйте код.</p>
-                <p class="muted small">Оплата появится в течение минуты. Не закрывайте эту страницу — статус обновится автоматически.</p>
+                <p class="muted small">Оплата появится в течение минуты. Не закрывайте эту страницу — статус обновится автоматически. QR действует 10 минут.</p>
                 <a class="btn btn-soft btn-sm" href="{{ order.payment_qr }}" target="_blank" rel="noopener">Открыть в приложении банка {{ icon('external', 14) }}</a>
               </div>
             </div>
@@ -97,7 +97,8 @@
           <div class="card pay-now-card">
             <div>
               <h3>Оплата не завершена</h3>
-              <p>Если вы уже оплатили, нажмите «Проверить оплату». Платёж может занять до минуты.</p>
+              <p>Если вы уже оплатили, нажмите «Проверить оплату». Платёж может занять до минуты. Ссылка на оплату действует 10 минут.</p>
+              {% if payment_deadline %}<p class="field-hint">Оплатить до {{ payment_deadline|dt }}</p>{% endif %}
             </div>
             <div class="pay-now-actions">
               <a class="btn btn-primary btn-lg" href="{{ order.payment_url }}" target="_blank" rel="noopener">Перейти к оплате {{ icon('external', 16) }}</a>
