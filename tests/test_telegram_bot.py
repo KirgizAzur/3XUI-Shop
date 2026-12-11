@@ -57,7 +57,7 @@ def test_telegram_mini_app_signature_and_login(app, client):
     assert response.status_code == 200
     data = response.get_json()
     assert data["ok"] is True
-    assert data["redirect"].endswith("/admin/")
+    assert data["redirect"].endswith("/account/")
     user = db.get_user_by_telegram_id(777001)
     assert user is not None
 

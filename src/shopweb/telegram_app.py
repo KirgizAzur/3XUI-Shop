@@ -65,5 +65,4 @@ def app_auth():
     if not user:
         return jsonify(ok=False, error="Аккаунт не найден или регистрация закрыта"), 403
     auth.login_user(user, remember=True)
-    destination = "admin.dashboard" if user.get("is_admin") else "account.dashboard"
-    return jsonify(ok=True, redirect=url_for(destination))
+    return jsonify(ok=True, redirect=url_for("account.dashboard"))
