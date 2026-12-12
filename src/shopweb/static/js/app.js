@@ -205,11 +205,59 @@
     });
   }
 
+  let confirmDialog = null;
+
+  function ensureConfirmDialog() {
+    if (confirmDialog) return confirmDialog;
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.innerHTML = `
+      <div class="confirm-dialog-card">
+        <h3 data-confirm-title>Подтвердить действие?</h3>
+        <p data-confirm-message></p>
+        <div class="confirm-dialog-actions">
+          <button class="btn btn-danger" type="button" data-confirm-ok>Подтвердить</button>
+          <button class="btn btn-ghost" type="button" data-confirm-cancel>Отмена</button>
+        </div>
+      </div>`;
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog && typeof dialog.close === "function") dialog.close();
+    });
+    confirmDialog = dialog;
+    return dialog;
+  }
+
   function initConfirm() {
     $$("form[data-confirm]").forEach((form) => {
+      if (form.dataset.confirmBound === "1") return;
+      form.dataset.confirmBound = "1";
       form.addEventListener("submit", (event) => {
-        if (!window.confirm(form.dataset.confirm || "Продолжить?")) {
-          event.preventDefault();
+        if (form.dataset.confirmed === "1") return;
+        event.preventDefault();
+        const message = form.dataset.confirm || "Продолжить?";
+        const actionLabel = form.dataset.confirmAction || "Подтвердить";
+        const dialog = ensureConfirmDialog();
+        const ok = $("[data-confirm-ok]", dialog);
+        const cancel = $("[data-confirm-cancel]", dialog);
+        if (!ok || !cancel) return;
+        const messageNode = $("[data-confirm-message]", dialog);
+        if (messageNode) messageNode.textContent = message;
+        ok.textContent = actionLabel;
+        const close = () => {
+          if (typeof dialog.close === "function") dialog.close();
+        };
+        const confirm = () => {
+          close();
+          form.dataset.confirmed = "1";
+          form.submit();
+        };
+        ok.onclick = confirm;
+        cancel.onclick = close;
+        if (typeof dialog.showModal === "function") {
+          dialog.showModal();
+        } else if (window.confirm(message)) {
+          confirm();
         }
       });
     });

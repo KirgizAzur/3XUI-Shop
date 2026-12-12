@@ -50,7 +50,7 @@
                       <button class="btn btn-soft btn-xs" type="submit">{{ icon('refresh', 12) }} Синхронизировать</button>
                     </form>
                     <a class="btn btn-ghost btn-xs" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 12) }} Открыть</a>
-                    <form method="post" action="{{ url_for('admin.key_delete', key_id=key.id) }}" data-confirm="Удалить подписку и клиента в панели?" class="danger-inline">
+                    <form method="post" action="{{ url_for('admin.key_delete', key_id=key.id) }}" data-confirm="Удалить подписку и клиента в панели?" data-confirm-action="Удалить" class="danger-inline">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button class="btn btn-danger btn-xs" type="submit">{{ icon('trash', 12) }} Удалить</button>
                     </form>
