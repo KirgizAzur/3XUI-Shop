@@ -7,7 +7,7 @@
       <stop offset="0" stop-color="#fcb880" stop-opacity=".5"/><stop offset="1" stop-color="#fcb880" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="fuji" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fbd89d"/><stop offset="1" stop-color="#feebdc"/>
+      <stop offset="0" stop-color="#f9c771"/><stop offset="1" stop-color="#fedcc1"/>
     </linearGradient>
     <linearGradient id="shade" x1="0" x2="1">
       <stop offset="0" stop-color="#ffffff" stop-opacity=".92"/>
