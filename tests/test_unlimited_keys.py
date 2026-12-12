@@ -36,7 +36,7 @@ def test_admin_can_make_key_unlimited(app, client, monkeypatch, host_with_plan):
     )
     response = client.post(
         f"/admin/keys/{key_id}/expiry",
-        data={"mode": "unlimited"},
+        data={"duration": "0"},
         follow_redirects=True,
     )
     assert response.status_code == 200

@@ -37,14 +37,10 @@
                   <div class="row-actions-pop">
                     <form method="post" action="{{ url_for('admin.key_expiry', key_id=key.id) }}" class="inline-form">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <input class="input input-xs" type="number" name="days" placeholder="+30 / -1" required>
-                      <button class="btn btn-soft btn-xs" type="submit">Изменить срок</button>
+                      <input class="input input-xs" type="text" name="duration" placeholder="30h / 5d / 1m / 1g / 0" required>
+                      <button class="btn btn-soft btn-xs" type="submit">Задать срок</button>
                     </form>
-                    <form method="post" action="{{ url_for('admin.key_expiry', key_id=key.id) }}" data-confirm="Снять срок и сделать подписку бессрочной?">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <input type="hidden" name="mode" value="unlimited">
-                      <button class="btn btn-ghost btn-xs" type="submit">Снять срок</button>
-                    </form>
+                    <span class="field-hint">h — часы, d — дни, m — месяцы, g — годы, 0 — бессрочно</span>
                     <form method="post" action="{{ url_for('admin.key_sync', key_id=key.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button class="btn btn-soft btn-xs" type="submit">{{ icon('refresh', 12) }} Синхронизировать</button>
@@ -52,7 +48,6 @@
                     <a class="btn btn-ghost btn-xs" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 12) }} Открыть</a>
                     <form method="post" action="{{ url_for('admin.key_delete', key_id=key.id) }}" data-confirm="Удалить подписку и клиента в панели?" class="danger-inline">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <label class="checkbox tiny"><input type="checkbox" name="force" value="yes"><span>Принудительно</span></label>
                       <button class="btn btn-danger btn-xs" type="submit">{{ icon('trash', 12) }} Удалить</button>
                     </form>
                   </div>

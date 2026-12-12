@@ -10,7 +10,7 @@ import os
 import secrets
 import sqlite3
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import (
@@ -28,7 +28,7 @@ from flask import (
 from .. import auth, db, media, payments, provisioning, telegram_bot, xui
 from .. import backup as backup_service
 from ..auth import admin_required
-from ..durations import normalize_duration
+from ..durations import add_duration, normalize_duration
 from ..utils import fmt_money
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -666,19 +666,24 @@ def key_expiry(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
-    mode = (request.form.get("mode") or "").strip()
-    if mode == "unlimited":
+    raw = (request.form.get("duration") or "").strip().lower().replace(" ", "")
+    unlimited = raw in {"0", "0h", "0d", "0m", "0g"}
+    if unlimited:
         new_dt = datetime.fromisoformat(db.UNLIMITED_EXPIRY)
         success_message = "Срок снят — подписка стала бессрочной"
     else:
-        days = request.form.get("days", type=int) or 0
-        if not -3650 <= days <= 3650 or days == 0:
-            flash("Укажите число дней (может быть отрицательным)", "danger")
+        units = {"h": "hour", "d": "day", "m": "month", "g": "year"}
+        try:
+            if raw.isdigit():
+                value, unit = int(raw), "day"
+            else:
+                value, unit = int(raw[:-1]), units[raw[-1]]
+            if value <= 0:
+                raise ValueError
+            new_dt = add_duration(datetime.now(timezone.utc), value, unit)
+        except (ValueError, KeyError, OverflowError):
+            flash("Укажите срок: 30h, 5d, 1m, 1g или 0 (бессрочно)", "danger")
             return redirect(url_for("admin.keys"))
-        dt = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        new_dt = dt + timedelta(days=days)
         success_message = "Срок подписки обновлён в базе и в панели"
     db.update_key(
         key_id,
@@ -727,11 +732,11 @@ def key_delete(key_id: int):
         removed = xui.delete_client(host, key["email"], key.get("client_uuid") or "")
     except xui.PanelError as exc:
         logger.warning("Не удалось удалить клиента из панели: %s", exc)
-    if not removed and request.form.get("force") != "yes":
-        flash("Не удалось удалить клиента в панели. Повторите с принудительным удалением.", "warning")
-        return redirect(url_for("admin.user_detail", user_id=int(key["user_id"])))
     db.delete_key(key_id)
-    flash("Подписка удалена", "success")
+    if removed:
+        flash("Подписка удалена", "success")
+    else:
+        flash("Подписка удалена из базы, но клиент в панели 3x-ui не был удалён", "warning")
     return redirect(url_for("admin.user_detail", user_id=int(key["user_id"])))
 
 
