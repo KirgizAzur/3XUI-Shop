@@ -115,7 +115,7 @@
       </div>
       <div class="panel danger-panel">
         <div class="panel-head"><h3>{{ icon('trash', 18) }} Удаление</h3></div>
-        <p class="muted small">Удалятся тарифы и записи подписок. Клиенты в панели 3x-ui останутся — удалите их вручную при необходимости.</p>
+        <p class="muted small">Удалятся тарифы, подписки пользователей и клиенты в панели 3x-ui. Заказы останутся в истории.</p>
         <form method="post" action="{{ url_for('admin.host_delete', host_id=host.get('id')) }}" data-confirm="Удалить сервер без возможности восстановления?">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="confirm" value="yes">

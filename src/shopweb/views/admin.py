@@ -455,8 +455,37 @@ def host_delete(host_id: int):
     if keys and request.form.get("confirm") != "yes":
         flash("На сервере есть подписки. Подтвердите удаление ещё раз.", "danger")
         return redirect(url_for("admin.host_edit", host_id=host_id))
+    clients_removed = 0
+    clients_failed = 0
+    for key in keys:
+        try:
+            if xui.delete_client(
+                host,
+                key.get("email") or "",
+                key.get("client_uuid") or "",
+            ):
+                clients_removed += 1
+            else:
+                clients_failed += 1
+                logger.warning(
+                    "Клиент %s не удалён из панели при удалении сервера", key.get("email")
+                )
+        except Exception:
+            clients_failed += 1
+            logger.exception(
+                "Ошибка удаления клиента %s из панели при удалении сервера",
+                key.get("email"),
+            )
     db.delete_host(host_id)
-    flash("Сервер удалён вместе с тарифами и записями подписок", "success")
+    message = (
+        f"Сервер удалён. Подписок: {len(keys)}, "
+        f"клиентов в 3x-ui удалено: {clients_removed}"
+    )
+    if clients_failed:
+        message += f", не удалось удалить: {clients_failed}"
+        flash(message, "warning")
+    else:
+        flash(message, "success")
     return redirect(url_for("admin.hosts"))
 
 
