@@ -239,10 +239,11 @@
 
     <div class="form-section">
       <div class="panel-head"><h3>{{ icon('download', 18) }} Как подключиться</h3></div>
-      <p class="field-hint">Этот блок показывается на странице «Как подключиться». До 4 устройств, в каждом — до 4 приложений со ссылкой на скачивание.</p>
+      <p class="field-hint">Этот блок показывается на странице «Как подключиться». До 4 устройств, в каждом — до 4 приложений со ссылкой и своей инструкцией.</p>
       <label class="field">
-        <span>Инструкция</span>
-        <textarea class="input textarea" name="connect_intro" rows="6" maxlength="5000" placeholder="Например:&#10;1. Оформите подписку и скопируйте ссылку из личного кабинета.&#10;2. Установите приложение на устройство.&#10;3. Вставьте ссылку и нажмите «Подключиться».">{{ settings.get('connect_intro') }}</textarea>
+        <span>Общая инструкция (необязательно)</span>
+        <textarea class="input textarea" name="connect_intro" rows="4" maxlength="5000" placeholder="Например: после оплаты скопируйте ссылку из личного кабинета.">{{ settings.get('connect_intro') }}</textarea>
+        <span class="field-hint">Показывается над приложениями. Если у каждого приложения есть своя инструкция, это поле можно оставить пустым.</span>
       </label>
       <div class="connect-editor">
         {% for device in connect_devices %}
@@ -268,6 +269,10 @@
                     <label class="field">
                       <span>Ссылка на скачивание</span>
                       <input class="input" type="url" name="connect_device_{{ device_index }}_app_{{ loop.index }}_url" value="{{ app.url }}" maxlength="500" placeholder="https://...">
+                    </label>
+                    <label class="field connect-app-editor-instruction">
+                      <span>Инструкция для этого приложения</span>
+                      <textarea class="input textarea" name="connect_device_{{ device_index }}_app_{{ loop.index }}_instruction" rows="3" maxlength="2000" placeholder="Например: откройте приложение, нажмите «+», вставьте ссылку подписки и нажмите «Подключиться».">{{ app.instruction }}</textarea>
                     </label>
                   </div>
                 {% endfor %}

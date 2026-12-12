@@ -10,6 +10,7 @@ MAX_DEVICES = 4
 MAX_APPS = 4
 MAX_NAME_LENGTH = 80
 MAX_DEVICE_NAME_LENGTH = 40
+MAX_INSTRUCTION_LENGTH = 2000
 MAX_URL_LENGTH = 500
 
 
@@ -39,9 +40,18 @@ def _normalize_device(item: object, index: int) -> dict:
             continue
         app_name = str(app.get("name") or "").strip()[:MAX_NAME_LENGTH]
         url = clean_url(str(app.get("url") or ""))
-        if not app_name and not url:
+        instruction = str(app.get("instruction") or "").strip()[
+            :MAX_INSTRUCTION_LENGTH
+        ]
+        if not app_name and not url and not instruction:
             continue
-        apps.append({"name": app_name or f"Приложение {len(apps) + 1}", "url": url})
+        apps.append(
+            {
+                "name": app_name or f"Приложение {len(apps) + 1}",
+                "url": url,
+                "instruction": instruction,
+            }
+        )
     return {
         "name": name or DEVICE_DEFAULTS[index],
         "apps": apps,
@@ -68,7 +78,7 @@ def load_devices(raw: str, *, pad_apps: bool = False) -> list[dict]:
     if pad_apps:
         for device in devices:
             device["apps"] = device["apps"][:MAX_APPS] + [
-                {"name": "", "url": ""}
+                {"name": "", "url": "", "instruction": ""}
                 for _ in range(MAX_APPS - len(device["apps"]))
             ]
     return devices
@@ -95,17 +105,21 @@ def devices_from_form(form) -> tuple[list[dict], list[str]]:
             raw_url = (
                 form.get(f"connect_device_{index}_app_{app_index}_url") or ""
             ).strip()
+            instruction = (
+                form.get(f"connect_device_{index}_app_{app_index}_instruction") or ""
+            ).strip()[:MAX_INSTRUCTION_LENGTH]
             url = clean_url(raw_url)
             if raw_url and not url:
                 warnings.append(
                     f"Ссылка для «{app_name or 'приложения'}» должна начинаться с http:// или https://"
                 )
-            if not app_name and not url:
+            if not app_name and not url and not instruction:
                 continue
             apps.append(
                 {
                     "name": app_name or f"Приложение {len(apps) + 1}",
                     "url": url,
+                    "instruction": instruction,
                 }
             )
         devices.append(

@@ -32,11 +32,14 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
             "connect_device_1_name": "Android",
             "connect_device_1_app_1_name": "Happ",
             "connect_device_1_app_1_url": "https://example.com/happ",
+            "connect_device_1_app_1_instruction": "Откройте Happ и добавьте ссылку подписки.",
             "connect_device_1_app_2_name": "v2rayTun",
             "connect_device_1_app_2_url": "https://example.com/v2raytun",
+            "connect_device_1_app_2_instruction": "Вставьте ссылку и нажмите «Подключиться».",
             "connect_device_2_name": "Windows",
             "connect_device_2_app_1_name": "Happ Desktop",
             "connect_device_2_app_1_url": "https://example.com/happ-windows",
+            "connect_device_2_app_1_instruction": "Установите Happ Desktop и импортируйте подписку.",
         },
         follow_redirects=True,
     )
@@ -48,12 +51,15 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert "Android" in public
     assert "Happ" in public
     assert "v2rayTun" in public
+    assert "Откройте Happ и добавьте ссылку подписки." in public
+    assert "Вставьте ссылку и нажмите «Подключиться»." in public
     assert "Windows" in public
     assert 'href="https://example.com/happ"' in public
     assert "Скачать" in public
 
     admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
     assert 'name="connect_device_1_app_1_name"' in admin_html
+    assert 'name="connect_device_1_app_1_instruction"' in admin_html
     assert 'name="connect_device_2_app_1_url"' in admin_html
     assert 'value="Happ Desktop"' in admin_html
 

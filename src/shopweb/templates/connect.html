@@ -39,11 +39,16 @@
               <div class="connect-app-list">
                 {% for app in device.apps %}
                   <div class="connect-app">
-                    <strong>{{ app.name }}</strong>
-                    {% if app.url %}
-                      <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
-                    {% else %}
-                      <span class="field-hint">Ссылка не указана</span>
+                    <div class="connect-app-head">
+                      <strong>{{ app.name }}</strong>
+                      {% if app.url %}
+                        <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
+                      {% else %}
+                        <span class="field-hint">Ссылка не указана</span>
+                      {% endif %}
+                    </div>
+                    {% if app.instruction %}
+                      <div class="connect-app-instruction">{{ app.instruction }}</div>
                     {% endif %}
                   </div>
                 {% endfor %}
