@@ -483,49 +483,86 @@ body[data-theme="light"] .logo-picker .btn-danger { color: #be123c; }
 .page-hero-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 20px; }
 .page-hero h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 12px; }
 .page-hero p { color: var(--muted); max-width: 620px; }
-.section.anime-banner-section { padding: 22px 0 8px; }
-.anime-banner {
-  --banner-art: url("../img/anime-banner-home.webp");
+.section.sakura-banner-section { padding: 22px 0 8px; }
+.sakura-banner {
+  --sakura-bg: radial-gradient(circle at 82% 2%, rgba(244, 114, 182, .16), transparent 44%), linear-gradient(128deg, #090811 0%, #120d18 52%, #1e1019 100%);
+  --sakura-glow: rgba(244, 114, 182, .46);
+  --sakura-sun: #ffe5ef;
+  --sakura-sun-edge: rgba(244, 114, 182, .52);
+  --sakura-fuji: #1d1523;
+  --sakura-fuji-bottom: #100d15;
+  --sakura-snow: #f6e9f1;
+  --sakura-hill: #0c0a10;
+  --sakura-torii: #2d1421;
+  --sakura-branch: #4a2336;
+  --sakura-petal: #ffb3d1;
+  --sakura-cloud: rgba(255, 255, 255, .12);
+  --sakura-lantern: #ffb86b;
   position: relative;
   min-height: 236px;
   display: flex;
   align-items: center;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .09);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   color: #fff;
-  background:
-    linear-gradient(90deg, rgba(8, 8, 12, .98) 0%, rgba(8, 8, 12, .9) 42%, rgba(8, 8, 12, .16) 100%),
-    var(--banner-art) right center / auto 100% no-repeat,
-    #0b090d;
+  background: var(--sakura-bg);
   box-shadow: 0 24px 60px -38px rgba(0, 0, 0, .9);
 }
-.anime-banner--tariffs { --banner-art: url("../img/anime-banner-tariffs.webp"); }
-.anime-banner::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 34%, rgba(0, 0, 0, .2)); }
-.anime-banner-copy { position: relative; z-index: 1; max-width: 55%; padding: 30px 34px; }
-.anime-banner-copy h2 { font-size: clamp(22px, 2.5vw, 31px); line-height: 1.1; letter-spacing: -.03em; margin: 10px 0 9px; }
-.anime-banner-copy p { color: rgba(255, 255, 255, .68); font-size: 13px; line-height: 1.55; max-width: 430px; }
-.anime-banner-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
-.anime-banner .eyebrow { color: rgba(255, 255, 255, .74); }
-.anime-banner .eyebrow-dot { background: var(--accent-2); box-shadow: 0 0 12px var(--accent-2); }
-body[data-theme="light"] .anime-banner {
-  color: #101322;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, .98) 0%, rgba(255, 255, 255, .92) 42%, rgba(255, 255, 255, .16) 100%),
-    var(--banner-art) right center / auto 100% no-repeat,
-    #f5f2f6;
-  border-color: var(--line);
-  box-shadow: 0 24px 60px -42px rgba(15, 23, 42, .4);
+.sakura-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(7, 7, 11, .92) 0%, rgba(7, 7, 11, .6) 38%, rgba(7, 7, 11, 0) 68%);
 }
-body[data-theme="light"] .anime-banner-copy h2 { color: #101322; }
-body[data-theme="light"] .anime-banner-copy p { color: #566277; }
-body[data-theme="light"] .anime-banner .eyebrow { color: #64748b; }
+.sakura-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 36%, rgba(0, 0, 0, .16));
+}
+.sakura-banner-copy { position: relative; z-index: 2; max-width: 55%; padding: 31px 36px; }
+.sakura-banner-copy h2 { font-size: clamp(23px, 2.6vw, 32px); line-height: 1.1; letter-spacing: -.035em; margin: 10px 0 9px; }
+.sakura-banner-copy p { color: rgba(255, 255, 255, .67); font-size: 13px; line-height: 1.55; max-width: 430px; }
+.sakura-banner-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.sakura-banner .eyebrow { color: rgba(255, 255, 255, .72); }
+.sakura-banner .eyebrow-dot { background: var(--accent-2); box-shadow: 0 0 12px var(--accent-2); }
+.sakura-scene { position: absolute; z-index: 0; right: 0; top: 0; width: 68%; height: 100%; pointer-events: none; opacity: .95; }
+body[data-theme="light"] .sakura-banner {
+  --sakura-bg: radial-gradient(circle at 82% 2%, rgba(244, 114, 182, .18), transparent 44%), linear-gradient(128deg, #fffdfd 0%, #fff5fa 52%, #f9e8f1 100%);
+  --sakura-glow: rgba(244, 114, 182, .22);
+  --sakura-sun: #fff9fc;
+  --sakura-sun-edge: rgba(244, 114, 182, .32);
+  --sakura-fuji: #eadde7;
+  --sakura-fuji-bottom: #f4edf2;
+  --sakura-snow: #ffffff;
+  --sakura-hill: #f2e0e9;
+  --sakura-torii: #d79ab1;
+  --sakura-branch: #a75f7b;
+  --sakura-petal: #f58ab5;
+  --sakura-cloud: rgba(130, 80, 105, .18);
+  --sakura-lantern: #e6a35d;
+  color: #221821;
+}
+body[data-theme="light"] .sakura-banner::before {
+  background: linear-gradient(90deg, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .65) 38%, rgba(255, 255, 255, 0) 68%);
+}
+body[data-theme="light"] .sakura-banner::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .24), transparent 36%, rgba(255, 255, 255, .08));
+}
+body[data-theme="light"] .sakura-banner-copy h2 { color: #221821; }
+body[data-theme="light"] .sakura-banner-copy p { color: #6b5260; }
+body[data-theme="light"] .sakura-banner .eyebrow { color: #8b6a7a; }
 @media (max-width: 640px) {
-  .section.anime-banner-section { padding: 16px 0 4px; }
-  .anime-banner { min-height: 270px; background: linear-gradient(90deg, rgba(8, 8, 12, .98) 0%, rgba(8, 8, 12, .9) 58%, rgba(8, 8, 12, .34) 100%), var(--banner-art) right center / cover no-repeat, #0b090d; }
-  body[data-theme="light"] .anime-banner { background: linear-gradient(90deg, rgba(255, 255, 255, .98) 0%, rgba(255, 255, 255, .9) 58%, rgba(255, 255, 255, .28) 100%), var(--banner-art) right center / cover no-repeat, #f5f2f6; }
-  .anime-banner-copy { max-width: 100%; padding: 24px 22px; }
-  .anime-banner-copy p { max-width: 92%; }
+  .section.sakura-banner-section { padding: 16px 0 4px; }
+  .sakura-banner { min-height: 270px; }
+  .sakura-banner-copy { max-width: 100%; padding: 24px 22px; }
+  .sakura-banner-copy p { max-width: 92%; }
+  .sakura-scene { right: -18%; width: 92%; opacity: .62; }
 }
 .page-hero-points { display: flex; flex-direction: column; gap: 8px; flex: none; }
 .page-hero-points span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); }

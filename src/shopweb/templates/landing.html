@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
-{% from "macros/banner.html" import anime_banner %}
+{% from "macros/banner.html" import sakura_banner %}
 
 {% block title %}{{ brand_name }}{% if settings.get('site_title') %} — {{ settings.get('site_title') }}{% endif %}{% endblock %}
 
@@ -71,7 +71,7 @@
   </div>
 </section>
 
-{{ anime_banner('VPN без границ', 'Интернет без ограничений — на всех устройствах', 'Один ключ для телефона, компьютера и планшета. Подключение занимает пару минут.', 'Выбрать тариф', '#tariffs') }}
+{{ sakura_banner('VPN без границ', 'Интернет без ограничений — на всех устройствах', 'Один ключ для телефона, компьютера и планшета. Подключение занимает пару минут.', 'Выбрать тариф', '#tariffs') }}
 
 <section class="section" id="tariffs">
   <div class="container">

@@ -1,17 +1,80 @@
 {% from "macros/icons.html" import icon %}
 
-{% macro anime_banner(eyebrow, title, text, cta_text, cta_href, variant='') %}
-<section class="section section-tight anime-banner-section">
+{% macro sakura_banner(eyebrow, title, text, cta_text, cta_href) %}
+<section class="section section-tight sakura-banner-section">
   <div class="container">
-    <div class="anime-banner {{ variant }}">
-      <div class="anime-banner-copy">
+    <div class="sakura-banner">
+      <div class="sakura-banner-copy">
         <div class="eyebrow"><span class="eyebrow-dot"></span> {{ eyebrow }}</div>
         <h2>{{ title }}</h2>
         <p>{{ text }}</p>
-        <div class="anime-banner-actions">
+        <div class="sakura-banner-actions">
           <a class="btn btn-primary" href="{{ cta_href }}">{{ cta_text }} {{ icon('arrow-right', 15) }}</a>
         </div>
       </div>
+      <svg class="sakura-scene" viewBox="0 0 820 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="sakuraSunGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="var(--sakura-glow)" stop-opacity=".65"/>
+            <stop offset="1" stop-color="var(--sakura-glow)" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="sakuraSun" cx="42%" cy="38%" r="70%">
+            <stop offset="0" stop-color="var(--sakura-sun)"/>
+            <stop offset="1" stop-color="var(--sakura-sun-edge)"/>
+          </radialGradient>
+          <linearGradient id="sakuraFuji" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--sakura-fuji)"/>
+            <stop offset="1" stop-color="var(--sakura-fuji-bottom)"/>
+          </linearGradient>
+        </defs>
+        <circle cx="675" cy="88" r="185" fill="url(#sakuraSunGlow)"/>
+        <circle cx="675" cy="88" r="72" fill="url(#sakuraSun)"/>
+        <path d="M0 185 C130 158 240 198 360 176 C500 150 650 184 820 152" fill="none" stroke="var(--sakura-cloud)" stroke-width="1.2" opacity=".55"/>
+        <path d="M0 208 C170 180 300 220 450 198 C590 178 700 204 820 188" fill="none" stroke="var(--sakura-cloud)" stroke-width="1" opacity=".36"/>
+        <path d="M330 250 L492 124 L548 154 L612 100 L698 172 L820 250 Z" fill="url(#sakuraFuji)"/>
+        <path d="M492 124 L508 142 L526 131 L548 154 L565 139 L582 155 L612 100 L634 132 L656 122 L698 172 Z" fill="var(--sakura-snow)" opacity=".82"/>
+        <g fill="var(--sakura-hill)">
+          <path d="M0 250 C80 218 180 232 270 250 Z"/>
+          <path d="M620 250 C700 220 770 230 820 246 L820 250 Z"/>
+        </g>
+        <g fill="var(--sakura-torii)">
+          <rect x="700" y="156" width="10" height="94"/>
+          <rect x="772" y="156" width="10" height="94"/>
+          <rect x="682" y="150" width="118" height="9" rx="2"/>
+          <rect x="692" y="170" width="98" height="6" rx="2"/>
+          <rect x="700" y="156" width="82" height="5" rx="2" opacity=".85"/>
+        </g>
+        <g stroke="var(--sakura-branch)" stroke-width="3.4" fill="none" stroke-linecap="round">
+          <path d="M820 -6 C742 15 704 43 662 80 C640 100 620 119 592 136"/>
+          <path d="M728 27 C706 12 682 7 658 11"/>
+          <path d="M688 51 C672 35 650 31 630 36"/>
+          <path d="M654 86 C644 70 632 61 618 56"/>
+          <path d="M788 34 C770 48 756 56 738 62"/>
+          <path d="M612 128 C596 138 578 143 560 145"/>
+        </g>
+        <g fill="var(--sakura-petal)">
+          <circle cx="660" cy="11" r="5"/><circle cx="646" cy="17" r="3"/>
+          <circle cx="630" cy="36" r="4.5"/><circle cx="618" cy="56" r="3.4"/>
+          <circle cx="736" cy="62" r="3.6"/><circle cx="714" cy="38" r="3"/>
+          <circle cx="590" cy="136" r="4"/><circle cx="560" cy="145" r="3"/>
+          <circle cx="702" cy="74" r="2.6"/><circle cx="676" cy="92" r="2.4"/>
+          <circle cx="760" cy="88" r="2.6"/><circle cx="780" cy="52" r="2"/>
+        </g>
+        <g fill="var(--sakura-petal)" opacity=".5">
+          <ellipse cx="430" cy="52" rx="2.6" ry="4.4" transform="rotate(28 430 52)"/>
+          <ellipse cx="500" cy="86" rx="2.2" ry="3.8" transform="rotate(-22 500 86)"/>
+          <ellipse cx="384" cy="112" rx="2" ry="3.4" transform="rotate(35 384 112)"/>
+          <ellipse cx="536" cy="42" rx="2" ry="3.2" transform="rotate(-35 536 42)"/>
+          <ellipse cx="464" cy="154" rx="2" ry="3.2" transform="rotate(20 464 154)"/>
+          <ellipse cx="342" cy="60" rx="1.8" ry="3" transform="rotate(-28 342 60)"/>
+        </g>
+        <g fill="var(--sakura-lantern)" opacity=".8">
+          <rect x="360" y="204" width="3" height="22"/>
+          <ellipse cx="361.5" cy="200" rx="6" ry="8"/>
+          <rect x="390" y="210" width="3" height="16"/>
+          <ellipse cx="391.5" cy="207" rx="5" ry="7"/>
+        </g>
+      </svg>
     </div>
   </div>
 </section>
