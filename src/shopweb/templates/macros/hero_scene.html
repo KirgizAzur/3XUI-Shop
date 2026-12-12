@@ -1,33 +1,56 @@
 {% macro hero_scene() %}
 <svg class="hero-sakura-scene" viewBox="0 0 900 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-  <path d="M0 350 C160 316 300 356 450 330 C590 306 710 338 900 306" fill="none" stroke="var(--scene-cloud)" stroke-width="1.4" opacity=".5"/>
-  <path d="M0 390 C190 356 340 402 510 372 C660 346 780 380 900 354" fill="none" stroke="var(--scene-cloud)" stroke-width="1" opacity=".28"/>
-  <g stroke="var(--scene-branch)" stroke-width="4.2" fill="none" stroke-linecap="round">
-    <path d="M900 8 C790 40 736 92 680 152 C650 184 618 208 574 226"/>
-    <path d="M782 62 C748 38 712 30 676 34"/>
-    <path d="M736 104 C708 82 676 74 646 78"/>
-    <path d="M690 154 C672 132 650 120 626 114"/>
-    <path d="M842 76 C818 96 800 108 778 116"/>
-    <path d="M596 216 C570 232 544 240 514 242"/>
-    <path d="M656 178 C632 190 610 196 586 198"/>
+  <g class="sakura-clouds">
+    <path d="M0 350 C160 316 300 356 450 330 C590 306 710 338 900 306" fill="none" stroke="var(--scene-cloud)" stroke-width="1.4" opacity=".5"/>
+    <path d="M0 390 C190 356 340 402 510 372 C660 346 780 380 900 354" fill="none" stroke="var(--scene-cloud)" stroke-width="1" opacity=".28"/>
   </g>
-  <path d="M900 480 C848 394 826 330 782 268 C762 238 742 212 716 192" stroke="var(--scene-branch)" stroke-width="9" fill="none" stroke-linecap="round" opacity=".9"/>
-  <g fill="var(--scene-blossom)">
-    <circle cx="674" cy="34" r="10"/><circle cx="654" cy="44" r="6"/><circle cx="638" cy="30" r="7"/>
-    <circle cx="644" cy="78" r="8"/><circle cx="622" cy="70" r="6"/><circle cx="604" cy="82" r="5"/>
-    <circle cx="624" cy="114" r="9"/><circle cx="602" cy="108" r="5"/><circle cx="586" cy="120" r="6"/>
-    <circle cx="512" cy="242" r="10"/><circle cx="488" cy="232" r="6"/><circle cx="530" cy="230" r="6"/>
-    <circle cx="584" cy="198" r="8"/><circle cx="562" cy="206" r="5"/><circle cx="602" cy="210" r="5"/>
-    <circle cx="776" cy="116" r="8"/><circle cx="756" cy="126" r="5"/><circle cx="792" cy="128" r="6"/>
-    <circle cx="716" cy="192" r="9"/><circle cx="694" cy="206" r="6"/><circle cx="736" cy="214" r="5"/>
-    <circle cx="690" cy="154" r="7"/><circle cx="670" cy="166" r="5"/><circle cx="710" cy="170" r="4"/>
-    <circle cx="736" cy="104" r="6"/><circle cx="752" cy="92" r="4"/>
+  <g class="sakura-branch-group">
+    <g stroke="var(--scene-branch)" stroke-width="4.2" fill="none" stroke-linecap="round">
+      <path d="M900 8 C790 40 736 92 680 152 C650 184 618 208 574 226"/>
+      <path d="M782 62 C748 38 712 30 676 34"/>
+      <path d="M736 104 C708 82 676 74 646 78"/>
+      <path d="M690 154 C672 132 650 120 626 114"/>
+      <path d="M842 76 C818 96 800 108 778 116"/>
+      <path d="M596 216 C570 232 544 240 514 242"/>
+      <path d="M656 178 C632 190 610 196 586 198"/>
+    </g>
+    <path d="M900 480 C848 394 826 330 782 268 C762 238 742 212 716 192" stroke="var(--scene-branch)" stroke-width="9" fill="none" stroke-linecap="round" opacity=".9"/>
+    <g fill="var(--scene-blossom)">
+      <circle cx="674" cy="34" r="10"/><circle cx="654" cy="44" r="6"/><circle cx="638" cy="30" r="7"/>
+      <circle cx="644" cy="78" r="8"/><circle cx="622" cy="70" r="6"/><circle cx="604" cy="82" r="5"/>
+      <circle cx="624" cy="114" r="9"/><circle cx="602" cy="108" r="5"/><circle cx="586" cy="120" r="6"/>
+      <circle cx="512" cy="242" r="10"/><circle cx="488" cy="232" r="6"/><circle cx="530" cy="230" r="6"/>
+      <circle cx="584" cy="198" r="8"/><circle cx="562" cy="206" r="5"/><circle cx="602" cy="210" r="5"/>
+      <circle cx="776" cy="116" r="8"/><circle cx="756" cy="126" r="5"/><circle cx="792" cy="128" r="6"/>
+      <circle cx="716" cy="192" r="9"/><circle cx="694" cy="206" r="6"/><circle cx="736" cy="214" r="5"/>
+      <circle cx="690" cy="154" r="7"/><circle cx="670" cy="166" r="5"/><circle cx="710" cy="170" r="4"/>
+      <circle cx="736" cy="104" r="6"/><circle cx="752" cy="92" r="4"/>
+    </g>
+    <g fill="var(--scene-blossom-deep)" opacity=".4">
+      <circle cx="700" cy="54" r="22"/><circle cx="750" cy="72" r="18"/>
+      <circle cx="650" cy="100" r="16"/><circle cx="800" cy="40" r="20"/>
+      <circle cx="825" cy="150" r="26"/><circle cx="600" cy="170" r="14"/>
+    </g>
+    <g fill="var(--scene-blossom-glow)" opacity=".7">
+      <circle cx="680" cy="40" r="5"/><circle cx="760" cy="118" r="4"/>
+      <circle cx="640" cy="86" r="4"/><circle cx="720" cy="198" r="4"/>
+    </g>
   </g>
-  <g fill="var(--scene-blossom-deep)" opacity=".45">
-    <circle cx="700" cy="54" r="22"/><circle cx="750" cy="72" r="18"/>
-    <circle cx="650" cy="100" r="16"/><circle cx="800" cy="40" r="20"/>
+  <g class="sakura-falling-petals" fill="var(--scene-petal)">
+    <ellipse class="sakura-petal p1" cx="620" cy="38" rx="3.4" ry="6"/>
+    <ellipse class="sakura-petal p2" cx="520" cy="86" rx="2.8" ry="5"/>
+    <ellipse class="sakura-petal p3" cx="700" cy="72" rx="3" ry="5.2"/>
+    <ellipse class="sakura-petal p4" cx="470" cy="150" rx="2.4" ry="4.2"/>
+    <ellipse class="sakura-petal p5" cx="650" cy="132" rx="2.6" ry="4.6"/>
+    <ellipse class="sakura-petal p6" cx="560" cy="190" rx="2.4" ry="4.2"/>
+    <ellipse class="sakura-petal p7" cx="760" cy="178" rx="2.2" ry="3.8"/>
+    <ellipse class="sakura-petal p8" cx="430" cy="216" rx="2" ry="3.6"/>
+    <ellipse class="sakura-petal p9" cx="700" cy="272" rx="2.2" ry="3.8"/>
+    <ellipse class="sakura-petal p10" cx="510" cy="300" rx="1.8" ry="3.2"/>
+    <ellipse class="sakura-petal p11" cx="580" cy="250" rx="1.8" ry="3.2"/>
+    <ellipse class="sakura-petal p12" cx="640" cy="320" rx="1.8" ry="3.2"/>
   </g>
-  <g fill="var(--scene-petal)" opacity=".8">
+  <g fill="var(--scene-petal)" opacity=".45">
     <ellipse cx="540" cy="72" rx="3.4" ry="6" transform="rotate(30 540 72)"/>
     <ellipse cx="600" cy="128" rx="2.8" ry="5" transform="rotate(-24 600 128)"/>
     <ellipse cx="500" cy="170" rx="2.6" ry="4.6" transform="rotate(38 500 170)"/>
