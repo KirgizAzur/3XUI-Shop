@@ -448,6 +448,7 @@ def host_update(host_id: int):
     if old_inbound_ids != new_inbound_ids:
         updated_host = db.get_host(host_id)
         stale_inbounds = sorted(old_inbound_ids - new_inbound_ids)
+        added_inbounds = sorted(new_inbound_ids - old_inbound_ids)
         keys = db.keys_for_host(host_id)
         moved = 0
         errors = 0
@@ -462,6 +463,12 @@ def host_update(host_id: int):
                     device_limit=int(key.get("device_limit") or 0),
                     traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
                 )
+                if added_inbounds:
+                    xui.attach_client_to_inbounds(
+                        updated_host,
+                        added_inbounds,
+                        key.get("email") or "",
+                    )
                 if stale_inbounds:
                     xui.remove_client_from_inbounds(
                         updated_host,

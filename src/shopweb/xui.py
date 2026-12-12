@@ -366,6 +366,30 @@ def delete_client(host: dict[str, Any], email: str, client_uuid: str = "") -> bo
     return False
 
 
+def attach_client_to_inbounds(
+    host: dict[str, Any],
+    inbound_ids: list[int],
+    email: str,
+) -> int:
+    """Добавляет существующего клиента в указанные inbound'ы."""
+    ids = [int(inbound_id) for inbound_id in inbound_ids]
+    if not ids or not email:
+        return 0
+    try:
+        resp = _request(
+            host,
+            "POST",
+            f"/clients/{requests.utils.quote(email, safe='')}/attach",
+            json_body={"inboundIds": ids},
+        )
+        data = resp.json()
+        if resp.status_code in (200, 201) and data.get("success") is not False:
+            return len(ids)
+    except (PanelError, ValueError):
+        pass
+    return 0
+
+
 def remove_client_from_inbounds(
     host: dict[str, Any],
     inbound_ids: list[int],

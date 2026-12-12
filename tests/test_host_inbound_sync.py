@@ -27,11 +27,19 @@ def test_host_inbound_change_moves_existing_clients(app, client, monkeypatch, ho
         plan_id=plan_id,
     )
     upserts = []
+    attached = []
     removed = []
     monkeypatch.setattr(
         "shopweb.xui.upsert_client",
         lambda host, **kwargs: upserts.append((host["inbound_ids"], kwargs))
         or {"uuid": "inbound-uuid"},
+    )
+    monkeypatch.setattr(
+        "shopweb.xui.attach_client_to_inbounds",
+        lambda host, inbound_ids, email: attached.append(
+            (sorted(inbound_ids), email)
+        )
+        or len(inbound_ids),
     )
     monkeypatch.setattr(
         "shopweb.xui.remove_client_from_inbounds",
@@ -52,5 +60,6 @@ def test_host_inbound_change_moves_existing_clients(app, client, monkeypatch, ho
     )
     assert response.status_code == 200
     assert upserts and upserts[0][0] == "2, 3"
+    assert attached == [([2, 3], "inbound-key@test.local")]
     assert removed == [([1], "inbound-uuid", "inbound-key@test.local")]
     assert db.get_host(host_id)["inbound_ids"] == "2, 3"
