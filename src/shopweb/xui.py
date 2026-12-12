@@ -451,7 +451,9 @@ def expiry_from_client(client: dict[str, Any]) -> str | None:
     return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat(timespec="seconds")
 
 
-def ms_from_iso(value: str) -> int:
+def ms_from_iso(value: str, *, unlimited: bool = False) -> int:
+    if unlimited:
+        return 0
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)

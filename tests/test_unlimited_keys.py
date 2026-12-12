@@ -30,9 +30,13 @@ def test_admin_can_make_key_unlimited(app, client, monkeypatch, host_with_plan):
         pending_months=1,
         pending_duration_value=1,
     )
+    calls = []
     monkeypatch.setattr(
         "shopweb.xui.upsert_client",
-        lambda *args, **kwargs: {"uuid": "unlimited-uuid", "sub_token": "unlimited-token"},
+        lambda *args, **kwargs: calls.append(kwargs) or {
+            "uuid": "unlimited-uuid",
+            "sub_token": "unlimited-token",
+        },
     )
     response = client.post(
         f"/admin/keys/{key_id}/expiry",
@@ -42,6 +46,7 @@ def test_admin_can_make_key_unlimited(app, client, monkeypatch, host_with_plan):
     assert response.status_code == 200
     key = db.get_key(key_id)
     assert key["expiry_at"] == db.UNLIMITED_EXPIRY
+    assert calls and calls[-1]["expiry_ms"] == 0
     keys = db.user_keys(int(target["id"]))
     assert keys[0]["is_unlimited"] is True
     assert keys[0]["time_left"] == "Бессрочно"

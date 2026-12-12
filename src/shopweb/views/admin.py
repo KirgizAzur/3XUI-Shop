@@ -457,7 +457,10 @@ def host_update(host_id: int):
                 result = xui.upsert_client(
                     updated_host,
                     email=key.get("email") or "",
-                    expiry_ms=xui.ms_from_iso(str(key["expiry_at"])),
+                    expiry_ms=xui.ms_from_iso(
+                        str(key["expiry_at"]),
+                        unlimited=db.is_unlimited_expiry(key.get("expiry_at")),
+                    ),
                     client_uuid=key.get("client_uuid") or "",
                     sub_token=key.get("sub_token") or "",
                     device_limit=int(key.get("device_limit") or 0),
@@ -773,7 +776,7 @@ def key_expiry(key_id: int):
     host = db.get_host(int(key["host_id"]))
     try:
         xui.upsert_client(
-            host, email=key["email"], expiry_ms=int(new_dt.timestamp() * 1000),
+            host, email=key["email"], expiry_ms=0 if unlimited else int(new_dt.timestamp() * 1000),
             client_uuid=key.get("client_uuid") or "", sub_token=key.get("sub_token") or "",
         )
         flash(success_message, "success")
@@ -806,14 +809,14 @@ def key_traffic(key_id: int):
         return redirect(url_for("admin.keys"))
     db.update_key(key_id, traffic_limit_gb=limit)
     host = db.get_host(int(key["host_id"]))
-    expiry = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
-    if expiry.tzinfo is None:
-        expiry = expiry.replace(tzinfo=timezone.utc)
     try:
         xui.upsert_client(
             host,
             email=key["email"],
-            expiry_ms=int(expiry.timestamp() * 1000),
+            expiry_ms=xui.ms_from_iso(
+                str(key["expiry_at"]),
+                unlimited=db.is_unlimited_expiry(key.get("expiry_at")),
+            ),
             client_uuid=key.get("client_uuid") or "",
             sub_token=key.get("sub_token") or "",
             device_limit=int(key.get("device_limit") or 0),
