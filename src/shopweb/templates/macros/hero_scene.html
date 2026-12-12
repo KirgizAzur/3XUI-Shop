@@ -1,30 +1,7 @@
 {% macro hero_scene() %}
 <svg class="hero-sakura-scene" viewBox="0 0 900 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="heroFuji" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="var(--scene-mountain)"/>
-      <stop offset="1" stop-color="var(--scene-mountain-bottom)"/>
-    </linearGradient>
-    <radialGradient id="heroPetalGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="var(--scene-glow)" stop-opacity=".32"/>
-      <stop offset="1" stop-color="var(--scene-glow)" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <circle cx="690" cy="178" r="250" fill="url(#heroPetalGlow)"/>
   <path d="M0 350 C160 316 300 356 450 330 C590 306 710 338 900 306" fill="none" stroke="var(--scene-cloud)" stroke-width="1.4" opacity=".5"/>
   <path d="M0 390 C190 356 340 402 510 372 C660 346 780 380 900 354" fill="none" stroke="var(--scene-cloud)" stroke-width="1" opacity=".28"/>
-  <path d="M370 520 L565 314 L625 350 L690 286 L770 356 L900 520 Z" fill="url(#heroFuji)" opacity=".9"/>
-  <path d="M565 314 L582 334 L602 322 L625 350 L642 336 L660 352 L690 286 L714 320 L736 310 L770 356 Z" fill="var(--scene-snow)" opacity=".55"/>
-  <g fill="var(--scene-hill)" opacity=".9">
-    <path d="M0 520 C120 458 280 470 400 520 Z"/>
-    <path d="M620 520 C710 474 810 478 900 512 L900 520 Z"/>
-  </g>
-  <g fill="var(--scene-torii)" opacity=".9">
-    <rect x="790" y="394" width="8" height="126"/>
-    <rect x="848" y="394" width="8" height="126"/>
-    <rect x="774" y="388" width="98" height="8" rx="2"/>
-    <rect x="784" y="404" width="78" height="5" rx="2"/>
-  </g>
   <g stroke="var(--scene-branch)" stroke-width="4.2" fill="none" stroke-linecap="round">
     <path d="M900 8 C790 40 736 92 680 152 C650 184 618 208 574 226"/>
     <path d="M782 62 C748 38 712 30 676 34"/>
@@ -60,12 +37,6 @@
     <ellipse cx="700" cy="300" rx="2.2" ry="3.8" transform="rotate(25 700 300)"/>
     <ellipse cx="480" cy="226" rx="2" ry="3.4" transform="rotate(-36 480 226)"/>
     <ellipse cx="648" cy="206" rx="1.8" ry="3.2" transform="rotate(22 648 206)"/>
-  </g>
-  <g fill="var(--scene-lantern)" opacity=".7">
-    <rect x="414" y="444" width="3" height="24"/>
-    <ellipse cx="415.5" cy="438" rx="6" ry="8"/>
-    <rect x="446" y="452" width="3" height="18"/>
-    <ellipse cx="447.5" cy="448" rx="5" ry="7"/>
   </g>
 </svg>
 {% endmacro %}
