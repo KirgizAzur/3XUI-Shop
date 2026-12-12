@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from conftest import register
 
-from shopweb import db
+from shopweb import connect_guide, db
 
 
 def _make_admin(client, email="guideadmin@test.local"):
@@ -82,3 +84,42 @@ def test_invalid_connect_url_is_not_saved(app, client):
     public = client.get("/connect").get_data(as_text=True)
     assert "javascript:" not in public
     assert "Bad link" in public
+
+
+def test_subscription_page_uses_configured_connect_guide(app, client, host_with_plan):
+    host_id, plan_id = host_with_plan
+    register(client, "subguide@test.local")
+    user = db.get_user_by_email("subguide@test.local")
+    assert user is not None
+    db.set_setting("connect_intro", "Скопируйте ссылку и добавьте её в приложение.")
+    db.set_setting(
+        "connect_devices",
+        connect_guide.dump_devices(
+            [
+                {
+                    "name": "Android",
+                    "apps": [
+                        {
+                            "name": "TestVPN",
+                            "url": "https://example.com/testvpn",
+                            "instruction": "Установите TestVPN и вставьте ссылку.",
+                        }
+                    ],
+                }
+            ]
+        ),
+    )
+    expiry = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(timespec="seconds")
+    key_id = db.create_key(
+        user_id=int(user["id"]),
+        host_id=host_id,
+        client_uuid="guide-uuid",
+        sub_token="guide-token",
+        email="subguide@test.local",
+        expiry_at=expiry,
+        plan_id=plan_id,
+    )
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "TestVPN" in page
+    assert "Установите TestVPN и вставьте ссылку." in page
+    assert 'href="https://example.com/testvpn"' in page

@@ -34,23 +34,6 @@
               <button class="btn btn-primary" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
             </div>
             <p class="field-hint">Вставьте ссылку в приложение или отсканируйте QR-код. Обновление серверов происходит автоматически.</p>
-            <div class="app-links">
-              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
-                <span class="app-icon">H</span>
-                <span><strong>Happ</strong><small>iOS · Android · macOS</small></span>
-                {{ icon('external', 14) }}
-              </a>
-              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
-                <span class="app-icon">V</span>
-                <span><strong>v2rayTun</strong><small>iOS · Android · Windows</small></span>
-                {{ icon('external', 14) }}
-              </a>
-              <a class="app-link" href="{{ link }}" target="_blank" rel="noopener">
-                <span class="app-icon">S</span>
-                <span><strong>Streisand</strong><small>iOS · macOS</small></span>
-                {{ icon('external', 14) }}
-              </a>
-            </div>
           {% else %}
             <div class="callout callout-warning">
               {{ icon('alert', 18) }}
@@ -76,21 +59,48 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h3>{{ icon('info', 18) }} Как подключиться</h3></div>
-          <div class="howto-steps">
-            <div class="howto-step">
-              <span class="howto-num">1</span>
-              <div><strong>Установите приложение</strong><p>Happ, v2rayTun или Streisand — любое из перечисленных выше.</p></div>
-            </div>
-            <div class="howto-step">
-              <span class="howto-num">2</span>
-              <div><strong>Добавьте подписку</strong><p>Нажмите «+» и выберите «Из буфера обмена» или отсканируйте QR.</p></div>
-            </div>
-            <div class="howto-step">
-              <span class="howto-num">3</span>
-              <div><strong>Подключитесь</strong><p>Выберите сервер и нажмите «Подключиться». Готово!</p></div>
-            </div>
+          <div class="card-head">
+            <h3>{{ icon('info', 18) }} Как подключиться</h3>
+            {% if guide_devices %}<a class="muted-link" href="{{ url_for('public.connect') }}">Все приложения {{ icon('external', 13) }}</a>{% endif %}
           </div>
+          {% if guide_intro %}<div class="connect-instructions">{{ guide_intro }}</div>{% endif %}
+          {% if guide_devices %}
+            <div class="account-guide">
+              {% for device in guide_devices %}
+                <div class="account-guide-device">
+                  <h4>{{ device.name }}</h4>
+                  <div class="connect-app-list">
+                    {% for app in device.apps %}
+                      <div class="connect-app">
+                        <div class="connect-app-head">
+                          <strong>{{ app.name }}</strong>
+                          {% if app.url %}
+                            <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
+                          {% endif %}
+                        </div>
+                        {% if app.instruction %}<div class="connect-app-instruction">{{ app.instruction }}</div>{% endif %}
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="howto-steps">
+              <div class="howto-step">
+                <span class="howto-num">1</span>
+                <div><strong>Установите приложение</strong><p>Подойдёт любое приложение с поддержкой вашего протокола.</p></div>
+              </div>
+              <div class="howto-step">
+                <span class="howto-num">2</span>
+                <div><strong>Добавьте подписку</strong><p>Скопируйте ссылку выше и добавьте её в приложение или отсканируйте QR.</p></div>
+              </div>
+              <div class="howto-step">
+                <span class="howto-num">3</span>
+                <div><strong>Подключитесь</strong><p>Выберите сервер и нажмите «Подключиться». Готово!</p></div>
+              </div>
+            </div>
+          {% endif %}
           {% if settings.get('support_telegram') %}
             <a class="muted-link" href="{{ settings.get('support_telegram') }}" target="_blank" rel="noopener">Нужна помощь? Напишите нам {{ icon('external', 13) }}</a>
           {% else %}

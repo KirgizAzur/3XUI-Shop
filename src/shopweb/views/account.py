@@ -22,7 +22,7 @@ from flask import (
     url_for,
 )
 
-from .. import auth, config, db, payments, provisioning, xui
+from .. import auth, config, connect_guide, db, payments, provisioning, xui
 from ..auth import login_required
 from ..utils import (
     build_subscription_url,
@@ -217,6 +217,7 @@ def subscription(key_id: int):
     host = db.get_host(int(key["host_id"]))
     link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
     traffic_used_gb, devices_used = _key_usage(key, host)
+    guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
     return render_template(
         "account/subscription.html",
         key=key,
@@ -226,6 +227,8 @@ def subscription(key_id: int):
         devices_used=devices_used,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
+        guide_devices=guide_devices,
+        guide_intro=(db.get_setting("connect_intro") or "").strip(),
     )
 
 
