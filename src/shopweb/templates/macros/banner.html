@@ -14,21 +14,11 @@
       </div>
       <svg class="sakura-scene" viewBox="0 0 820 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
         <defs>
-          <radialGradient id="sakuraSunGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="var(--sakura-glow)" stop-opacity=".65"/>
-            <stop offset="1" stop-color="var(--sakura-glow)" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="sakuraSun" cx="42%" cy="38%" r="70%">
-            <stop offset="0" stop-color="var(--sakura-sun)"/>
-            <stop offset="1" stop-color="var(--sakura-sun-edge)"/>
-          </radialGradient>
           <linearGradient id="sakuraFuji" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="var(--sakura-fuji)"/>
             <stop offset="1" stop-color="var(--sakura-fuji-bottom)"/>
           </linearGradient>
         </defs>
-        <circle cx="675" cy="88" r="185" fill="url(#sakuraSunGlow)"/>
-        <circle cx="675" cy="88" r="72" fill="url(#sakuraSun)"/>
         <path d="M0 185 C130 158 240 198 360 176 C500 150 650 184 820 152" fill="none" stroke="var(--sakura-cloud)" stroke-width="1.2" opacity=".55"/>
         <path d="M0 208 C170 180 300 220 450 198 C590 178 700 204 820 188" fill="none" stroke="var(--sakura-cloud)" stroke-width="1" opacity=".36"/>
         <path d="M330 250 L492 124 L548 154 L612 100 L698 172 L820 250 Z" fill="url(#sakuraFuji)"/>
@@ -52,6 +42,7 @@
           <path d="M788 34 C770 48 756 56 738 62"/>
           <path d="M612 128 C596 138 578 143 560 145"/>
         </g>
+        <path d="M820 280 C800 224 792 184 760 142 C748 126 736 114 720 104" stroke="var(--sakura-branch)" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/>
         <g fill="var(--sakura-petal)">
           <circle cx="660" cy="11" r="5"/><circle cx="646" cy="17" r="3"/>
           <circle cx="630" cy="36" r="4.5"/><circle cx="618" cy="56" r="3.4"/>
@@ -59,6 +50,14 @@
           <circle cx="590" cy="136" r="4"/><circle cx="560" cy="145" r="3"/>
           <circle cx="702" cy="74" r="2.6"/><circle cx="676" cy="92" r="2.4"/>
           <circle cx="760" cy="88" r="2.6"/><circle cx="780" cy="52" r="2"/>
+          <circle cx="720" cy="102" r="6.5"/><circle cx="704" cy="94" r="4.5"/>
+          <circle cx="686" cy="80" r="5"/><circle cx="738" cy="112" r="4"/>
+          <circle cx="758" cy="96" r="3.5"/><circle cx="746" cy="76" r="3"/>
+          <circle cx="670" cy="64" r="4"/><circle cx="650" cy="48" r="3.2"/>
+        </g>
+        <g fill="var(--sakura-petal)" opacity=".28">
+          <circle cx="710" cy="20" r="14"/><circle cx="744" cy="34" r="11"/>
+          <circle cx="684" cy="42" r="9"/><circle cx="772" cy="18" r="10"/>
         </g>
         <g fill="var(--sakura-petal)" opacity=".5">
           <ellipse cx="430" cy="52" rx="2.6" ry="4.4" transform="rotate(28 430 52)"/>
