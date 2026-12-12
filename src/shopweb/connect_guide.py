@@ -7,6 +7,14 @@ from urllib.parse import urlsplit
 
 DEVICE_DEFAULTS = (
     "Android",
+    "iPhone | iPad | macOS",
+    "Windows",
+    "Linux",
+    "Android TV",
+    "Apple TV",
+)
+LEGACY_DEVICE_DEFAULTS = (
+    "Android",
     "iPhone / iPad",
     "Windows",
     "macOS",
@@ -38,6 +46,11 @@ def clean_url(value: str) -> str:
 def _normalize_device(item: object, index: int) -> dict:
     raw = item if isinstance(item, dict) else {}
     name = str(raw.get("name") or "").strip()[:MAX_DEVICE_NAME_LENGTH]
+    if not name or (
+        index < len(LEGACY_DEVICE_DEFAULTS)
+        and name == LEGACY_DEVICE_DEFAULTS[index]
+    ):
+        name = DEVICE_DEFAULTS[index]
     apps_raw = raw.get("apps")
     if not isinstance(apps_raw, list):
         apps_raw = []
@@ -60,7 +73,7 @@ def _normalize_device(item: object, index: int) -> dict:
             }
         )
     return {
-        "name": name or DEVICE_DEFAULTS[index],
+        "name": name,
         "apps": apps,
     }
 

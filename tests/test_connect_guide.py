@@ -22,6 +22,11 @@ def test_connect_page_available_without_apps(app, client):
     html = response.get_data(as_text=True)
     assert "Как подключиться" in html
     assert "Приложения скоро появятся" in html
+    admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
+    assert 'value="iPhone | iPad | macOS"' in admin_html
+    assert 'value="Linux"' in admin_html
+    assert 'value="Android TV"' in admin_html
+    assert 'value="Apple TV"' in admin_html
 
 
 def test_admin_can_save_connect_guides_for_devices(app, client):
@@ -66,6 +71,7 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert 'name="connect_device_1_app_1_instruction"' in admin_html
     assert 'name="connect_device_2_app_1_url"' in admin_html
     assert 'name="connect_device_6_name"' in admin_html
+    assert 'value="Linux"' in admin_html
     assert 'value="Happ Desktop"' in admin_html
 
 
