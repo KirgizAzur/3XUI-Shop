@@ -247,7 +247,7 @@
       <div class="connect-editor">
         {% for device in connect_devices %}
           {% set device_index = loop.index %}
-          <details class="connect-device-editor" {% if loop.first or device.apps | selectattr('name') | list %}open{% endif %}>
+          <details class="connect-device-editor">
             <summary>
               <span class="connect-device-editor-title">Устройство {{ device_index }} — {{ device.name }}</span>
               {{ icon('chevron-down', 16) }}
