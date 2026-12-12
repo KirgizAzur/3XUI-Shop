@@ -164,7 +164,7 @@ def test_theme_switch_from_admin(app, client):
     html = client.get("/").get_data(as_text=True)
     assert 'data-theme="dark"' in html
     assert 'data-color="pink"' in html
-    assert "hero-sakura-scene" in client.get("/static/css/app.css").get_data(as_text=True)
+    assert "hero-sakura-dark-pink.svg" in client.get("/static/css/app.css").get_data(as_text=True)
     assert "anime-page-character" not in client.get("/tariffs").get_data(as_text=True)
     admin_theme = client.get("/admin/settings?tab=general").get_data(as_text=True)
     assert 'data-theme="dark"' in admin_theme

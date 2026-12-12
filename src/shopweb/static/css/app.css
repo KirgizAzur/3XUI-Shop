@@ -483,55 +483,25 @@ body[data-theme="light"] .logo-picker .btn-danger { color: #be123c; }
 .page-hero-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 20px; }
 .page-hero h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 12px; }
 .page-hero p { color: var(--muted); max-width: 620px; }
+.hero, .page-hero {
+  --hero-bg: url("../img/backgrounds/hero-sakura-dark-purple.svg");
+  background-color: var(--bg);
+  background-image: var(--hero-bg);
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
 .hero { overflow: hidden; }
-.hero-sakura-scene {
-  --scene-shade: #05050a;
-  --scene-glow: rgba(var(--accent-rgb), .5);
-  --scene-cloud: rgba(255, 255, 255, .16);
-  --scene-trunk: #2a1720;
-  --scene-branch: #5c2940;
-  --scene-blossom: rgba(var(--accent-rgb), .96);
-  --scene-blossom-deep: rgba(var(--accent-2-rgb), .9);
-  --scene-blossom-light: #ffffff;
-  --scene-petal: rgba(var(--accent-rgb), .9);
-  --scene-fuji: #17131d;
-  --scene-fuji-bottom: #0b0910;
-  --scene-snow: #efe5ed;
-  --scene-hill: #08070b;
-  --scene-torii: #2a1620;
+.hero-petals {
   position: absolute;
   inset: 0;
   z-index: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 1;
-  filter: drop-shadow(0 0 24px rgba(var(--accent-rgb), .16));
 }
 .hero .container, .page-hero .container { position: relative; z-index: 1; }
 .page-hero { overflow: hidden; position: relative; }
-body[data-theme="light"] .hero-sakura-scene {
-  --scene-shade: #ffffff;
-  --scene-glow: rgba(var(--accent-rgb), .22);
-  --scene-cloud: rgba(90, 70, 90, .18);
-  --scene-trunk: #8a4e66;
-  --scene-branch: #a45d79;
-  --scene-blossom: rgba(var(--accent-rgb), .9);
-  --scene-blossom-deep: rgba(var(--accent-2-rgb), .8);
-  --scene-blossom-light: #ffffff;
-  --scene-petal: rgba(var(--accent-rgb), .82);
-  --scene-fuji: #e7dce6;
-  --scene-fuji-bottom: #f4eef3;
-  --scene-snow: #ffffff;
-  --scene-hill: #f1e6ed;
-  --scene-torii: #c58da5;
-  filter: drop-shadow(0 0 22px rgba(var(--accent-rgb), .14));
-}
-.sakura-branch-group {
-  transform-box: view-box;
-  transform-origin: 1600px 0;
-  animation: sakura-sway 10s ease-in-out infinite alternate;
-}
 .sakura-petal {
   transform-box: fill-box;
   transform-origin: center;
@@ -553,24 +523,28 @@ body[data-theme="light"] .hero-sakura-scene {
 .sakura-petal.p12 { --dur: 10.8s; --delay: -8s; }
 .sakura-petal.p13 { --dur: 9.8s; --delay: -3.8s; }
 .sakura-petal.p14 { --dur: 11.2s; --delay: -6.8s; }
-@keyframes sakura-sway {
-  from { transform: rotate(-.5deg); }
-  to { transform: rotate(.65deg); }
-}
+.sakura-petal.p15 { --dur: 8.8s; --delay: -2.2s; }
+.sakura-petal.p16 { --dur: 10.2s; --delay: -5.5s; }
 @keyframes sakura-fall {
   0% { transform: translate(0, -50px) rotate(0deg); opacity: 0; }
-  8% { opacity: .92; }
-  80% { opacity: .68; }
-  100% { transform: translate(-160px, 420px) rotate(310deg); opacity: 0; }
+  8% { opacity: .9; }
+  80% { opacity: .6; }
+  100% { transform: translate(-160px, 430px) rotate(310deg); opacity: 0; }
 }
-@media (max-width: 900px) {
-  .hero-sakura-scene { opacity: .95; }
-}
-@media (max-width: 640px) {
-  .hero-sakura-scene { opacity: .85; }
-}
+body[data-theme="dark"][data-color="blue"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-blue.svg"); }
+body[data-theme="dark"][data-color="pink"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-pink.svg"); }
+body[data-theme="dark"][data-color="green"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-green.svg"); }
+body[data-theme="dark"][data-color="orange"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-orange.svg"); }
+body[data-theme="dark"][data-color="red"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-red.svg"); }
+body[data-theme="dark"][data-color="purple"] { --hero-bg: url("../img/backgrounds/hero-sakura-dark-purple.svg"); }
+body[data-theme="light"][data-color="blue"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-blue.svg"); }
+body[data-theme="light"][data-color="pink"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-pink.svg"); }
+body[data-theme="light"][data-color="green"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-green.svg"); }
+body[data-theme="light"][data-color="orange"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-orange.svg"); }
+body[data-theme="light"][data-color="red"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-red.svg"); }
+body[data-theme="light"][data-color="purple"] { --hero-bg: url("../img/backgrounds/hero-sakura-light-purple.svg"); }
 @media (prefers-reduced-motion: reduce) {
-  .sakura-branch-group, .sakura-petal { animation: none; }
+  .sakura-petal { animation: none; }
   .sakura-petal { opacity: .45; }
 }
 .page-hero-points { display: flex; flex-direction: column; gap: 8px; flex: none; }
@@ -1211,11 +1185,11 @@ body[data-theme="dark"] .btn-primary { box-shadow: 0 12px 28px -12px rgba(var(--
 body[data-theme="dark"] .btn-primary:hover { box-shadow: 0 16px 36px -12px rgba(var(--accent-rgb), .8); }
 
 body[data-theme="dark"] .hero {
-  background: radial-gradient(ellipse at 76% 8%, rgba(var(--accent-rgb), .16), transparent 56%);
+  background-color: #08090c;
   border-bottom: 1px solid rgba(var(--accent-rgb), .1);
 }
 body[data-theme="dark"] .page-hero {
-  background: radial-gradient(ellipse at 78% 10%, rgba(var(--accent-rgb), .16), transparent 55%);
+  background-color: #08090c;
   border-bottom-color: rgba(var(--accent-rgb), .13);
   overflow: hidden;
   position: relative;
@@ -1433,10 +1407,10 @@ body[data-theme="light"] .available-method { color: #047857; }
 body[data-theme="light"] .test-ok { color: #047857; background: rgba(5, 150, 105, .06); border-color: rgba(5, 150, 105, .2); }
 
 body[data-theme="light"] .hero {
-  background: radial-gradient(ellipse at 76% 8%, rgba(var(--accent-rgb), .1), transparent 56%);
+  background-color: #fffbfd;
 }
 body[data-theme="light"] .page-hero {
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), .08), rgba(255, 255, 255, .28));
+  background-color: #fffbfd;
   border-bottom-color: var(--line);
 }
 body[data-theme="light"] .section-alt { background: linear-gradient(180deg, rgba(233, 237, 242, .8), rgba(245, 247, 250, .45)); border-color: var(--line); }

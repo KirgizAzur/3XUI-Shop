@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
-{% from "macros/hero_scene.html" import hero_scene %}
+{% from "macros/hero_petals.html" import hero_petals %}
 
 {% block title %}Тарифы{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
-  {{ hero_scene() }}
+  {{ hero_petals() }}
   <div class="container">
     <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>Тарифы</span></div>
     <div class="page-hero-grid">

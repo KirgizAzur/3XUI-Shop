@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
-{% from "macros/hero_scene.html" import hero_scene %}
+{% from "macros/hero_petals.html" import hero_petals %}
 
 {% block title %}{{ brand_name }}{% if settings.get('site_title') %} — {{ settings.get('site_title') }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="hero">
-  {{ hero_scene() }}
+  {{ hero_petals() }}
   <div class="container hero-grid">
     <div class="hero-copy">
       <div class="eyebrow"><span class="eyebrow-dot"></span> Быстрый VPN · оплата на сайте</div>
