@@ -373,6 +373,22 @@ def remove_client_from_inbounds(
     email: str = "",
 ) -> int:
     """Удаляет клиента из указанных inbound'ов, не удаляя его глобально."""
+    ids = [int(inbound_id) for inbound_id in inbound_ids]
+    if not ids:
+        return 0
+    if email:
+        try:
+            resp = _request(
+                host,
+                "POST",
+                f"/clients/{requests.utils.quote(email, safe='')}/detach",
+                json_body={"inboundIds": ids},
+            )
+            data = resp.json()
+            if resp.status_code in (200, 201) and data.get("success") is not False:
+                return len(ids)
+        except (PanelError, ValueError):
+            pass
     uuid_value = (client_uuid or "").strip()
     if not uuid_value and email:
         client = get_client(host, email)
@@ -380,7 +396,7 @@ def remove_client_from_inbounds(
     if not uuid_value:
         return 0
     removed = 0
-    for inbound_id in inbound_ids:
+    for inbound_id in ids:
         try:
             resp = _request(
                 host,
