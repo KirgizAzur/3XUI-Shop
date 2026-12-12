@@ -1,0 +1,18 @@
+[Unit]
+Description=3XUI Shop SMTP relay to Gmail
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/shop_smtp_proxy.py
+Restart=always
+RestartSec=5
+Environment=SMTP_PROXY_BIND=172.17.0.1
+Environment=SMTP_PROXY_PORT=465
+Environment=SMTP_PROXY_UPSTREAM=smtp.gmail.com
+Environment=SMTP_PROXY_UPSTREAM_PORT=465
+
+[Install]
+WantedBy=multi-user.target

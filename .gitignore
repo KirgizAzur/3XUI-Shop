@@ -12,6 +12,8 @@ venv/
 
 # Данные и секреты
 .env
+.env.*
+!.env.example
 .shop_secret
 data/
 *.db

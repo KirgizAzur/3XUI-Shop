@@ -1,0 +1,15 @@
+# Дополнение к docker-compose.yml для текущего сервера:
+# - сеть shared нужна, чтобы Nginx видел контейнер shop;
+# - host-gateway нужен для SMTP-релея на хосте.
+
+services:
+  shop:
+    networks:
+      - default
+      - shared
+    extra_hosts:
+      - "smtp.gmail.com:host-gateway"
+
+networks:
+  shared:
+    external: true
