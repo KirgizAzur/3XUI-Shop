@@ -62,7 +62,6 @@
         <div class="card">
           <div class="card-head">
             <h3>{{ icon('info', 18) }} Как подключиться</h3>
-            {% if guide_devices %}<a class="muted-link" href="{{ url_for('public.connect') }}">Все приложения {{ icon('external', 13) }}</a>{% endif %}
           </div>
           {% if guide_intro %}<div class="connect-instructions">{{ guide_intro }}</div>{% endif %}
           {% if guide_devices %}
