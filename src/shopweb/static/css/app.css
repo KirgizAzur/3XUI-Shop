@@ -483,86 +483,51 @@ body[data-theme="light"] .logo-picker .btn-danger { color: #be123c; }
 .page-hero-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 20px; }
 .page-hero h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 12px; }
 .page-hero p { color: var(--muted); max-width: 620px; }
-.section.sakura-banner-section { padding: 22px 0 8px; }
-.sakura-banner {
-  --sakura-bg: radial-gradient(circle at 82% 2%, rgba(244, 114, 182, .16), transparent 44%), linear-gradient(128deg, #090811 0%, #120d18 52%, #1e1019 100%);
-  --sakura-glow: rgba(244, 114, 182, .46);
-  --sakura-sun: #ffe5ef;
-  --sakura-sun-edge: rgba(244, 114, 182, .52);
-  --sakura-fuji: #1d1523;
-  --sakura-fuji-bottom: #100d15;
-  --sakura-snow: #f6e9f1;
-  --sakura-hill: #0c0a10;
-  --sakura-torii: #2d1421;
-  --sakura-branch: #4a2336;
-  --sakura-petal: #ffb3d1;
-  --sakura-cloud: rgba(255, 255, 255, .12);
-  --sakura-lantern: #ffb86b;
-  position: relative;
-  min-height: 236px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: #fff;
-  background: var(--sakura-bg);
-  box-shadow: 0 24px 60px -38px rgba(0, 0, 0, .9);
-}
-.sakura-banner::before {
-  content: "";
+.hero { overflow: hidden; }
+.hero-sakura-scene {
+  --scene-branch: #5b2940;
+  --scene-blossom: #ff9fc0;
+  --scene-blossom-deep: #f06f9f;
+  --scene-petal: #ffb4cb;
+  --scene-mountain: #1c1423;
+  --scene-mountain-bottom: #0d0b12;
+  --scene-snow: #f6e9f1;
+  --scene-hill: #0b0910;
+  --scene-torii: #331724;
+  --scene-cloud: rgba(255, 255, 255, .14);
+  --scene-glow: rgba(244, 114, 182, .32);
+  --scene-lantern: #ffb86b;
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  z-index: 0;
+  right: -4%;
+  top: -8%;
+  width: 62%;
+  height: 112%;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(7, 7, 11, .92) 0%, rgba(7, 7, 11, .6) 38%, rgba(7, 7, 11, 0) 68%);
+  opacity: .9;
 }
-.sakura-banner::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 36%, rgba(0, 0, 0, .16));
+.hero .container, .page-hero .container { position: relative; z-index: 1; }
+.page-hero { overflow: hidden; position: relative; }
+body[data-theme="light"] .hero-sakura-scene {
+  --scene-branch: #a45d79;
+  --scene-blossom: #f58bb5;
+  --scene-blossom-deep: #ef6e9f;
+  --scene-petal: #f7a0bd;
+  --scene-mountain: #e9dce6;
+  --scene-mountain-bottom: #f6eff4;
+  --scene-snow: #ffffff;
+  --scene-hill: #f1e0e8;
+  --scene-torii: #d79ab1;
+  --scene-cloud: rgba(120, 80, 100, .18);
+  --scene-glow: rgba(244, 114, 182, .18);
+  --scene-lantern: #d99855;
+  opacity: .8;
 }
-.sakura-banner-copy { position: relative; z-index: 2; max-width: 55%; padding: 31px 36px; }
-.sakura-banner-copy h2 { font-size: clamp(23px, 2.6vw, 32px); line-height: 1.1; letter-spacing: -.035em; margin: 10px 0 9px; }
-.sakura-banner-copy p { color: rgba(255, 255, 255, .67); font-size: 13px; line-height: 1.55; max-width: 430px; }
-.sakura-banner-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
-.sakura-banner .eyebrow { color: rgba(255, 255, 255, .72); }
-.sakura-banner .eyebrow-dot { background: var(--accent-2); box-shadow: 0 0 12px var(--accent-2); }
-.sakura-scene { position: absolute; z-index: 0; right: 0; top: 0; width: 68%; height: 100%; pointer-events: none; opacity: .95; }
-body[data-theme="light"] .sakura-banner {
-  --sakura-bg: radial-gradient(circle at 82% 2%, rgba(244, 114, 182, .18), transparent 44%), linear-gradient(128deg, #fffdfd 0%, #fff5fa 52%, #f9e8f1 100%);
-  --sakura-glow: rgba(244, 114, 182, .22);
-  --sakura-sun: #fff9fc;
-  --sakura-sun-edge: rgba(244, 114, 182, .32);
-  --sakura-fuji: #eadde7;
-  --sakura-fuji-bottom: #f4edf2;
-  --sakura-snow: #ffffff;
-  --sakura-hill: #f2e0e9;
-  --sakura-torii: #d79ab1;
-  --sakura-branch: #a75f7b;
-  --sakura-petal: #f58ab5;
-  --sakura-cloud: rgba(130, 80, 105, .18);
-  --sakura-lantern: #e6a35d;
-  color: #221821;
+@media (max-width: 900px) {
+  .hero-sakura-scene { width: 74%; right: -10%; opacity: .6; }
 }
-body[data-theme="light"] .sakura-banner::before {
-  background: linear-gradient(90deg, rgba(255, 255, 255, .96) 0%, rgba(255, 255, 255, .65) 38%, rgba(255, 255, 255, 0) 68%);
-}
-body[data-theme="light"] .sakura-banner::after {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .24), transparent 36%, rgba(255, 255, 255, .08));
-}
-body[data-theme="light"] .sakura-banner-copy h2 { color: #221821; }
-body[data-theme="light"] .sakura-banner-copy p { color: #6b5260; }
-body[data-theme="light"] .sakura-banner .eyebrow { color: #8b6a7a; }
 @media (max-width: 640px) {
-  .section.sakura-banner-section { padding: 16px 0 4px; }
-  .sakura-banner { min-height: 270px; }
-  .sakura-banner-copy { max-width: 100%; padding: 24px 22px; }
-  .sakura-banner-copy p { max-width: 92%; }
-  .sakura-scene { right: -18%; width: 92%; opacity: .62; }
+  .hero-sakura-scene { width: 105%; right: -24%; top: 0; height: 100%; opacity: .38; }
 }
 .page-hero-points { display: flex; flex-direction: column; gap: 8px; flex: none; }
 .page-hero-points span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); }
@@ -1202,17 +1167,11 @@ body[data-theme="dark"] .btn-primary { box-shadow: 0 12px 28px -12px rgba(var(--
 body[data-theme="dark"] .btn-primary:hover { box-shadow: 0 16px 36px -12px rgba(var(--accent-rgb), .8); }
 
 body[data-theme="dark"] .hero {
-  background:
-    linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .93) 30%, rgba(8, 9, 12, .6) 60%, rgba(8, 9, 12, .1) 100%),
-    var(--hero-art) right center / auto 100% no-repeat,
-    var(--bg);
+  background: transparent;
   border-bottom: 1px solid rgba(var(--accent-rgb), .1);
 }
 body[data-theme="dark"] .page-hero {
-  background:
-    linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .91) 38%, rgba(8, 9, 12, .5) 70%, rgba(8, 9, 12, .1) 100%),
-    var(--hero-art) right center / auto 100% no-repeat,
-    var(--bg);
+  background: radial-gradient(ellipse at 78% 10%, rgba(var(--accent-rgb), .1), transparent 55%);
   border-bottom-color: rgba(var(--accent-rgb), .13);
   overflow: hidden;
   position: relative;
@@ -1288,7 +1247,6 @@ body[data-theme="dark"] .admin-nav-link.is-active {
 
 /* Цветовые схемы — работают с обеими темами */
 body[data-color="blue"] {
-  --hero-art: url("../img/theme-anime-banner-blue.svg");
   --accent: #5b8cff;
   --accent-rgb: 91, 140, 255;
   --accent-2: #8b5cf6;
@@ -1300,7 +1258,6 @@ body[data-color="blue"] {
   --grad-soft: linear-gradient(135deg, rgba(91, 140, 255, .18), rgba(139, 92, 246, .12));
 }
 body[data-color="pink"] {
-  --hero-art: url("../img/theme-anime-banner-pink.svg");
   --accent: #f58aae;
   --accent-rgb: 245, 138, 174;
   --accent-2: #c986a1;
@@ -1312,7 +1269,6 @@ body[data-color="pink"] {
   --grad-soft: linear-gradient(135deg, rgba(245, 138, 174, .16), rgba(201, 134, 161, .11));
 }
 body[data-color="green"] {
-  --hero-art: url("../img/theme-anime-banner-green.svg");
   --accent: #4ade80;
   --accent-rgb: 74, 222, 128;
   --accent-2: #14b8a6;
@@ -1324,7 +1280,6 @@ body[data-color="green"] {
   --grad-soft: linear-gradient(135deg, rgba(74, 222, 128, .16), rgba(20, 184, 166, .12));
 }
 body[data-color="orange"] {
-  --hero-art: url("../img/theme-anime-banner-orange.svg");
   --accent: #fb923c;
   --accent-rgb: 251, 146, 60;
   --accent-2: #f59e0b;
@@ -1336,7 +1291,6 @@ body[data-color="orange"] {
   --grad-soft: linear-gradient(135deg, rgba(251, 146, 60, .16), rgba(245, 158, 11, .12));
 }
 body[data-color="red"] {
-  --hero-art: url("../img/theme-anime-banner-red.svg");
   --accent: #f87171;
   --accent-rgb: 248, 113, 113;
   --accent-2: #fb7185;
@@ -1348,7 +1302,6 @@ body[data-color="red"] {
   --grad-soft: linear-gradient(135deg, rgba(248, 113, 113, .16), rgba(251, 113, 133, .12));
 }
 body[data-color="purple"] {
-  --hero-art: url("../img/theme-anime-banner-purple.svg");
   --accent: #a78bfa;
   --accent-rgb: 167, 139, 250;
   --accent-2: #c084fc;

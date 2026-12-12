@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
-{% from "macros/banner.html" import sakura_banner %}
+{% from "macros/hero_scene.html" import hero_scene %}
 
 {% block title %}Тарифы{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="page-hero">
+  {{ hero_scene() }}
   <div class="container">
     <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>Тарифы</span></div>
     <div class="page-hero-grid">
@@ -18,8 +19,6 @@
     </div>
   </div>
 </section>
-
-{{ sakura_banner('Один ключ — все серверы', 'Все серверы и протоколы в одной подписке', 'Выберите срок — остальное настроится автоматически после оплаты.', 'К тарифам', '#tariffs') }}
 
 <section class="section section-tight" id="tariffs">
   <div class="container">

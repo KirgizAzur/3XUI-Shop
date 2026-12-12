@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
-{% from "macros/banner.html" import sakura_banner %}
+{% from "macros/hero_scene.html" import hero_scene %}
 
 {% block title %}{{ brand_name }}{% if settings.get('site_title') %} — {{ settings.get('site_title') }}{% endif %}{% endblock %}
 
 {% block content %}
 <section class="hero">
+  {{ hero_scene() }}
   <div class="container hero-grid">
     <div class="hero-copy">
       <div class="eyebrow"><span class="eyebrow-dot"></span> Быстрый VPN · оплата на сайте</div>
@@ -70,8 +71,6 @@
     </div>
   </div>
 </section>
-
-{{ sakura_banner('VPN без границ', 'Интернет без ограничений — на всех устройствах', 'Один ключ для телефона, компьютера и планшета. Подключение занимает пару минут.', 'Выбрать тариф', '#tariffs') }}
 
 <section class="section" id="tariffs">
   <div class="container">
