@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
 {% from "macros/plans.html" import plan_card with context %}
+{% from "macros/banner.html" import moon_banner %}
 
 {% block title %}Тарифы{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
@@ -18,20 +19,7 @@
   </div>
 </section>
 
-<section class="section section-tight anime-banner-section">
-  <div class="container">
-    <div class="anime-banner">
-      <div class="anime-banner-copy">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> Один ключ — все серверы</div>
-        <h2>Все серверы и протоколы в одной подписке</h2>
-        <p>Выберите срок — остальное настроится автоматически после оплаты.</p>
-        <div class="anime-banner-actions">
-          <a class="btn btn-primary" href="#tariffs">К тарифам {{ icon('arrow-right', 15) }}</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
+{{ moon_banner('Один ключ — все серверы', 'Все серверы и протоколы в одной подписке', 'Выберите срок — остальное настроится автоматически после оплаты.', 'К тарифам', '#tariffs') }}
 
 <section class="section section-tight" id="tariffs">
   <div class="container">
