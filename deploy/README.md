@@ -7,9 +7,8 @@
 
 - `src/shopweb/` — весь код сайта, админки, Telegram-бота, Mini App и фоновой очистки;
 - `tests/` — тесты;
-- `Dockerfile`, `docker-compose.yml`, `install.sh`;
+- `Dockerfile`, `docker-compose.yml`, `docker-compose.portainer.yml`, `install.sh`;
 - `deploy/` — шаблоны серверной инфраструктуры:
-  - `docker-compose.portainer.yml` — сеть `shared` и SMTP host-gateway;
   - `shop_smtp_proxy.py` — TCP-релей к Gmail SMTP;
   - `shop-smtp-proxy.service` — systemd-сервис релея;
   - `nginx-lk.kirgizazur.ru.conf` — пример конфигурации Nginx для домена магазина.
