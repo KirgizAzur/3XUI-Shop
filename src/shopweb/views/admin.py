@@ -733,6 +733,52 @@ def key_expiry(key_id: int):
     return redirect(url_for("admin.keys"))
 
 
+@bp.post("/keys/<int:key_id>/traffic")
+def key_traffic(key_id: int):
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    raw = (request.form.get("traffic") or "").strip().lower().replace(" ", "")
+    try:
+        if raw in {"0", "0gb", "0tb"}:
+            limit = 0
+        elif raw.endswith("tb"):
+            limit = int(raw[:-2]) * 1024
+        elif raw.endswith("gb"):
+            limit = int(raw[:-2])
+        elif raw.isdigit():
+            limit = int(raw)
+        else:
+            raise ValueError
+        if limit < 0 or limit > 1024 * 1024:
+            raise ValueError
+    except ValueError:
+        flash("Укажите трафик: 1gb, 1tb или 0 (бесконечно)", "danger")
+        return redirect(url_for("admin.keys"))
+    db.update_key(key_id, traffic_limit_gb=limit)
+    host = db.get_host(int(key["host_id"]))
+    expiry = datetime.fromisoformat(str(key["expiry_at"]).replace("Z", "+00:00"))
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    try:
+        xui.upsert_client(
+            host,
+            email=key["email"],
+            expiry_ms=int(expiry.timestamp() * 1000),
+            client_uuid=key.get("client_uuid") or "",
+            sub_token=key.get("sub_token") or "",
+            device_limit=int(key.get("device_limit") or 0),
+            traffic_limit_gb=limit,
+        )
+        flash(
+            "Трафик обновлён: без ограничений" if limit == 0 else f"Трафик обновлён: {limit} ГБ",
+            "success",
+        )
+    except xui.PanelError as exc:
+        flash(f"В базе трафик изменён, но панель вернула ошибку: {exc}", "warning")
+    return redirect(url_for("admin.keys"))
+
+
 @bp.post("/keys/<int:key_id>/sync")
 def key_sync(key_id: int):
     key = db.get_key(key_id)

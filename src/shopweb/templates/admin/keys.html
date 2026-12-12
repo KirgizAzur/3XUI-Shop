@@ -40,7 +40,11 @@
                       <input class="input input-xs" type="text" name="duration" placeholder="30h / 5d / 1m / 1g / 0" required>
                       <button class="btn btn-soft btn-xs" type="submit">Задать срок</button>
                     </form>
-                    <span class="field-hint">h — часы, d — дни, m — месяцы, g — годы, 0 — бессрочно</span>
+                    <form method="post" action="{{ url_for('admin.key_traffic', key_id=key.id) }}" class="inline-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input class="input input-xs" type="text" name="traffic" placeholder="1gb / 1tb / 0" required>
+                      <button class="btn btn-soft btn-xs" type="submit">Задать трафик</button>
+                    </form>
                     <form method="post" action="{{ url_for('admin.key_sync', key_id=key.id) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <button class="btn btn-soft btn-xs" type="submit">{{ icon('refresh', 12) }} Синхронизировать</button>
