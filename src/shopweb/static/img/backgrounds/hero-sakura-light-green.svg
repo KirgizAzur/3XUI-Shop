@@ -7,7 +7,7 @@
       <stop offset="0" stop-color="#89eaac" stop-opacity=".5"/><stop offset="1" stop-color="#89eaac" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="fuji" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d0f1ed"/><stop offset="1" stop-color="#edfcf2"/>
+      <stop offset="0" stop-color="#a1e3db"/><stop offset="1" stop-color="#def9e8"/>
     </linearGradient>
     <linearGradient id="shade" x1="0" x2="1">
       <stop offset="0" stop-color="#ffffff" stop-opacity=".92"/>
@@ -26,9 +26,9 @@
   <path d="M0 460 C260 410 490 490 750 430 C1010 370 1230 440 1600 390" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="3" opacity=".34"/>
   <path d="M1100 280 C1210 250 1320 292 1430 260 C1510 238 1560 250 1600 245" fill="none" stroke="rgba(255,255,255,.82)" stroke-width="1" opacity=".3"/>
   <path d="M600 900 L960 600 L1060 690 L1180 520 L1300 300 L1382 470 L1450 700 L1600 900 Z" fill="url(#fuji)"/>
-  <path d="M1180 520 L1220 482 L1248 502 L1270 456 L1300 300 L1326 380 L1348 356 L1366 422 L1382 470 L1342 458 L1318 438 L1288 468 L1252 452 L1212 500 Z" fill="rgba(255,255,255,.97)" opacity=".7"/>
-  <path d="M0 900 C200 735 450 760 650 900 Z" fill="#e9fbf0" opacity=".92"/>
-  <path d="M1210 900 C1360 755 1500 770 1600 830 L1600 900 Z" fill="#e9fbf0" opacity=".95"/>
+  <path d="M1180 520 L1220 482 L1248 502 L1270 456 L1300 300 L1326 380 L1348 356 L1366 422 L1382 470 L1342 458 L1318 438 L1288 468 L1252 452 L1212 500 Z" fill="rgba(255,255,255,.98)" opacity=".7"/>
+  <path d="M0 900 C200 735 450 760 650 900 Z" fill="#def9e8" opacity=".92"/>
+  <path d="M1210 900 C1360 755 1500 770 1600 830 L1600 900 Z" fill="#def9e8" opacity=".95"/>
   <g class="branch">
     <path d="M1600 900 C1510 730 1495 590 1538 440 C1555 380 1580 320 1600 280" fill="none" stroke="#0e746b" stroke-width="32" stroke-linecap="round"/>
     <path d="M1560 430 C1430 350 1280 340 1140 390 C1030 430 940 480 870 530" fill="none" stroke="#119184" stroke-width="12" stroke-linecap="round"/>
