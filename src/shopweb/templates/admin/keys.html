@@ -45,10 +45,6 @@
                       <input class="input input-xs" type="text" name="traffic" placeholder="1gb / 1tb / 0" required>
                       <button class="btn btn-soft btn-xs" type="submit">Задать трафик</button>
                     </form>
-                    <form method="post" action="{{ url_for('admin.key_sync', key_id=key.id) }}">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button class="btn btn-soft btn-xs" type="submit">{{ icon('refresh', 12) }} Синхронизировать</button>
-                    </form>
                     <a class="btn btn-ghost btn-xs" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 12) }} Открыть</a>
                     <form method="post" action="{{ url_for('admin.key_delete', key_id=key.id) }}" data-confirm="Удалить подписку и клиента в панели?" data-confirm-action="Удалить" class="danger-inline">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

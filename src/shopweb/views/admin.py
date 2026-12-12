@@ -779,23 +779,6 @@ def key_traffic(key_id: int):
     return redirect(url_for("admin.keys"))
 
 
-@bp.post("/keys/<int:key_id>/sync")
-def key_sync(key_id: int):
-    key = db.get_key(key_id)
-    if not key:
-        abort(404)
-    host = db.get_host(int(key["host_id"]))
-    client = xui.get_client(host, key["email"])
-    if not client:
-        flash("Клиент не найден в панели", "warning")
-    else:
-        expiry = xui.expiry_from_client(client)
-        if expiry:
-            db.update_key(key_id, expiry_at=expiry)
-        flash("Данные синхронизированы с панелью", "success")
-    return redirect(url_for("admin.keys"))
-
-
 @bp.post("/keys/<int:key_id>/delete")
 def key_delete(key_id: int):
     key = db.get_key(key_id)
