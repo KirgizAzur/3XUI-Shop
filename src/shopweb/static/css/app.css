@@ -483,8 +483,8 @@ body[data-theme="light"] .logo-picker .btn-danger { color: #be123c; }
 .page-hero-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 20px; }
 .page-hero h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 12px; }
 .page-hero p { color: var(--muted); max-width: 620px; }
+body { --hero-bg: url("../img/backgrounds/hero-sakura-dark-purple.svg"); }
 .hero, .page-hero {
-  --hero-bg: url("../img/backgrounds/hero-sakura-dark-purple.svg");
   background-color: var(--bg);
   background-image: var(--hero-bg);
   background-size: cover;
