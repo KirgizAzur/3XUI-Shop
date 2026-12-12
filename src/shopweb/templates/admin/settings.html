@@ -255,7 +255,7 @@
             <div class="connect-device-editor-body">
               <label class="field">
                 <span>Название устройства</span>
-                <input class="input" type="text" name="connect_device_{{ device_index }}_name" value="{{ device.name }}" maxlength="40" placeholder="{{ ['Android', 'iPhone / iPad', 'Windows', 'macOS'][loop.index0] }}">
+                <input class="input" type="text" name="connect_device_{{ device_index }}_name" value="{{ device.name }}" maxlength="40" placeholder="Название устройства">
               </label>
               <div class="connect-app-editor-list">
                 {% for app in device.apps %}

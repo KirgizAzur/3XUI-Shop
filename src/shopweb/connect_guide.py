@@ -5,8 +5,15 @@ from __future__ import annotations
 import json
 from urllib.parse import urlsplit
 
-DEVICE_DEFAULTS = ("Android", "iPhone / iPad", "Windows", "macOS")
-MAX_DEVICES = 4
+DEVICE_DEFAULTS = (
+    "Android",
+    "iPhone / iPad",
+    "Windows",
+    "macOS",
+    "Android TV",
+    "Apple TV",
+)
+MAX_DEVICES = len(DEVICE_DEFAULTS)
 MAX_APPS = 4
 MAX_NAME_LENGTH = 80
 MAX_DEVICE_NAME_LENGTH = 40
@@ -90,7 +97,7 @@ def public_devices(raw: str) -> list[dict]:
 
 
 def devices_from_form(form) -> tuple[list[dict], list[str]]:
-    """Разбирает поля админки: 4 устройства × 4 приложения."""
+    """Разбирает поля админки: 6 устройств × 4 приложения."""
     devices: list[dict] = []
     warnings: list[str] = []
     for index in range(1, MAX_DEVICES + 1):

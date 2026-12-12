@@ -65,6 +65,7 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert 'name="connect_device_1_app_1_name"' in admin_html
     assert 'name="connect_device_1_app_1_instruction"' in admin_html
     assert 'name="connect_device_2_app_1_url"' in admin_html
+    assert 'name="connect_device_6_name"' in admin_html
     assert 'value="Happ Desktop"' in admin_html
 
 
