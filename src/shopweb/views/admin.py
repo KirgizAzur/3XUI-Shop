@@ -437,12 +437,54 @@ def host_update(host_id: int):
     }
     if api_token:
         fields["api_token"] = api_token
+    old_inbound_ids = set(db.parse_inbound_ids(host.get("inbound_ids")))
+    new_inbound_ids = set(db.parse_inbound_ids(inbound_ids))
     try:
         db.update_host(host_id, **fields)
     except sqlite3.IntegrityError:
         flash("Сервер с таким названием уже существует", "danger")
         return redirect(url_for("admin.host_edit", host_id=host_id))
     flash("Настройки сервера сохранены", "success")
+    if old_inbound_ids != new_inbound_ids:
+        updated_host = db.get_host(host_id)
+        stale_inbounds = sorted(old_inbound_ids - new_inbound_ids)
+        keys = db.keys_for_host(host_id)
+        moved = 0
+        errors = 0
+        for key in keys:
+            try:
+                result = xui.upsert_client(
+                    updated_host,
+                    email=key.get("email") or "",
+                    expiry_ms=xui.ms_from_iso(str(key["expiry_at"])),
+                    client_uuid=key.get("client_uuid") or "",
+                    sub_token=key.get("sub_token") or "",
+                    device_limit=int(key.get("device_limit") or 0),
+                    traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
+                )
+                if stale_inbounds:
+                    xui.remove_client_from_inbounds(
+                        updated_host,
+                        stale_inbounds,
+                        result.get("uuid") or key.get("client_uuid") or "",
+                        key.get("email") or "",
+                    )
+                moved += 1
+            except Exception:
+                errors += 1
+                logger.exception(
+                    "Не удалось перенести клиента %s в актуальные inbound'ы",
+                    key.get("email"),
+                )
+        if moved or errors:
+            message = (
+                f"Клиенты обновлены под актуальные inbound'ы: {moved}"
+            )
+            if errors:
+                message += f", ошибок: {errors}"
+                flash(message, "warning")
+            else:
+                flash(message, "success")
     return redirect(url_for("admin.host_edit", host_id=host_id))
 
 

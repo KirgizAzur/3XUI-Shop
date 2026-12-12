@@ -366,6 +366,40 @@ def delete_client(host: dict[str, Any], email: str, client_uuid: str = "") -> bo
     return False
 
 
+def remove_client_from_inbounds(
+    host: dict[str, Any],
+    inbound_ids: list[int],
+    client_uuid: str,
+    email: str = "",
+) -> int:
+    """Удаляет клиента из указанных inbound'ов, не удаляя его глобально."""
+    uuid_value = (client_uuid or "").strip()
+    if not uuid_value and email:
+        client = get_client(host, email)
+        uuid_value = str((client or {}).get("uuid") or "")
+    if not uuid_value:
+        return 0
+    removed = 0
+    for inbound_id in inbound_ids:
+        try:
+            resp = _request(
+                host,
+                "POST",
+                f"/inbounds/{int(inbound_id)}/delClient/{requests.utils.quote(uuid_value, safe='')}",
+            )
+            if resp.status_code in (200, 201):
+                try:
+                    data = resp.json()
+                except ValueError:
+                    removed += 1
+                    continue
+                if data.get("success") is not False:
+                    removed += 1
+        except PanelError:
+            continue
+    return removed
+
+
 def expiry_from_client(client: dict[str, Any]) -> str | None:
     raw = client.get("expiryTime")
     try:

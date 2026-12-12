@@ -55,7 +55,7 @@
       <label class="field">
         <span>ID inbound'ов</span>
         <input class="input" type="text" name="inbound_ids" value="{{ host.get('inbound_ids', '') if host else '' }}" required placeholder="1, 2, 5">
-        <span class="field-hint">Через запятую. Клиент будет создан сразу во всех указанных inbound'ах.</span>
+        <span class="field-hint">Через запятую. При изменении списка существующие клиенты будут перенесены в актуальные inbound'ы.</span>
       </label>
       <label class="field">
         <span>flow (для VLESS Reality)</span>
