@@ -144,6 +144,16 @@
   </div>
 </footer>
 
+<dialog class="confirm-dialog guide-dialog" data-guide-dialog>
+  <div class="confirm-dialog-card">
+    <div class="guide-dialog-head">
+      <h3 data-guide-title>Инструкция</h3>
+      <button class="guide-dialog-close" type="button" data-guide-close aria-label="Закрыть">{{ icon('x', 16) }}</button>
+    </div>
+    <div class="guide-dialog-body" data-guide-body></div>
+  </div>
+</dialog>
+
 <script src="{{ url_for('static', filename='js/app.js', v=asset_version) }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>

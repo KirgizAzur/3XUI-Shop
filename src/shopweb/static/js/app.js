@@ -737,6 +737,49 @@
     });
   }
 
+  let guideDialogBound = false;
+
+  function initGuideHelp() {
+    const dialog = $("[data-guide-dialog]");
+    if (!dialog || guideDialogBound) return;
+    guideDialogBound = true;
+    const title = $("[data-guide-title]", dialog);
+    const body = $("[data-guide-body]", dialog);
+    const closeButton = $("[data-guide-close]", dialog);
+    if (!title || !body) return;
+
+    const close = () => {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    };
+    const open = (name, text) => {
+      title.textContent = name || "Инструкция";
+      body.textContent = text;
+      if (typeof dialog.showModal === "function") {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "");
+      }
+    };
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-guide-help]");
+      if (!trigger) return;
+      event.preventDefault();
+      const card = trigger.closest(".connect-app");
+      const textNode = card && $("[data-guide-text]", card);
+      const nameNode = card && $(".connect-app-head strong", card);
+      const text = textNode ? (textNode.textContent || "").trim() : "";
+      if (!text) return;
+      open(nameNode ? (nameNode.textContent || "").trim() : "Инструкция", text);
+    });
+
+    if (closeButton) closeButton.addEventListener("click", close);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) close();
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -746,6 +789,7 @@
     initLogoPicker();
     initAdminSidebar();
     initAccountDelete();
+    initGuideHelp();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();

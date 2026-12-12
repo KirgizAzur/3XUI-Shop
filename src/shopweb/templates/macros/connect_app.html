@@ -1,0 +1,22 @@
+{% from "macros/icons.html" import icon %}
+
+{% macro connect_app(app) %}
+<div class="connect-app">
+  <div class="connect-app-head">
+    <strong>{{ app.name }}</strong>
+    <div class="connect-app-actions">
+      {% if app.instruction %}
+        <button class="connect-help-btn" type="button" data-guide-help aria-label="Инструкция для {{ app.name }}" title="Инструкция">?</button>
+      {% endif %}
+      {% if app.url %}
+        <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
+      {% elif not app.instruction %}
+        <span class="field-hint">Ссылка не указана</span>
+      {% endif %}
+    </div>
+  </div>
+  {% if app.instruction %}
+    <div class="connect-app-instruction" data-guide-text hidden>{{ app.instruction }}</div>
+  {% endif %}
+</div>
+{% endmacro %}

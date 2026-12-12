@@ -55,6 +55,8 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert "v2rayTun" in public
     assert "Откройте Happ и добавьте ссылку подписки." in public
     assert "Вставьте ссылку и нажмите «Подключиться»." in public
+    assert "data-guide-help" in public
+    assert "data-guide-text hidden" in public
     assert "Windows" in public
     assert 'href="https://example.com/happ"' in public
     assert "Скачать" in public
@@ -123,3 +125,5 @@ def test_subscription_page_uses_configured_connect_guide(app, client, host_with_
     assert "TestVPN" in page
     assert "Установите TestVPN и вставьте ссылку." in page
     assert 'href="https://example.com/testvpn"' in page
+    assert "data-guide-help" in page
+    assert "data-guide-text hidden" in page

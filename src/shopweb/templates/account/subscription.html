@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros/icons.html" import icon, flags %}
+{% from "macros/connect_app.html" import connect_app %}
 
 {% block title %}Подписка {{ key.host_name }}{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
@@ -71,15 +72,7 @@
                   <h4>{{ device.name }}</h4>
                   <div class="connect-app-list">
                     {% for app in device.apps %}
-                      <div class="connect-app">
-                        <div class="connect-app-head">
-                          <strong>{{ app.name }}</strong>
-                          {% if app.url %}
-                            <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
-                          {% endif %}
-                        </div>
-                        {% if app.instruction %}<div class="connect-app-instruction">{{ app.instruction }}</div>{% endif %}
-                      </div>
+                      {{ connect_app(app) }}
                     {% endfor %}
                   </div>
                 </div>
