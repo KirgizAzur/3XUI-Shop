@@ -483,6 +483,21 @@ body[data-theme="light"] .logo-picker .btn-danger { color: #be123c; }
 .page-hero-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-top: 20px; }
 .page-hero h1 { font-size: clamp(30px, 4vw, 48px); margin-bottom: 12px; }
 .page-hero p { color: var(--muted); max-width: 620px; }
+.anime-banner-section { padding: 22px 0 8px; }
+.anime-banner { position: relative; min-height: 220px; display: flex; align-items: center; overflow: hidden; border: 1px solid rgba(255, 255, 255, .09); border-radius: var(--radius); color: #fff; background: linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .94) 42%, rgba(8, 9, 12, .2) 100%), url("../img/anime-banner.webp") right center / auto 100% no-repeat, #0b0a0e; box-shadow: 0 24px 60px -38px rgba(0, 0, 0, .9); }
+.anime-banner::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 34%, rgba(0, 0, 0, .2)); }
+.anime-banner-copy { position: relative; z-index: 1; max-width: 520px; padding: 30px 34px; }
+.anime-banner-copy h2 { font-size: clamp(22px, 2.5vw, 31px); line-height: 1.1; letter-spacing: -.03em; margin: 10px 0 9px; }
+.anime-banner-copy p { color: rgba(255, 255, 255, .67); font-size: 13px; line-height: 1.55; max-width: 430px; }
+.anime-banner-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.anime-banner .eyebrow { color: rgba(255, 255, 255, .72); }
+.anime-banner .eyebrow-dot { background: var(--accent-2); box-shadow: 0 0 12px var(--accent-2); }
+@media (max-width: 640px) {
+  .anime-banner-section { padding: 16px 0 4px; }
+  .anime-banner { min-height: 260px; background: linear-gradient(90deg, rgba(8, 9, 12, .98) 0%, rgba(8, 9, 12, .9) 58%, rgba(8, 9, 12, .4) 100%), url("../img/anime-banner.webp") right center / cover no-repeat, #0b0a0e; }
+  .anime-banner-copy { padding: 24px 22px; max-width: 100%; }
+  .anime-banner-copy p { max-width: 92%; }
+}
 .page-hero-points { display: flex; flex-direction: column; gap: 8px; flex: none; }
 .page-hero-points span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); }
 .page-hero-points .icon { color: var(--success); }
