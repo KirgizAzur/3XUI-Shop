@@ -239,10 +239,9 @@
 
     <div class="form-section">
       <div class="panel-head"><h3>{{ icon('download', 18) }} Как подключиться</h3></div>
-      <p class="field-hint">Этот блок показывается на странице «Как подключиться». До 4 устройств, в каждом — до 4 приложений со ссылкой и своей инструкцией.</p>
       <label class="field">
         <span>Общая инструкция (необязательно)</span>
-        <textarea class="input textarea" name="connect_intro" rows="4" maxlength="5000" placeholder="Например: после оплаты скопируйте ссылку из личного кабинета.">{{ settings.get('connect_intro') }}</textarea>
+        <textarea class="input textarea" name="connect_intro" rows="4" maxlength="5000" placeholder="Например: после оплаты скопируйте ссылку из личного кабинета.">{{ settings.get('connect_intro') or '' }}</textarea>
         <span class="field-hint">Показывается над приложениями. Если у каждого приложения есть своя инструкция, это поле можно оставить пустым.</span>
       </label>
       <div class="connect-editor">
