@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+{% from "macros/hero_petals.html" import hero_petals %}
+
+{% block title %}Как подключиться{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  {{ hero_petals() }}
+  <div class="container">
+    <div class="breadcrumbs"><a href="{{ url_for('public.index') }}">Главная</a> {{ icon('chevron-left', 12) }} <span>Как подключиться</span></div>
+    <div class="page-hero-grid">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Подключение</div>
+        <h1>Как подключиться</h1>
+        <p>Выберите своё устройство, установите приложение по ссылке и следуйте инструкции ниже. Один ключ работает на всех устройствах.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="connect-layout">
+      <div class="panel connect-instruction-panel">
+        <div class="panel-head"><h3>{{ icon('manual', 18) }} Инструкция</h3></div>
+        {% if intro %}
+          <div class="connect-instructions">{{ intro }}</div>
+        {% else %}
+          <div class="connect-instructions">После оплаты откройте личный кабинет, скопируйте ссылку подписки и добавьте её в приложение. Выберите приложение для своего устройства ниже.</div>
+        {% endif %}
+      </div>
+
+      {% if devices %}
+        <div class="device-grid">
+          {% for device in devices %}
+            <div class="panel device-card">
+              <div class="panel-head"><h3>{{ icon('download', 18) }} {{ device.name }}</h3></div>
+              <div class="connect-app-list">
+                {% for app in device.apps %}
+                  <div class="connect-app">
+                    <strong>{{ app.name }}</strong>
+                    {% if app.url %}
+                      <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
+                    {% else %}
+                      <span class="field-hint">Ссылка не указана</span>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel empty-state">
+          {{ icon('download', 28) }}
+          <h3>Приложения скоро появятся</h3>
+          <p>Ссылки на приложения и инструкцию можно уточнить в поддержке.</p>
+          <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 15) }}</a>
+        </div>
+      {% endif %}
+
+      <div class="connect-footer-cta">
+        <div>
+          <strong>Ещё нет подписки?</strong>
+          <span>Выберите тариф — ключ выдаётся сразу после оплаты.</span>
+        </div>
+        <a class="btn btn-primary" href="{{ url_for('public.tariffs') }}">Выбрать тариф {{ icon('arrow-right', 15) }}</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

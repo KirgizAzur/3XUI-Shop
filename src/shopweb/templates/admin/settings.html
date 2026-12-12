@@ -236,6 +236,48 @@
       <label class="field"><span>Условия использования</span><textarea class="input textarea" name="terms_text" rows="14">{{ settings.get('terms_text') }}</textarea></label>
       <label class="field"><span>Политика конфиденциальности</span><textarea class="input textarea" name="privacy_text" rows="14">{{ settings.get('privacy_text') }}</textarea></label>
     </div>
+
+    <div class="form-section">
+      <div class="panel-head"><h3>{{ icon('download', 18) }} Как подключиться</h3></div>
+      <p class="field-hint">Этот блок показывается на странице «Как подключиться». До 4 устройств, в каждом — до 4 приложений со ссылкой на скачивание.</p>
+      <label class="field">
+        <span>Инструкция</span>
+        <textarea class="input textarea" name="connect_intro" rows="6" maxlength="5000" placeholder="Например:&#10;1. Оформите подписку и скопируйте ссылку из личного кабинета.&#10;2. Установите приложение на устройство.&#10;3. Вставьте ссылку и нажмите «Подключиться».">{{ settings.get('connect_intro') }}</textarea>
+      </label>
+      <div class="connect-editor">
+        {% for device in connect_devices %}
+          {% set device_index = loop.index %}
+          <details class="connect-device-editor" {% if loop.first or device.apps | selectattr('name') | list %}open{% endif %}>
+            <summary>
+              <span class="connect-device-editor-title">Устройство {{ device_index }} — {{ device.name }}</span>
+              {{ icon('chevron-down', 16) }}
+            </summary>
+            <div class="connect-device-editor-body">
+              <label class="field">
+                <span>Название устройства</span>
+                <input class="input" type="text" name="connect_device_{{ device_index }}_name" value="{{ device.name }}" maxlength="40" placeholder="{{ ['Android', 'iPhone / iPad', 'Windows', 'macOS'][loop.index0] }}">
+              </label>
+              <div class="connect-app-editor-list">
+                {% for app in device.apps %}
+                  <div class="connect-app-editor">
+                    <span class="connect-app-editor-num">{{ loop.index }}</span>
+                    <label class="field">
+                      <span>Приложение</span>
+                      <input class="input" type="text" name="connect_device_{{ device_index }}_app_{{ loop.index }}_name" value="{{ app.name }}" maxlength="80" placeholder="Название приложения">
+                    </label>
+                    <label class="field">
+                      <span>Ссылка на скачивание</span>
+                      <input class="input" type="url" name="connect_device_{{ device_index }}_app_{{ loop.index }}_url" value="{{ app.url }}" maxlength="500" placeholder="https://...">
+                    </label>
+                  </div>
+                {% endfor %}
+              </div>
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    </div>
+
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
   </form>
 {% else %}

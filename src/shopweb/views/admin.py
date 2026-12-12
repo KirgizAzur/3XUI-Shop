@@ -25,7 +25,7 @@ from flask import (
     url_for,
 )
 
-from .. import auth, db, media, payments, provisioning, telegram_bot, xui
+from .. import auth, connect_guide, db, media, payments, provisioning, telegram_bot, xui
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
@@ -57,7 +57,7 @@ PAYMENT_KEYS = [
     "cryptobot_token", "heleket_enabled", "heleket_merchant_id", "heleket_api_key",
     "platega_enabled", "platega_merchant_id", "platega_api_key", "usdt_rub_rate",
 ]
-CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text"]
+CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text", "connect_intro"]
 REFERRAL_KEYS = ["referrals_enabled", "referral_percent"]
 SECRET_KEYS = {
     "yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key",
@@ -1015,6 +1015,11 @@ def settings():
                     values["usdt_rub_rate"] = f"{rate:g}" if math.isfinite(rate) and rate > 0 else ""
                 except ValueError:
                     values["usdt_rub_rate"] = ""
+        if tab == "content":
+            devices, warnings = connect_guide.devices_from_form(request.form)
+            values["connect_devices"] = connect_guide.dump_devices(devices)
+            for warning in warnings:
+                flash(warning, "warning")
         db.set_settings(values)
         if tab == "telegram":
             telegram_bot.ensure_webhook_async()
@@ -1037,6 +1042,9 @@ def settings():
         "admin/settings.html", tab=tab, nav=_admin_nav(), active="admin.settings",
         payment_methods=payments.available_methods(db.get_settings(), {"balance": 100}),
         admin_users=admin_users,
+        connect_devices=connect_guide.load_devices(
+            db.get_setting("connect_devices"), pad_apps=True
+        ),
     )
 
 

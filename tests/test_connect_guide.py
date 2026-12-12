@@ -1,0 +1,78 @@
+from __future__ import annotations
+
+from conftest import register
+
+from shopweb import db
+
+
+def _make_admin(client, email="guideadmin@test.local"):
+    register(client, email)
+    user = db.get_user_by_email(email)
+    assert user is not None
+    db.update_user(int(user["id"]), is_admin=1)
+    return user
+
+
+def test_connect_page_available_without_apps(app, client):
+    _make_admin(client)
+    response = client.get("/connect")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "Как подключиться" in html
+    assert "Приложения скоро появятся" in html
+
+
+def test_admin_can_save_connect_guides_for_devices(app, client):
+    _make_admin(client)
+    response = client.post(
+        "/admin/settings?tab=content",
+        data={
+            "tab": "content",
+            "connect_intro": "1. Скопируйте ссылку.\n2. Добавьте её в приложение.",
+            "connect_device_1_name": "Android",
+            "connect_device_1_app_1_name": "Happ",
+            "connect_device_1_app_1_url": "https://example.com/happ",
+            "connect_device_1_app_2_name": "v2rayTun",
+            "connect_device_1_app_2_url": "https://example.com/v2raytun",
+            "connect_device_2_name": "Windows",
+            "connect_device_2_app_1_name": "Happ Desktop",
+            "connect_device_2_app_1_url": "https://example.com/happ-windows",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert db.get_setting("connect_intro").startswith("1. Скопируйте")
+    assert "example.com/happ" in db.get_setting("connect_devices")
+
+    public = client.get("/connect").get_data(as_text=True)
+    assert "Android" in public
+    assert "Happ" in public
+    assert "v2rayTun" in public
+    assert "Windows" in public
+    assert 'href="https://example.com/happ"' in public
+    assert "Скачать" in public
+
+    admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
+    assert 'name="connect_device_1_app_1_name"' in admin_html
+    assert 'name="connect_device_2_app_1_url"' in admin_html
+    assert 'value="Happ Desktop"' in admin_html
+
+
+def test_invalid_connect_url_is_not_saved(app, client):
+    _make_admin(client, "guideadmin2@test.local")
+    client.post(
+        "/admin/settings?tab=content",
+        data={
+            "tab": "content",
+            "connect_intro": "Инструкция",
+            "connect_device_1_name": "Android",
+            "connect_device_1_app_1_name": "Bad link",
+            "connect_device_1_app_1_url": "javascript:alert(1)",
+        },
+        follow_redirects=True,
+    )
+    stored = db.get_setting("connect_devices")
+    assert "javascript:" not in stored
+    public = client.get("/connect").get_data(as_text=True)
+    assert "javascript:" not in public
+    assert "Bad link" in public

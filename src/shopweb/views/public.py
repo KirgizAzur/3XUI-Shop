@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, redirect, render_template, request, send_from_directory, url_for
 
-from .. import config, db
+from .. import config, connect_guide, db
 from ..auth import current_user
 from ..durations import duration_to_months
 from ..utils import plan_discount_percent
@@ -59,6 +59,16 @@ def tariffs():
         "tariffs.html",
         selected_host=selected_host,
         **data,
+    )
+
+
+@bp.get("/connect")
+def connect():
+    settings = db.get_settings()
+    return render_template(
+        "connect.html",
+        intro=(settings.get("connect_intro") or "").strip(),
+        devices=connect_guide.public_devices(settings.get("connect_devices") or ""),
     )
 
 
