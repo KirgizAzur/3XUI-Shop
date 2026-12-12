@@ -501,7 +501,7 @@ body { --hero-bg: url("../img/backgrounds/hero-sakura-dark-purple.svg"); }
   pointer-events: none;
 }
 .hero .container, .page-hero .container { position: relative; z-index: 1; }
-.page-hero { overflow: hidden; position: relative; }
+.page-hero { overflow: hidden; position: relative; background-position: center 46%; }
 .sakura-petal {
   transform-box: fill-box;
   transform-origin: center;
