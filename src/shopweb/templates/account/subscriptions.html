@@ -33,6 +33,20 @@
                 <i></i> {{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}
               </span>
             </div>
+            <div class="key-identity">
+              <div class="key-identity-copy">
+                <strong>{{ key.title or key.plan_name or 'VPN-подписка' }}</strong>
+                <span>{% if key.title and key.plan_name %}Тариф: {{ key.plan_name }} · {% endif %}Ключ: {{ key|key_code }}</span>
+              </div>
+              <details class="key-rename">
+                <summary title="Переименовать ключ" aria-label="Переименовать ключ">{{ icon('edit', 14) }}</summary>
+                <form method="post" action="{{ url_for('account.subscription_rename', key_id=key.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input class="input" type="text" name="title" value="{{ key.title or '' }}" maxlength="40" placeholder="Своё название">
+                  <button class="btn btn-primary btn-sm" type="submit">ОК</button>
+                </form>
+              </details>
+            </div>
             <div class="key-progress-labels">
               <span>Срок <b>{{ key.time_left }}</b></span>
               <span>Трафик <b>{% if key.traffic_limit_gb %}{{ '%.0f'|format(key.traffic_percent or 0) }}%{% else %}—{% endif %}</b></span>

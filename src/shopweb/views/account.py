@@ -334,6 +334,17 @@ def subscription_auto_renew(key_id: int):
     return redirect(url_for("account.subscription", key_id=key_id))
 
 
+@bp.post("/subscriptions/<int:key_id>/rename")
+@login_required
+def subscription_rename(key_id: int):
+    user = auth.current_user()
+    _owned_key(key_id, user)
+    title = " ".join((request.form.get("title") or "").split())[:40]
+    db.update_key(key_id, title=title or None)
+    flash("Название ключа сохранено" if title else "Название ключа сброшено", "success")
+    return redirect(url_for("account.subscriptions"))
+
+
 @bp.post("/subscriptions/<int:key_id>/clear-ips")
 @login_required
 def subscription_clear_ips(key_id: int):

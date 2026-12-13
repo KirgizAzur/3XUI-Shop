@@ -244,6 +244,7 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     created_at  TEXT NOT NULL,
     updated_at  TEXT NOT NULL,
     comment     TEXT,
+    title       TEXT,
     device_limit INTEGER NOT NULL DEFAULT 0,
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     auto_renew INTEGER NOT NULL DEFAULT 0,
@@ -417,6 +418,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "title", "TEXT")
     _ensure_column(conn, "vpn_keys", "auto_renew", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "auto_renew_attempted_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
@@ -1351,7 +1353,7 @@ def create_key(
 def update_key(key_id: int, **fields: Any) -> bool:
     allowed = {
         "client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id",
-        "plan_id", "device_limit", "traffic_limit_gb", "pending_activation",
+        "plan_id", "title", "device_limit", "traffic_limit_gb", "pending_activation",
         "pending_months", "pending_duration_value", "pending_duration_unit",
         "started_at", "auto_renew", "auto_renew_attempted_at",
     }
@@ -1468,8 +1470,9 @@ def user_keys(user_id: int) -> list[dict[str, Any]]:
             conn.execute(
                 """
                 SELECT k.*, h.name AS host_name, h.server_label, h.flag,
-                       h.subscription_base
+                       h.subscription_base, p.name AS plan_name
                 FROM vpn_keys k JOIN hosts h ON h.id = k.host_id
+                LEFT JOIN plans p ON p.id = k.plan_id
                 WHERE k.user_id = ?
                 ORDER BY k.expiry_at DESC, k.id DESC
                 """,
