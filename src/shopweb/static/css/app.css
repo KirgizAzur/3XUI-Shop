@@ -1709,3 +1709,14 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 @media (max-width: 640px) {
   .brand-short-row { grid-template-columns: 1fr; max-width: none; }
 }
+
+.brand-fields-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
+.brand-side-fields { display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 1000px) {
+  .brand-fields-row { grid-template-columns: 1fr 1fr; }
+  .brand-side-fields { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .brand-fields-row { grid-template-columns: 1fr; }
+  .brand-side-fields { grid-column: auto; grid-template-columns: 1fr; }
+}

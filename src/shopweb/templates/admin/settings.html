@@ -19,23 +19,23 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tab" value="general">
     <div class="panel-head"><h3>{{ icon('globe', 18) }} Бренд и сайт</h3></div>
-    <div class="form-grid-2 brand-short-row">
+    <div class="brand-fields-row">
       <label class="field"><span>Название бренда</span><input class="input" type="text" name="brand_name" value="{{ settings.get('brand_name') }}" maxlength="60"></label>
       <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80"></label>
+      <div class="brand-side-fields">
+        <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
+        <label class="field"><span>Часовой пояс</span>
+          <select class="input" name="timezone">
+            {% for tz in ['Europe/Moscow','Asia/Novosibirsk','Asia/Almaty','Asia/Tbilisi','Asia/Yerevan','Asia/Dubai','Europe/Berlin','Europe/Warsaw','UTC'] %}
+              <option value="{{ tz }}" {{ 'selected' if settings.get('timezone') == tz }}>{{ tz }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
       <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120"></label>
-    </div>
-    <div class="form-grid-2">
-      <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
-      <label class="field"><span>Часовой пояс</span>
-        <select class="input" name="timezone">
-          {% for tz in ['Europe/Moscow','Asia/Novosibirsk','Asia/Almaty','Asia/Tbilisi','Asia/Yerevan','Asia/Dubai','Europe/Berlin','Europe/Warsaw','UTC'] %}
-            <option value="{{ tz }}" {{ 'selected' if settings.get('timezone') == tz }}>{{ tz }}</option>
-          {% endfor %}
-        </select>
-      </label>
     </div>
     <div class="form-grid-2">
       <label class="field"><span>E-mail поддержки</span><input class="input" type="email" name="support_email" value="{{ settings.get('support_email') }}" placeholder="support@example.com"></label>
