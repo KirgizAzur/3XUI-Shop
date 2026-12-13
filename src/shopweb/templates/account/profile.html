@@ -42,7 +42,7 @@
           {% if user.has_password %}
             <label class="field">
               <span>Текущий пароль</span>
-              <div class="input-icon">{{ icon('lock', 17) }}<input type="password" name="current_password" required autocomplete="current-password"></div>
+              <div class="input-icon">{{ icon('lock', 17) }}<input type="password" name="current_password" required autocomplete="current-password"><button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button></div>
             </label>
           {% else %}
             <div class="callout callout-success">{{ icon('info', 18) }}<div><strong>Аккаунт создан через Telegram</strong><span>Задайте пароль, чтобы входить ещё и по логину.</span></div></div>
@@ -113,14 +113,6 @@
           </div>
         {% else %}
           <p class="muted">Вход через Telegram не настроен администратором.</p>
-        {% endif %}
-      </div>
-      <div class="card support-card">
-        <div class="card-head"><h3>{{ icon('chat', 18) }} Поддержка</h3></div>
-        <p class="muted">Вопрос по оплате, подключению или возврату? Напишите нам — ответим в личном кабинете.</p>
-        <a class="btn btn-soft" href="{{ url_for('account.support') }}">Открыть поддержку</a>
-        {% if settings.get('support_email') %}
-          <p class="field-hint">Или напишите на <a href="mailto:{{ settings.get('support_email') }}">{{ settings.get('support_email') }}</a></p>
         {% endif %}
       </div>
     </div>

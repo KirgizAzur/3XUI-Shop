@@ -92,11 +92,6 @@
               </div>
             </div>
           {% endif %}
-          {% if settings.get('support_telegram') %}
-            <a class="muted-link" href="{{ settings.get('support_telegram') }}" target="_blank" rel="noopener">Нужна помощь? Напишите нам {{ icon('external', 13) }}</a>
-          {% else %}
-            <a class="muted-link" href="{{ url_for('account.support') }}">Нужна помощь? Откройте обращение в поддержку</a>
-          {% endif %}
         </div>
       </div>
 
@@ -201,12 +196,6 @@
           {% else %}
             <p class="muted">Для этой подписки не найден тариф — автопродление недоступно.</p>
           {% endif %}
-        </div>
-
-        <div class="card tip-card">
-          {{ icon('zap', 20) }}
-          <h3>Совет</h3>
-          <p>Сохраните ссылку подписки в надёжном месте. По ней можно восстановить доступ на новом устройстве.</p>
         </div>
       </aside>
     </div>
