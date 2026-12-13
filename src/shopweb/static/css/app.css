@@ -1655,3 +1655,11 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 
 .balance-left { display: flex; flex-direction: column; gap: 20px; }
 .transfer-card .form-grid-2 { gap: 10px; }
+
+.balance-topup-card { display: flex; flex-direction: column; }
+.balance-topup-form { flex: 1; }
+.balance-topup-form .amount-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 8px; }
+.balance-topup-form .amount-chip { width: 100%; padding: 9px 6px; text-align: center; white-space: nowrap; }
+.balance-topup-form .pay-method-body { width: 100%; }
+.balance-topup-form .pay-text strong, .balance-topup-form .pay-text small { overflow-wrap: anywhere; }
+.balance-topup-form .topup-submit { margin-top: auto; }

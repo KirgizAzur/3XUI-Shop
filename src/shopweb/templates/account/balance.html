@@ -50,10 +50,10 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card balance-topup-card">
         <div class="card-head"><h3>{{ icon('plus', 18) }} Пополнить баланс</h3></div>
         {% if methods %}
-          <form method="post" action="{{ url_for('account.balance_topup') }}" class="form-stack" data-topup-form>
+          <form method="post" action="{{ url_for('account.balance_topup') }}" class="form-stack balance-topup-form" data-topup-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div>
               <span class="field-label">Сумма пополнения</span>
@@ -85,7 +85,7 @@
               </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg">Пополнить {{ icon('arrow-right', 16) }}</button>
+            <button type="submit" class="btn btn-primary btn-block btn-lg topup-submit">Пополнить {{ icon('arrow-right', 16) }}</button>
           </form>
         {% else %}
           <div class="callout callout-warning">{{ icon('alert', 18) }}<div><strong>Пополнение недоступно</strong><span>Администратор ещё не настроил платёжные методы.</span></div></div>
