@@ -1652,3 +1652,6 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 
 .connect-more-link { margin-top: 20px; }
 .connect-more-link .btn { gap: 7px; }
+
+.balance-left { display: flex; flex-direction: column; gap: 20px; }
+.transfer-card .form-grid-2 { gap: 10px; }

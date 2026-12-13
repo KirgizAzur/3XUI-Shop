@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 MIN_TOPUP = 1.0
 MAX_TOPUP = 100000.0
+MIN_TRANSFER = 1.0
+MAX_TRANSFER = 100000.0
 PAYMENT_WINDOW = timedelta(minutes=10)
 PAYMENT_TIMEOUT_ERROR = "Время оплаты истекло. Создайте новый заказ."
 
@@ -521,7 +523,50 @@ def balance():
         recent=db.user_transactions(int(user["id"]), 5),
         topup_min=MIN_TOPUP,
         topup_max=MAX_TOPUP,
+        transfer_min=MIN_TRANSFER,
+        transfer_max=MAX_TRANSFER,
     )
+
+
+@bp.post("/balance/transfer")
+@login_required
+def balance_transfer():
+    user = auth.current_user()
+    raw_recipient = (request.form.get("recipient") or "").strip()[:120]
+    if not raw_recipient:
+        flash("Укажите получателя перевода", "danger")
+        return redirect(url_for("account.balance"))
+    try:
+        amount = round(float((request.form.get("amount") or "0").replace(",", ".")), 2)
+    except ValueError:
+        amount = 0
+    if not math.isfinite(amount) or amount < MIN_TRANSFER or amount > MAX_TRANSFER:
+        flash(
+            f"Сумма перевода — от {fmt_money(MIN_TRANSFER)} до {fmt_money(MAX_TRANSFER)}",
+            "danger",
+        )
+        return redirect(url_for("account.balance"))
+    target = db.get_user_by_email(raw_recipient) or db.get_user_by_username(raw_recipient)
+    if not target:
+        flash("Пользователь с таким e-mail или логином не найден", "danger")
+        return redirect(url_for("account.balance"))
+    if int(target["id"]) == int(user["id"]):
+        flash("Нельзя перевести средства самому себе", "danger")
+        return redirect(url_for("account.balance"))
+    result = db.transfer_balance(
+        int(user["id"]),
+        int(target["id"]),
+        amount,
+        comment=(request.form.get("comment") or "").strip(),
+    )
+    if not result.get("ok"):
+        flash(result.get("error") or "Не удалось выполнить перевод", "danger")
+        return redirect(url_for("account.balance"))
+    target_label = target.get("username") or target.get("email") or "пользователю"
+    if target.get("username") and not target_label.startswith("@"):
+        target_label = "@" + target_label
+    flash(f"Переведено {fmt_money(amount)} пользователю {target_label}", "success")
+    return redirect(url_for("account.balance"))
 
 
 @bp.post("/balance/topup")

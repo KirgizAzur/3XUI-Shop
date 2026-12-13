@@ -745,6 +745,67 @@ def adjust_balance(user_id: int, delta: float) -> float | None:
         return new_balance
 
 
+def transfer_balance(
+    sender_id: int, recipient_id: int, amount: float, comment: str = ""
+) -> dict[str, Any]:
+    """Переводит средства между пользователями одной транзакцией."""
+    amount = round(float(amount), 2)
+    if sender_id == recipient_id:
+        return {"ok": False, "error": "Нельзя перевести средства самому себе"}
+    if not (amount > 0):
+        return {"ok": False, "error": "Сумма перевода должна быть больше нуля"}
+    comment = " ".join(str(comment or "").split())[:160]
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        sender = conn.execute(
+            "SELECT id, username, email, balance FROM users WHERE id = ?", (sender_id,)
+        ).fetchone()
+        recipient = conn.execute(
+            "SELECT id, username, email, balance FROM users WHERE id = ?", (recipient_id,)
+        ).fetchone()
+        if not sender:
+            return {"ok": False, "error": "Отправитель не найден"}
+        if not recipient:
+            return {"ok": False, "error": "Получатель не найден"}
+        sender_balance = round(float(sender["balance"]), 2)
+        if sender_balance + 0.0001 < amount:
+            return {"ok": False, "error": "На балансе недостаточно средств"}
+        recipient_balance = round(float(recipient["balance"]), 2)
+        new_sender_balance = round(sender_balance - amount, 2)
+        new_recipient_balance = round(recipient_balance + amount, 2)
+        conn.execute(
+            "UPDATE users SET balance = ? WHERE id = ?", (new_sender_balance, sender_id)
+        )
+        conn.execute(
+            "UPDATE users SET balance = ? WHERE id = ?", (new_recipient_balance, recipient_id)
+        )
+        sender_label = sender["username"] or sender["email"]
+        recipient_label = recipient["username"] or recipient["email"]
+        outgoing_meta = f"Получатель: {recipient_label}"
+        incoming_meta = f"Отправитель: {sender_label}"
+        if comment:
+            outgoing_meta += f" · {comment}"
+            incoming_meta += f" · {comment}"
+        token = secrets.token_hex(16)
+        now = utcnow()
+        conn.executemany(
+            """
+            INSERT INTO transactions
+                (payment_id, user_id, order_id, kind, amount, currency, method, status, meta, created_at)
+            VALUES (?, ?, NULL, ?, ?, 'RUB', 'balance', 'paid', ?, ?)
+            """,
+            (
+                (f"transfer:{token}:out", sender_id, "transfer_out", amount, outgoing_meta, now),
+                (f"transfer:{token}:in", recipient_id, "transfer_in", amount, incoming_meta, now),
+            ),
+        )
+    return {
+        "ok": True,
+        "sender_balance": new_sender_balance,
+        "recipient_balance": new_recipient_balance,
+    }
+
+
 def set_balance(user_id: int, value: float) -> bool:
     with connect() as conn:
         cur = conn.execute(

@@ -18,13 +18,41 @@
     {% include "account/_nav.html" %}
 
     <div class="balance-layout">
-      <div class="card balance-card">
-        <span class="balance-label">Доступный баланс</span>
-        <strong class="balance-value">{{ user.balance|money }}</strong>
-        <p>Средства не сгорают и работают как предоплата за любые тарифы.</p>
-        <div class="balance-meta">
-          <span>{{ icon('lock', 14) }} Хранится на защищённом счёте</span>
-          <span>{{ icon('refresh', 14) }} Мгновенное зачисление</span>
+      <div class="balance-left">
+        <div class="card balance-card">
+          <span class="balance-label">Доступный баланс</span>
+          <strong class="balance-value">{{ user.balance|money }}</strong>
+          <p>Средства не сгорают и работают как предоплата за любые тарифы.</p>
+          <div class="balance-meta">
+            <span>{{ icon('lock', 14) }} Хранится на защищённом счёте</span>
+            <span>{{ icon('refresh', 14) }} Мгновенное зачисление</span>
+          </div>
+        </div>
+
+        <div class="card transfer-card">
+          <div class="card-head"><h3>{{ icon('send', 18) }} Перевести пользователю</h3></div>
+          <form method="post" action="{{ url_for('account.balance_transfer') }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field">
+              <span>Получатель</span>
+              <input class="input" type="text" name="recipient" maxlength="120" placeholder="E-mail или @логин" autocomplete="off" required>
+            </label>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Сумма</span>
+                <div class="input-money">
+                  <input class="input" type="number" name="amount" min="{{ transfer_min|int }}" max="{{ transfer_max|int }}" step="0.01" placeholder="100" required>
+                  <span>₽</span>
+                </div>
+              </label>
+              <label class="field">
+                <span>Комментарий</span>
+                <input class="input" type="text" name="comment" maxlength="160" placeholder="Необязательно">
+              </label>
+            </div>
+            <span class="field-hint">Перевод мгновенный, без комиссии. Получатель увидит сумму на своём балансе.</span>
+            <button class="btn btn-primary btn-block" type="submit">{{ icon('send', 16) }} Перевести</button>
+          </form>
         </div>
       </div>
 
@@ -79,7 +107,20 @@
             <thead><tr><th>Дата</th><th>Операция</th><th>Сумма</th><th>Способ</th></tr></thead>
             <tbody>
               {% for item in recent %}
-                <tr><td>{{ item.created_at|dt }}</td><td>{{ 'Пополнение' if item.kind == 'topup' else ('Покупка' if item.kind == 'purchase' else 'Корректировка') }}</td><td>{{ item.amount|money }}</td><td>{{ item.method }}</td></tr>
+                <tr>
+                  <td>{{ item.created_at|dt }}</td>
+                  <td>
+                    {% if item.kind == 'topup' %}Пополнение
+                    {% elif item.kind == 'purchase' %}Покупка
+                    {% elif item.kind == 'transfer_out' %}Перевод отправлен
+                    {% elif item.kind == 'transfer_in' %}Перевод получен
+                    {% else %}Корректировка{% endif %}
+                  </td>
+                  <td>
+                    {% if item.kind in ('topup', 'transfer_in') %}+{% elif item.kind == 'adjustment' %}{{ '+' if item.amount > 0 else '−' }}{% else %}−{% endif %}{{ item.amount|abs|money }}
+                  </td>
+                  <td>{{ item.method }}</td>
+                </tr>
               {% endfor %}
             </tbody>
           </table>

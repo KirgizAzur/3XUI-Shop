@@ -10,7 +10,7 @@
       <div>
         <div class="eyebrow"><span class="eyebrow-dot"></span> Личный кабинет</div>
         <h1>История операций</h1>
-        <p>Покупки, пополнения и корректировки баланса.</p>
+        <p>Покупки, пополнения, переводы и корректировки баланса.</p>
       </div>
       <a class="btn btn-ghost" href="{{ url_for('account.balance') }}">{{ icon('wallet', 16) }} К балансу</a>
     </div>
@@ -29,10 +29,12 @@
                   <td>
                     {% if item.kind == 'topup' %}<span class="type-cell"><span class="type-icon success">{{ icon('plus', 14) }}</span> Пополнение</span>
                     {% elif item.kind == 'purchase' %}<span class="type-cell"><span class="type-icon">{{ icon('key', 14) }}</span> Покупка</span>
+                    {% elif item.kind == 'transfer_out' %}<span class="type-cell"><span class="type-icon">{{ icon('send', 14) }}</span> Перевод отправлен</span>
+                    {% elif item.kind == 'transfer_in' %}<span class="type-cell"><span class="type-icon success">{{ icon('send', 14) }}</span> Перевод получен</span>
                     {% else %}<span class="type-cell"><span class="type-icon">{{ icon('settings', 14) }}</span> Корректировка</span>{% endif %}
                   </td>
-                  <td class="{{ 'amount-plus' if item.kind == 'topup' or (item.kind == 'adjustment' and item.amount > 0) else 'amount-minus' }}">
-                    {% if item.kind == 'topup' %}+{% elif item.kind == 'adjustment' %}{{ '+' if item.amount > 0 else '−' }}{% else %}−{% endif %}{{ item.amount|abs|money }}
+                  <td class="{{ 'amount-plus' if item.kind in ('topup', 'transfer_in') or (item.kind == 'adjustment' and item.amount > 0) else 'amount-minus' }}">
+                    {% if item.kind in ('topup', 'transfer_in') %}+{% elif item.kind == 'adjustment' %}{{ '+' if item.amount > 0 else '−' }}{% else %}−{% endif %}{{ item.amount|abs|money }}
                   </td>
                   <td>{{ item.method }}</td>
                   <td><span class="badge badge-{{ 'success' if item.status == 'paid' else 'muted' }}">{{ 'Оплачено' if item.status == 'paid' else item.status }}</span></td>
