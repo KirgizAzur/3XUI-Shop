@@ -1695,3 +1695,6 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
   .device-limit-row { grid-template-columns: 1fr; }
   .device-limit-type { width: 100%; }
 }
+
+.plan-toggle-grid { gap: 10px; align-items: stretch; }
+.plan-toggle-grid .checkbox-card { height: 100%; }
