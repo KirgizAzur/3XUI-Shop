@@ -140,7 +140,6 @@
                 <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
               {% endif %}
             </form>
-            <span class="field-hint">Для списания нужно не меньше {{ auto_renew_plan.price|money }} на балансе. Если средств не хватит, автопродление попробует списать их позже.</span>
           {% else %}
             <p class="muted">Для этой подписки не найден тариф — автопродление недоступно.</p>
           {% endif %}
