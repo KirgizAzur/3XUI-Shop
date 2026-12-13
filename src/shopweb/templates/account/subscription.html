@@ -107,14 +107,8 @@
           <dl class="info-list">
             <div><dt>Сервер</dt><dd>{{ key.host_name }}</dd></div>
             <div><dt>Локация</dt><dd>{{ key.server_label or '—' }}</dd></div>
-            {% if key.is_pending %}
-              <div><dt>Срок</dt><dd>Начнётся после первого подключения</dd></div>
-            {% else %}
-              <div><dt>Действует до</dt><dd>{{ key.expiry_at|expiry }}</dd></div>
-              <div><dt>Осталось</dt><dd>{{ key.time_left }}</dd></div>
-            {% endif %}
-            <div><dt>Идентификатор</dt><dd class="mono small">{{ key|key_code }}</dd></div>
             <div><dt>Создана</dt><dd>{{ key.created_at|dt }}</dd></div>
+            <div><dt>Идентификатор</dt><dd class="mono small">{{ key|key_code }}</dd></div>
           </dl>
         </div>
 
