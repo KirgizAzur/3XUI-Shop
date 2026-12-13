@@ -8,7 +8,7 @@ import threading
 
 import requests
 
-from . import db
+from . import config, db
 
 logger = logging.getLogger(__name__)
 API_URL = "https://api.telegram.org/bot{token}/sendMessage"
@@ -35,13 +35,10 @@ def _admin_chat_ids(settings: dict[str, str]) -> list[str]:
     return [str(row["telegram_id"]) for row in rows if row["telegram_id"]]
 
 
-def _send(chat_id: str, text: str) -> None:
-    settings = db.get_settings()
-    if settings.get("telegram_notifications_enabled") != "1":
-        return
-    token = (settings.get("telegram_bot_token") or "").strip()
+def _post(chat_id: str, text: str) -> bool:
+    token = (db.get_setting("telegram_bot_token") or "").strip()
     if not token:
-        return
+        return False
     try:
         response = requests.post(
             API_URL.format(token=token),
@@ -54,9 +51,19 @@ def _send(chat_id: str, text: str) -> None:
             timeout=8,
         )
         if response.status_code >= 400:
-            logger.warning("Telegram-уведомление не отправлено (%s): %s", chat_id, response.text[:200])
+            logger.warning("Telegram-сообщение не отправлено (%s): %s", chat_id, response.text[:200])
+            return False
+        return True
     except requests.RequestException as exc:
-        logger.warning("Ошибка Telegram-уведомления: %s", exc)
+        logger.warning("Ошибка Telegram-сообщения: %s", exc)
+        return False
+
+
+def _send(chat_id: str, text: str) -> None:
+    settings = db.get_settings()
+    if settings.get("telegram_notifications_enabled") != "1":
+        return
+    _post(chat_id, text)
 
 
 def notify_async(text: str) -> None:
@@ -124,3 +131,26 @@ def notify_purchase(order: dict) -> None:
     if order.get("public_id"):
         lines.append(f"Заказ: <code>{html.escape(str(order['public_id']))}</code>")
     notify_async("\n".join(lines))
+
+
+def notify_key_expiry(key: dict) -> bool:
+    """Предупреждает пользователя в Telegram об окончании подписки."""
+    chat_id = str(key.get("telegram_id") or "").strip()
+    if not chat_id:
+        return False
+    host = key.get("host_name") or "сервер"
+    plan = key.get("plan_name") or "тариф"
+    expires = key.get("time_left") or key.get("expiry_at") or "—"
+    lines = [
+        "⏰ <b>Подписка скоро закончится</b>",
+        f"Сервер: <b>{html.escape(str(host))}</b>",
+        f"Тариф: <b>{html.escape(str(plan))}</b>",
+        f"Осталось: <b>{html.escape(str(expires))}</b>",
+    ]
+    public = (config.PUBLIC_URL or "").rstrip("/")
+    if public:
+        lines.append(
+            f'\n<a href="{html.escape(public)}/account/subscriptions/{int(key["id"])}">'
+            "Открыть подписку</a>"
+        )
+    return _post(chat_id, "\n".join(lines))

@@ -316,6 +316,7 @@ def cleanup_expired_keys(grace_hours: int = 24) -> dict[str, int]:
 
 AUTO_RENEW_WINDOW = timedelta(hours=24)
 AUTO_RENEW_RETRY = timedelta(hours=1)
+EXPIRY_NOTIFY_WINDOW = timedelta(hours=24)
 
 
 def _auto_renew_key(key: dict[str, Any], plan: dict[str, Any], host: dict[str, Any]) -> dict:
@@ -422,12 +423,36 @@ def auto_renew_keys(now: datetime | None = None) -> dict[str, int]:
     return {"renewed": renewed, "skipped": skipped, "failed": failed}
 
 
+def notify_expiring_keys(now: datetime | None = None) -> dict[str, int]:
+    """Отправляет пользователям предупреждение об окончании подписки за 24 часа."""
+    current = now or _now()
+    now_iso = current.isoformat(timespec="seconds")
+    cutoff_iso = (current + EXPIRY_NOTIFY_WINDOW).isoformat(timespec="seconds")
+    keys = db.keys_due_expiry_notification(now_iso, cutoff_iso)
+    sent = failed = 0
+    for key in keys:
+        try:
+            if notifications.notify_key_expiry(key):
+                db.update_key(int(key["id"]), notified_expiry_at=str(key["expiry_at"]))
+                sent += 1
+            else:
+                failed += 1
+        except Exception:
+            failed += 1
+            logger.exception("Ошибка уведомления об окончании подписки %s", key.get("id"))
+    return {"sent": sent, "failed": failed}
+
+
 def _expired_cleanup_loop() -> None:
     while True:
         try:
             auto_renew_keys()
         except Exception:
             logger.exception("Ошибка фонового автопродления подписок")
+        try:
+            notify_expiring_keys()
+        except Exception:
+            logger.exception("Ошибка уведомлений об окончании подписок")
         try:
             cleanup_expired_keys()
         except Exception:

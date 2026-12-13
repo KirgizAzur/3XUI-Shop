@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS users (
     name                TEXT,
     telegram_id         INTEGER,
     telegram_username   TEXT,
+    notify_expiry       INTEGER NOT NULL DEFAULT 1,
     avatar_url          TEXT,
     has_password        INTEGER NOT NULL DEFAULT 1,
     is_admin            INTEGER NOT NULL DEFAULT 0,
@@ -249,6 +250,7 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     auto_renew INTEGER NOT NULL DEFAULT 0,
     auto_renew_attempted_at TEXT,
+    notified_expiry_at TEXT,
     pending_activation INTEGER NOT NULL DEFAULT 0,
     pending_months INTEGER NOT NULL DEFAULT 0,
     pending_duration_value INTEGER NOT NULL DEFAULT 0,
@@ -404,6 +406,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "username", "TEXT")
     _ensure_column(conn, "users", "telegram_id", "INTEGER")
     _ensure_column(conn, "users", "telegram_username", "TEXT")
+    _ensure_column(conn, "users", "notify_expiry", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "users", "avatar_url", "TEXT")
     _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
@@ -420,6 +423,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "title", "TEXT")
     _ensure_column(conn, "vpn_keys", "auto_renew", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "notified_expiry_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "auto_renew_attempted_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_months", "INTEGER NOT NULL DEFAULT 0")
@@ -724,7 +728,7 @@ def update_user(user_id: int, **fields: Any) -> bool:
     allowed = {
         "name", "email", "username", "is_admin", "is_banned", "balance",
         "password_hash", "password_changed_at", "telegram_id",
-        "telegram_username", "avatar_url", "has_password",
+        "telegram_username", "notify_expiry", "avatar_url", "has_password",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1356,6 +1360,7 @@ def update_key(key_id: int, **fields: Any) -> bool:
         "plan_id", "title", "device_limit", "traffic_limit_gb", "pending_activation",
         "pending_months", "pending_duration_value", "pending_duration_unit",
         "started_at", "auto_renew", "auto_renew_attempted_at",
+        "notified_expiry_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1500,6 +1505,39 @@ def keys_due_auto_renew(
                 ORDER BY expiry_at, id
                 """,
                 (now_iso, cutoff_iso, retry_before_iso),
+            )
+        )
+    for row in rows:
+        _decorate_key(row)
+    return rows
+
+
+def keys_due_expiry_notification(
+    now_iso: str, cutoff_iso: str
+) -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                """
+                SELECT k.*, u.telegram_id, u.telegram_username, u.username,
+                       u.email, h.name AS host_name, h.server_label,
+                       p.name AS plan_name
+                FROM vpn_keys k
+                JOIN users u ON u.id = k.user_id
+                JOIN hosts h ON h.id = k.host_id
+                LEFT JOIN plans p ON p.id = k.plan_id
+                WHERE u.telegram_id IS NOT NULL
+                  AND u.notify_expiry = 1
+                  AND k.pending_activation = 0
+                  AND k.expiry_at > ?
+                  AND k.expiry_at <= ?
+                  AND (
+                    k.notified_expiry_at IS NULL
+                    OR k.notified_expiry_at <> k.expiry_at
+                  )
+                ORDER BY k.expiry_at, k.id
+                """,
+                (now_iso, cutoff_iso),
             )
         )
     for row in rows:
