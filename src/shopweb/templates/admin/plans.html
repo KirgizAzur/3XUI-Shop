@@ -17,17 +17,23 @@
         </select>
       </label>
       <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Например: 1 месяц"></label>
-      <label class="field"><span>Срок</span><input class="input" type="number" name="duration_value" min="1" max="10000" value="1" required></label>
-      <label class="field"><span>Единица срока</span>
-        <select class="input" name="duration_unit">
-          <option value="hour">Часы</option>
-          <option value="day">Дни</option>
-          <option value="month" selected>Месяцы</option>
-          <option value="year">Годы</option>
-        </select>
+      <label class="field"><span>Срок</span>
+        <div class="device-limit-row period-row">
+          <input class="input" type="number" name="duration_value" min="1" max="10000" value="1" required>
+          <select class="input period-unit" name="duration_unit">
+            <option value="hour">Часы</option>
+            <option value="day">Дни</option>
+            <option value="month" selected>Месяцы</option>
+            <option value="year">Годы</option>
+          </select>
+        </div>
       </label>
-      <label class="field"><span>Цена, ₽</span><input class="input" type="number" name="price" min="0" step="0.01" required placeholder="299"></label>
-      <label class="field"><span>Старая цена, ₽</span><input class="input" type="number" name="old_price" min="0" step="0.01" placeholder="399"></label>
+      <label class="field"><span>Цена, ₽</span>
+        <div class="device-limit-row price-row">
+          <input class="input" type="number" name="price" min="0" step="0.01" required placeholder="Цена">
+          <input class="input" type="number" name="old_price" min="0" step="0.01" placeholder="Старая цена">
+        </div>
+      </label>
       <label class="field"><span>Лимит устройств</span>
         <div class="device-limit-row">
           <input class="input" type="number" name="device_limit" min="0" max="1000" value="0">
@@ -74,17 +80,23 @@
               </select>
             </label>
             <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required></label>
-            <label class="field"><span>Срок</span><input class="input" type="number" name="duration_value" value="{{ plan.duration_value or plan.months }}" min="1" max="10000" required></label>
-            <label class="field"><span>Единица срока</span>
-              <select class="input" name="duration_unit">
-                <option value="hour" {{ 'selected' if plan.duration_unit == 'hour' }}>Часы</option>
-                <option value="day" {{ 'selected' if plan.duration_unit == 'day' }}>Дни</option>
-                <option value="month" {{ 'selected' if plan.duration_unit == 'month' }}>Месяцы</option>
-                <option value="year" {{ 'selected' if plan.duration_unit == 'year' }}>Годы</option>
-              </select>
+            <label class="field"><span>Срок</span>
+              <div class="device-limit-row period-row">
+                <input class="input" type="number" name="duration_value" value="{{ plan.duration_value or plan.months }}" min="1" max="10000" required>
+                <select class="input period-unit" name="duration_unit">
+                  <option value="hour" {{ 'selected' if plan.duration_unit == 'hour' }}>Часы</option>
+                  <option value="day" {{ 'selected' if plan.duration_unit == 'day' }}>Дни</option>
+                  <option value="month" {{ 'selected' if plan.duration_unit == 'month' }}>Месяцы</option>
+                  <option value="year" {{ 'selected' if plan.duration_unit == 'year' }}>Годы</option>
+                </select>
+              </div>
             </label>
-            <label class="field"><span>Цена, ₽</span><input class="input" type="number" name="price" value="{{ plan.price }}" min="0" step="0.01" required></label>
-            <label class="field"><span>Старая цена</span><input class="input" type="number" name="old_price" value="{{ plan.old_price or '' }}" min="0" step="0.01"></label>
+            <label class="field"><span>Цена, ₽</span>
+              <div class="device-limit-row price-row">
+                <input class="input" type="number" name="price" value="{{ plan.price }}" min="0" step="0.01" required placeholder="Цена">
+                <input class="input" type="number" name="old_price" value="{{ plan.old_price or '' }}" min="0" step="0.01" placeholder="Старая цена">
+              </div>
+            </label>
             <label class="field"><span>Лимит устройств</span>
               <div class="device-limit-row">
                 <input class="input" type="number" name="device_limit" value="{{ plan.device_limit or 0 }}" min="0" max="1000">

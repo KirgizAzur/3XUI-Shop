@@ -1698,3 +1698,9 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 
 .plan-toggle-grid { gap: 10px; align-items: stretch; }
 .plan-toggle-grid .checkbox-card { height: 100%; }
+
+.period-unit { width: auto; min-width: 122px; }
+.price-row { grid-template-columns: 1fr 1fr; }
+@media (max-width: 640px) {
+  .period-unit { width: 100%; }
+}
