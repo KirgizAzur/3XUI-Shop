@@ -292,7 +292,7 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Лимит устройств" in html
     assert "Лимит трафика, ГБ" in html
     assert "Старт после первого использования" in html
-    assert "Единица срока" in html
+    assert 'name="duration_unit"' in html
     assert "Годы" in html
     assert "Выбор клиентов" in html
     assert "100 ГБ" in html

@@ -21,11 +21,11 @@
     <div class="panel-head"><h3>{{ icon('globe', 18) }} Бренд и сайт</h3></div>
     <div class="form-grid-2">
       <label class="field"><span>Название бренда</span><input class="input" type="text" name="brand_name" value="{{ settings.get('brand_name') }}" maxlength="60"></label>
-      <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
+      <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80"></label>
     </div>
     <div class="form-grid-2">
-      <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80"><span class="field-hint">Маленький текст под названием бренда.</span></label>
-      <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120"><span class="field-hint">Текст во вкладке браузера после названия бренда.</span></label>
+      <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
+      <label class="field"><span>Заголовок сайта (title)</span><input class="input" type="text" name="site_title" value="{{ settings.get('site_title') }}" maxlength="120"></label>
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
@@ -59,7 +59,6 @@
         </select>
       </label>
     </div>
-    <span class="field-hint">Меняет оформление всего сайта, включая админ-панель, личный кабинет и страницы оплаты.</span>
     <div class="form-grid-2">
       <div class="field">
         <span>Логотип</span>
