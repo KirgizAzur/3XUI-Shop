@@ -115,16 +115,12 @@
           <div class="card-head"><h3>{{ icon('server', 18) }} Статистика</h3></div>
           <div class="stats-block">
             <div class="stats-row">
-              <span>Осталось</span>
-              <strong>{% if key.is_unlimited %}Бессрочно{% elif key.is_pending %}После подключения{% else %}{{ key.time_left }}{% endif %}</strong>
-            </div>
-            <div class="stats-row">
               <span>Действует до</span>
               <strong>{% if key.is_pending %}Начнётся после первого подключения{% else %}{{ key.expiry_at|expiry }}{% endif %}</strong>
             </div>
             {% if not key.is_pending and not key.is_unlimited %}
               <div class="stats-progress"><span style="width: {{ 100 - key.progress }}%"></span></div>
-              <span class="field-hint">Использовано {{ 100 - key.progress }}% срока</span>
+              <span class="field-hint">Осталось {{ key.time_left }}</span>
             {% endif %}
           </div>
           <div class="stats-divider"></div>
