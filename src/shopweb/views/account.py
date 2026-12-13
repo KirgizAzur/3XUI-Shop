@@ -837,11 +837,8 @@ def profile():
         elif action == "password":
             current = request.form.get("current_password") or ""
             new = request.form.get("new_password") or ""
-            new2 = request.form.get("new_password2") or ""
             if user.get("has_password", 1) and not auth.verify_password(user["password_hash"], current):
                 flash("Текущий пароль неверен", "danger")
-            elif new != new2:
-                flash("Новые пароли не совпадают", "danger")
             elif auth.password_problems(new):
                 for problem in auth.password_problems(new):
                     flash(problem, "danger")

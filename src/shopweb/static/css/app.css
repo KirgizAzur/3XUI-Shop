@@ -1757,3 +1757,7 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .settings-grid { align-items: stretch; }
 
 
+
+.dashboard-grid { align-items: stretch; }
+.dashboard-grid .chart-panel { display: flex; flex-direction: column; }
+.dashboard-grid .chart-panel .chart-wrap { flex: 1; min-height: 230px; height: auto; }

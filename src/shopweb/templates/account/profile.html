@@ -25,14 +25,12 @@
           <label class="field">
             <span>Логин</span>
             <input class="input" type="text" name="username" value="{{ user.username or '' }}" minlength="3" maxlength="32" required autocomplete="username">
-            <span class="field-hint">По нему вы входите на сайт. Латиница, цифры, точка, дефис или _.</span>
           </label>
           <label class="field">
             <span>E-mail для восстановления</span>
             <input class="input" type="email" name="email" value="{{ user.email }}" required autocomplete="email">
-            <span class="field-hint">Нужен для восстановления пароля и чеков об оплате.</span>
           </label>
-          <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+          <button type="submit" class="btn btn-soft">Сохранить изменения</button>
         </form>
       </div>
 
@@ -53,12 +51,7 @@
             <span>Новый пароль</span>
             <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
           </label>
-          <label class="field">
-            <span>Повторите новый пароль</span>
-            <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password2" required autocomplete="new-password"></div>
-          </label>
           <button type="submit" class="btn btn-soft">Изменить пароль</button>
-          <span class="field-hint">После смены пароля все другие сессии будут завершены.</span>
         </form>
       </div>
 
