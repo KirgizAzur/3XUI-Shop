@@ -35,17 +35,10 @@
               </span>
             </div>
             <div class="key-identity">
-              <div class="key-identity-copy" data-key-identity-copy>
+              <div class="key-identity-copy">
                 <strong>{% if key.title %}{{ key.title }}{% else %}{{ subscription_code }}{% endif %}</strong>
                 <span>Тариф: {{ key.plan_name or '—' }}</span>
               </div>
-              <form class="key-rename-form" method="post" action="{{ url_for('account.subscription_rename', key_id=key.id) }}" data-key-rename-form hidden>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input class="input" type="text" name="title" value="{{ key.title or subscription_code }}" maxlength="40" placeholder="Название ключа" data-key-rename-input>
-                <button class="btn btn-primary btn-sm" type="submit">ОК</button>
-                <button class="btn btn-ghost btn-sm" type="button" data-key-rename-cancel aria-label="Отмена">{{ icon('x', 14) }}</button>
-              </form>
-              <button class="key-rename-toggle" type="button" title="Переименовать ключ" aria-label="Переименовать ключ" data-key-rename-toggle>{{ icon('edit', 14) }}</button>
             </div>
             <div class="key-progress-labels">
               <span>Осталось <b>{{ key.time_left }}</b></span>

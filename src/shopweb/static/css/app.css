@@ -1753,20 +1753,9 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .key-identity-copy { min-width: 0; }
 .key-identity-copy strong { display: block; font-size: 12.5px; overflow-wrap: anywhere; }
 .key-identity-copy span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
-.key-rename { position: relative; flex: none; }
-.key-rename summary { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); cursor: pointer; list-style: none; }
-.key-rename summary::-webkit-details-marker { display: none; }
-.key-rename summary:hover { color: var(--text); border-color: var(--line-strong); }
-.key-rename form { position: absolute; z-index: 5; right: 0; top: 34px; display: flex; gap: 6px; width: 250px; padding: 9px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-solid); box-shadow: 0 16px 40px rgba(0, 0, 0, .4); }
-.key-rename form .input { flex: 1; min-width: 0; }
 .key-card-actions { margin-top: 15px; }
 .settings-grid { align-items: stretch; }
 
-.key-rename-toggle { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
-.key-rename-toggle:hover { color: var(--text); border-color: var(--line-strong); }
-.key-rename-form { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; }
-.key-rename-form[hidden] { display: none; }
-.key-rename-form .input { flex: 1; min-width: 0; }
 
 .reveal-target { position: relative; }
 .reveal-secret { transition: filter .15s ease; }
