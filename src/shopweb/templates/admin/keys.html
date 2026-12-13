@@ -42,7 +42,7 @@
                     </form>
                     <form method="post" action="{{ url_for('admin.key_traffic', key_id=key.id) }}" class="inline-form">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <input class="input input-xs" type="text" name="traffic" placeholder="1gb / 1tb / 0" required>
+                      <input class="input input-xs" type="text" name="traffic" placeholder="1gb / 0" required>
                       <button class="btn btn-soft btn-xs" type="submit">Задать трафик</button>
                     </form>
                     <a class="btn btn-ghost btn-xs" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener">{{ icon('external', 12) }} Открыть</a>
