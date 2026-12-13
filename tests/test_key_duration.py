@@ -42,7 +42,7 @@ def test_admin_can_set_key_duration_with_unit(app, client, monkeypatch, host_wit
 
     page = client.get("/admin/keys").get_data(as_text=True)
     assert "30h / 5d / 1m / 1g / 0" in page
-    assert "1gb / 1tb / 0" in page
+    assert "1gb / 0" in page
     assert "h — часы" not in page
     assert "Принудительно" not in page
     assert "Снять срок" not in page
