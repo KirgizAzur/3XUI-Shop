@@ -19,7 +19,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tab" value="general">
     <div class="panel-head"><h3>{{ icon('globe', 18) }} Бренд и сайт</h3></div>
-    <div class="form-grid-2">
+    <div class="form-grid-2 brand-short-row">
       <label class="field"><span>Название бренда</span><input class="input" type="text" name="brand_name" value="{{ settings.get('brand_name') }}" maxlength="60"></label>
       <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80"></label>
     </div>

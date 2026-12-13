@@ -1704,3 +1704,8 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 @media (max-width: 640px) {
   .period-unit { width: 100%; }
 }
+
+.brand-short-row { grid-template-columns: repeat(2, minmax(0, 260px)); max-width: 536px; }
+@media (max-width: 640px) {
+  .brand-short-row { grid-template-columns: 1fr; max-width: none; }
+}
