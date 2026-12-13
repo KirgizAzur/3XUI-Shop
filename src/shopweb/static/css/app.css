@@ -867,7 +867,7 @@ button.filter-chip { font-family: inherit; cursor: pointer; appearance: none; }
 .poll-note { display: flex; align-items: center; gap: 6px; margin-top: 16px; font-size: 11px; color: var(--muted); }
 
 /* ---------- Balance / transactions ---------- */
-.balance-layout { display: grid; grid-template-columns: .82fr 1.18fr; gap: 20px; align-items: start; margin-bottom: 20px; }
+.balance-layout { display: grid; grid-template-columns: .82fr 1.18fr; gap: 20px; align-items: stretch; margin-bottom: 20px; }
 .balance-card { background: linear-gradient(150deg, rgba(var(--accent-rgb), .16), var(--surface) 72%); border-color: rgba(var(--accent-rgb), .3); position: relative; overflow: hidden; }
 .balance-card::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(var(--accent-rgb), .13), transparent 68%); }
 .balance-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .13em; color: var(--muted); }

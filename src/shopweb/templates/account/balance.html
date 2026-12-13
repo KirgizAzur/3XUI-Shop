@@ -22,11 +22,6 @@
         <div class="card balance-card">
           <span class="balance-label">Доступный баланс</span>
           <strong class="balance-value">{{ user.balance|money }}</strong>
-          <p>Средства не сгорают и работают как предоплата за любые тарифы.</p>
-          <div class="balance-meta">
-            <span>{{ icon('lock', 14) }} Хранится на защищённом счёте</span>
-            <span>{{ icon('refresh', 14) }} Мгновенное зачисление</span>
-          </div>
         </div>
 
         <div class="card transfer-card">
@@ -50,7 +45,6 @@
                 <input class="input" type="text" name="comment" maxlength="160" placeholder="Необязательно">
               </label>
             </div>
-            <span class="field-hint">Перевод мгновенный, без комиссии. Получатель увидит сумму на своём балансе.</span>
             <button class="btn btn-primary btn-block" type="submit">{{ icon('send', 16) }} Перевести</button>
           </form>
         </div>
