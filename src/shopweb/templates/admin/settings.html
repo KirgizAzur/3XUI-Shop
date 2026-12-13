@@ -22,16 +22,14 @@
     <div class="brand-fields-row">
       <label class="field"><span>Название бренда</span><input class="input" type="text" name="brand_name" value="{{ settings.get('brand_name') }}" maxlength="60"></label>
       <label class="field"><span>Подпись под названием</span><input class="input" type="text" name="brand_subtitle" value="{{ settings.get('brand_subtitle') }}" maxlength="80"></label>
-      <div class="brand-side-fields">
-        <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
-        <label class="field"><span>Часовой пояс</span>
-          <select class="input" name="timezone">
-            {% for tz in ['Europe/Moscow','Asia/Novosibirsk','Asia/Almaty','Asia/Tbilisi','Asia/Yerevan','Asia/Dubai','Europe/Berlin','Europe/Warsaw','UTC'] %}
-              <option value="{{ tz }}" {{ 'selected' if settings.get('timezone') == tz }}>{{ tz }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      </div>
+      <label class="field"><span>Домен сайта</span><input class="input" type="text" name="brand_domain" value="{{ settings.get('brand_domain') }}" placeholder="vpn.example.com"></label>
+      <label class="field"><span>Часовой пояс</span>
+        <select class="input" name="timezone">
+          {% for tz in ['Europe/Moscow','Asia/Novosibirsk','Asia/Almaty','Asia/Tbilisi','Asia/Yerevan','Asia/Dubai','Europe/Berlin','Europe/Warsaw','UTC'] %}
+            <option value="{{ tz }}" {{ 'selected' if settings.get('timezone') == tz }}>{{ tz }}</option>
+          {% endfor %}
+        </select>
+      </label>
     </div>
     <div class="form-grid-2">
       <label class="field"><span>Слоган</span><input class="input" type="text" name="brand_tagline" value="{{ settings.get('brand_tagline') }}" maxlength="160"></label>
