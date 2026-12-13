@@ -780,6 +780,52 @@
     });
   }
 
+  let keyRenameBound = false;
+
+  function initKeyRename() {
+    if (keyRenameBound) return;
+    keyRenameBound = true;
+
+    const close = (identity) => {
+      if (!identity) return;
+      const copy = $("[data-key-identity-copy]", identity);
+      const form = $("[data-key-rename-form]", identity);
+      const toggle = $("[data-key-rename-toggle]", identity);
+      if (copy) copy.hidden = false;
+      if (form) form.hidden = true;
+      if (toggle) toggle.hidden = false;
+    };
+
+    document.addEventListener("click", (event) => {
+      const toggle = event.target.closest("[data-key-rename-toggle]");
+      if (toggle) {
+        event.preventDefault();
+        const identity = toggle.closest(".key-identity");
+        const copy = identity && $("[data-key-identity-copy]", identity);
+        const form = identity && $("[data-key-rename-form]", identity);
+        const input = identity && $("[data-key-rename-input]", identity);
+        if (!identity || !copy || !form || !input) return;
+        copy.hidden = true;
+        form.hidden = false;
+        toggle.hidden = true;
+        input.focus();
+        input.select();
+        return;
+      }
+      const cancel = event.target.closest("[data-key-rename-cancel]");
+      if (cancel) {
+        event.preventDefault();
+        close(cancel.closest(".key-identity"));
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const form = event.target.closest("[data-key-rename-form]");
+      if (form) close(form.closest(".key-identity"));
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -790,6 +836,7 @@
     initAdminSidebar();
     initAccountDelete();
     initGuideHelp();
+    initKeyRename();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();
