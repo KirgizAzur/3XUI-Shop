@@ -1757,12 +1757,3 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .settings-grid { align-items: stretch; }
 
 
-.reveal-target { position: relative; }
-.reveal-secret { transition: filter .15s ease; }
-.reveal-target.is-blurred .reveal-secret { filter: blur(7px); }
-.reveal-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, .03); color: var(--muted); cursor: pointer; }
-.reveal-btn:hover { color: var(--text); border-color: var(--line-strong); }
-.qr-image-wrap { position: relative; display: inline-flex; flex: none; }
-.qr-image-wrap.is-blurred .qr-image { filter: blur(13px); }
-.qr-image-wrap .qr-image { transition: filter .15s ease; }
-.qr-reveal { position: absolute; inset: 0; margin: auto; width: 42px; height: 42px; background: rgba(10, 12, 18, .72); backdrop-filter: blur(4px); }

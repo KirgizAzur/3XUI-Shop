@@ -29,13 +29,9 @@
             <span class="badge badge-success">Готова к использованию</span>
           </div>
           {% if link %}
-            <div class="copy-row big reveal-target is-blurred" data-reveal-target>
-              <input class="input mono reveal-secret" readonly value="{{ link }}" data-copy-value>
-              <button class="reveal-btn" type="button" data-reveal-toggle aria-label="Показать ссылку" title="Показать ссылку">
-                <span data-eye-show>{{ icon('eye', 16) }}</span>
-                <span data-eye-off hidden>{{ icon('eye-off', 16) }}</span>
-              </button>
-              <button class="btn btn-primary" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
+            <div class="copy-row big">
+              <input class="input mono" readonly value="{{ link }}" data-copy-value>
+              <button class="btn btn-ghost btn-sm" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
             </div>
             <p class="field-hint">Вставьте ссылку в приложение или отсканируйте QR-код. Обновление серверов происходит автоматически.</p>
           {% else %}
@@ -50,13 +46,7 @@
           <div class="card-head"><h3>{{ icon('qr', 18) }} QR-код для быстрого подключения</h3></div>
           <div class="qr-block">
             {% if link %}
-              <div class="qr-image-wrap reveal-target is-blurred" data-reveal-target>
-                <img class="qr-image" src="{{ url_for('account.subscription_qr', key_id=key.id) }}" alt="QR-код подписки" width="196" height="196">
-                <button class="reveal-btn qr-reveal" type="button" data-reveal-toggle aria-label="Показать QR-код" title="Показать QR-код">
-                  <span data-eye-show>{{ icon('eye', 18) }}</span>
-                  <span data-eye-off hidden>{{ icon('eye-off', 18) }}</span>
-                </button>
-              </div>
+              <img class="qr-image" src="{{ url_for('account.subscription_qr', key_id=key.id) }}" alt="QR-код подписки" width="196" height="196">
               <div>
                 <strong>Отсканируйте камерой телефона</strong>
                 <p>Или откройте приложение и выберите «Добавить подписку» → «Сканировать QR».</p>
@@ -203,9 +193,9 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="auto_renew" value="{{ '0' if key.auto_renew else '1' }}">
               {% if key.auto_renew %}
-                <button class="btn btn-ghost" type="submit">{{ icon('x', 16) }} Отключить автопродление</button>
+                <button class="btn btn-ghost btn-sm" type="submit">{{ icon('x', 16) }} Отключить автопродление</button>
               {% else %}
-                <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
+                <button class="btn btn-ghost btn-sm" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
               {% endif %}
             </form>
           {% else %}
