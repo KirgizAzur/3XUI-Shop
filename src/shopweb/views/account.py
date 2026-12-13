@@ -225,6 +225,25 @@ def subscriptions():
             panel_host = db.get_host(int(key["host_id"]))
             if panel_host:
                 key["traffic_used_gb"], key["devices_used"], _ = _key_usage(key, panel_host)
+        key["time_percent"] = (
+            100
+            if key.get("is_unlimited")
+            else (0 if key.get("is_pending") else 100 - int(key.get("progress") or 0))
+        )
+        if key.get("traffic_limit_gb") and key.get("traffic_used_gb") is not None:
+            key["traffic_percent"] = min(
+                100,
+                max(
+                    0,
+                    round(
+                        float(key["traffic_used_gb"])
+                        / float(key["traffic_limit_gb"])
+                        * 100
+                    ),
+                ),
+            )
+        else:
+            key["traffic_percent"] = None
     return render_template("account/subscriptions.html", keys=keys, user=user)
 
 

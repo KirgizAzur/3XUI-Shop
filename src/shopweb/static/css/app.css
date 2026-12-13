@@ -1729,3 +1729,7 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 @media (max-width: 640px) {
   .brand-fields-row { grid-template-columns: 1fr; }
 }
+
+.key-progress { margin-top: 10px; }
+.key-progress-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 10.5px; color: var(--muted); }
+.key-progress-label span:last-child { color: var(--text-2); font-weight: 600; }
