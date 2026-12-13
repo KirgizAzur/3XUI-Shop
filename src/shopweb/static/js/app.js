@@ -826,6 +826,25 @@
     });
   }
 
+  let revealToggleBound = false;
+
+  function initRevealToggle() {
+    if (revealToggleBound) return;
+    revealToggleBound = true;
+    document.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-reveal-toggle]");
+      if (!button) return;
+      const target = button.closest("[data-reveal-target]");
+      if (!target) return;
+      event.preventDefault();
+      const blurred = target.classList.toggle("is-blurred");
+      $$("[data-eye-show]", button).forEach((node) => { node.hidden = !blurred; });
+      $$("[data-eye-off]", button).forEach((node) => { node.hidden = blurred; });
+      button.setAttribute("aria-label", blurred ? "Показать" : "Скрыть");
+      button.setAttribute("title", blurred ? "Показать" : "Скрыть");
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -837,6 +856,7 @@
     initAccountDelete();
     initGuideHelp();
     initKeyRename();
+    initRevealToggle();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();

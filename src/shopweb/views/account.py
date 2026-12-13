@@ -242,8 +242,13 @@ def subscriptions():
                     ),
                 ),
             )
+            key["traffic_remaining_gb"] = round(
+                max(float(key["traffic_limit_gb"]) - float(key["traffic_used_gb"]), 0),
+                2,
+            )
         else:
             key["traffic_percent"] = None
+            key["traffic_remaining_gb"] = None
         if key.get("device_limit") and key.get("devices_used") is not None:
             key["device_percent"] = min(
                 100,
