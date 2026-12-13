@@ -1688,3 +1688,10 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .key-title-row .status-pill { margin-left: auto; margin-top: 4px; }
 
 .account-breadcrumbs { margin-bottom: 18px; }
+
+.device-limit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.device-limit-type { width: auto; min-width: 122px; }
+@media (max-width: 640px) {
+  .device-limit-row { grid-template-columns: 1fr; }
+  .device-limit-type { width: 100%; }
+}
