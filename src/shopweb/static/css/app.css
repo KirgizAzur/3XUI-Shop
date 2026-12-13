@@ -1667,3 +1667,5 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .auto-renew-card p { margin: 0 0 14px; color: var(--text-2); font-size: 13px; line-height: 1.65; }
 .auto-renew-card form { margin-bottom: 10px; }
 .auto-renew-card .field-hint { display: block; }
+
+.subscription-side .auto-renew-card .btn { width: 100%; justify-content: center; }
