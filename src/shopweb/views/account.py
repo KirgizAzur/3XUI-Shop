@@ -296,6 +296,24 @@ def subscription_auto_renew(key_id: int):
     return redirect(url_for("account.subscription", key_id=key_id))
 
 
+@bp.post("/subscriptions/<int:key_id>/clear-ips")
+@login_required
+def subscription_clear_ips(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    if not host:
+        flash("Сервер подписки не найден", "danger")
+        return redirect(url_for("account.subscription", key_id=key_id))
+    try:
+        xui.clear_client_ips(host, key["email"])
+    except xui.PanelError as exc:
+        flash(f"Не удалось сбросить IP-адреса: {exc}", "danger")
+    else:
+        flash("Журнал IP-адресов сброшен", "success")
+    return redirect(url_for("account.subscription", key_id=key_id))
+
+
 @bp.get("/subscriptions/<int:key_id>/renew")
 @login_required
 def subscription_renew(key_id: int):

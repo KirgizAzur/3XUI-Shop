@@ -95,3 +95,29 @@ def test_subscription_auto_renew_toggle(app, client):
         follow_redirects=True,
     )
     assert db.get_key(key_id)["auto_renew"] == 1
+
+
+def test_subscription_stats_lists_ips_and_can_reset(app, client, monkeypatch):
+    from shopweb import xui
+
+    user, key_id, _ = _make_key(client, balance=500)
+    monkeypatch.setattr(
+        xui,
+        "client_ips",
+        lambda host, email: [
+            {"ip": "203.0.113.7", "last_seen": "2026-12-13T01:00:00+00:00"},
+            {"ip": "198.51.100.4", "last_seen": ""},
+        ],
+    )
+    monkeypatch.setattr(xui, "traffic_used", lambda host, email: 2 * 1024 ** 3)
+    monkeypatch.setattr(xui, "clear_client_ips", lambda host, email: True)
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "Статистика" in page
+    assert "203.0.113.7" in page
+    assert "Сбросить IP" in page
+    response = client.post(
+        f"/account/subscriptions/{key_id}/clear-ips",
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Журнал IP-адресов сброшен" in response.get_data(as_text=True)

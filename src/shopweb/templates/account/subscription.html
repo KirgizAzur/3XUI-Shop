@@ -113,48 +113,29 @@
               <div><dt>Действует до</dt><dd>{{ key.expiry_at|expiry }}</dd></div>
               <div><dt>Осталось</dt><dd>{{ key.time_left }}</dd></div>
             {% endif %}
-            {% if key.device_limit %}<div><dt>Устройств</dt><dd>{{ devices_used if devices_used is not none else '—' }} / {{ key.device_limit }}</dd></div>{% endif %}
-            {% if key.traffic_limit_gb %}<div><dt>Трафик</dt><dd>{% if traffic_used_gb is not none %}{{ '%.2f'|format(traffic_used_gb) }}{% else %}—{% endif %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ</dd></div>{% endif %}
             <div><dt>Идентификатор</dt><dd class="mono small">{{ key|key_code }}</dd></div>
             <div><dt>Создана</dt><dd>{{ key.created_at|dt }}</dd></div>
           </dl>
-        </div>
-
-        <div class="card auto-renew-card">
-          <div class="card-head">
-            <h3>{{ icon('refresh', 18) }} Автопродление</h3>
-            <span class="badge {{ 'badge-success' if key.auto_renew else 'badge-muted' }}">{{ 'Включено' if key.auto_renew else 'Выключено' }}</span>
-          </div>
-          {% if key.is_unlimited %}
-            <p class="muted">У бессрочной подписки нет даты окончания — автопродление не нужно.</p>
-          {% elif key.is_pending %}
-            <p class="muted">Автопродление станет доступно после активации подписки.</p>
-          {% elif auto_renew_plan %}
-            <p>Спишем <strong>{{ auto_renew_plan.price|money }}</strong> с баланса за 24 часа до окончания подписки и продлим её на тот же срок.</p>
-            <form method="post" action="{{ url_for('account.subscription_auto_renew', key_id=key.id) }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="auto_renew" value="{{ '0' if key.auto_renew else '1' }}">
-              {% if key.auto_renew %}
-                <button class="btn btn-ghost" type="submit">{{ icon('x', 16) }} Отключить автопродление</button>
-              {% else %}
-                <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
-              {% endif %}
-            </form>
-          {% else %}
-            <p class="muted">Для этой подписки не найден тариф — автопродление недоступно.</p>
-          {% endif %}
         </div>
 
         <div class="card stats-card">
           <div class="card-head"><h3>{{ icon('server', 18) }} Статистика</h3></div>
           <div class="stats-block">
             <div class="stats-row">
+              <span>Осталось</span>
+              <strong>{% if key.is_unlimited %}Бессрочно{% elif key.is_pending %}После подключения{% else %}{{ key.time_left }}{% endif %}</strong>
+            </div>
+            <div class="stats-row">
+              <span>Действует до</span>
+              <strong>{% if key.is_pending %}Начнётся после первого подключения{% else %}{{ key.expiry_at|expiry }}{% endif %}</strong>
+            </div>
+          </div>
+          <div class="stats-divider"></div>
+          <div class="stats-block">
+            <div class="stats-row">
               <span>Трафик</span>
               <strong>
-                {% if traffic_used_gb is not none %}
-                  {{ '%.2f'|format(traffic_used_gb) }} ГБ
-                  {% if key.traffic_limit_gb %}/ {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ{% endif %}
-                {% else %}—{% endif %}
+                {% if traffic_used_gb is not none %}{{ '%.2f'|format(traffic_used_gb) }}{% if key.traffic_limit_gb %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ{% else %} ГБ{% endif %}{% else %}—{% endif %}
               </strong>
             </div>
             {% if key.traffic_limit_gb and traffic_percent is not none %}
@@ -187,7 +168,39 @@
             {% else %}
               <span class="field-hint">Подключений пока нет</span>
             {% endif %}
+            {% if device_ips %}
+              <form method="post" action="{{ url_for('account.subscription_clear_ips', key_id=key.id) }}" class="stats-reset-form" data-confirm="Сбросить журнал IP? Это не отключит устройства навсегда: при следующем подключении IP снова появится." data-confirm-action="Сбросить">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Сбросить IP</button>
+              </form>
+              <span class="field-hint">IP — это адреса подключений, а не количество устройств. Один телефон может дать два IP при переключении Wi-Fi и мобильного интернета.</span>
+            {% endif %}
           </div>
+        </div>
+
+        <div class="card auto-renew-card">
+          <div class="card-head">
+            <h3>{{ icon('refresh', 18) }} Автопродление</h3>
+            <span class="badge {{ 'badge-success' if key.auto_renew else 'badge-muted' }}">{{ 'Включено' if key.auto_renew else 'Выключено' }}</span>
+          </div>
+          {% if key.is_unlimited %}
+            <p class="muted">У бессрочной подписки нет даты окончания — автопродление не нужно.</p>
+          {% elif key.is_pending %}
+            <p class="muted">Автопродление станет доступно после активации подписки.</p>
+          {% elif auto_renew_plan %}
+            <p>Спишем <strong>{{ auto_renew_plan.price|money }}</strong> с баланса за 24 часа до окончания подписки и продлим её на тот же срок.</p>
+            <form method="post" action="{{ url_for('account.subscription_auto_renew', key_id=key.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="auto_renew" value="{{ '0' if key.auto_renew else '1' }}">
+              {% if key.auto_renew %}
+                <button class="btn btn-ghost" type="submit">{{ icon('x', 16) }} Отключить автопродление</button>
+              {% else %}
+                <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
+              {% endif %}
+            </form>
+          {% else %}
+            <p class="muted">Для этой подписки не найден тариф — автопродление недоступно.</p>
+          {% endif %}
         </div>
 
         <div class="card tip-card">

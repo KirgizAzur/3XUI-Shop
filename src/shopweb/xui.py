@@ -212,6 +212,14 @@ def client_ips(host: dict[str, Any], email: str) -> list[dict[str, Any]] | None:
     return None
 
 
+def clear_client_ips(host: dict[str, Any], email: str) -> bool:
+    """Сбрасывает накопленный журнал IP клиента в 3x-ui."""
+    quoted = requests.utils.quote(email, safe="")
+    resp = _request(host, "POST", f"/clients/clearIps/{quoted}")
+    _check(resp, "Не удалось сбросить IP-адреса")
+    return True
+
+
 def device_count(host: dict[str, Any], email: str) -> int | None:
     """Количество IP, с которых клиент подключался (современный API 3x-ui)."""
     ips = client_ips(host, email)
