@@ -49,37 +49,6 @@
     <div class="account-grid">
       <div class="account-main">
         {% if nearest %}
-          <div class="card subscription-hero">
-            <div class="sub-hero-head">
-              <div class="sub-hero-title">
-                <span class="host-flag big">{{ flags(nearest.flag, 22) }}</span>
-                <div>
-                  <span class="sub-label">Ваша подписка</span>
-                  <h2>{{ nearest.host_name }}</h2>
-                  <span class="sub-server">{{ nearest.server_label or 'Высокоскоростной сервер' }}</span>
-                </div>
-              </div>
-              <span class="status-pill {{ 'status-warning' if nearest.is_pending else 'status-success' }}"><i></i> {{ 'Ждёт подключения' if nearest.is_pending else 'Активна' }}</span>
-            </div>
-            <div class="sub-progress">
-              {% if nearest.is_pending %}
-                <div class="sub-progress-info">
-                  <span>Срок начнётся после первого подключения</span>
-                  <span>{{ (nearest.pending_duration_value or nearest.pending_months)|duration(nearest.pending_duration_unit or 'month') }}</span>
-                </div>
-              {% else %}
-                <div class="sub-progress-info">
-                  <span>Осталось {{ nearest.time_left }}</span>
-                  <span>до {{ nearest.expiry_at|expiry }}</span>
-                </div>
-              {% endif %}
-              <div class="progress"><i style="width: {{ nearest.progress }}%"></i></div>
-            </div>
-            <div class="sub-hero-actions">
-              <a class="btn btn-primary" href="{{ url_for('account.subscription', key_id=nearest.id) }}">{{ icon('link', 16) }} Открыть подписку</a>
-              <a class="btn btn-ghost" href="{{ url_for('account.subscription_renew', key_id=nearest.id) }}">Продлить</a>
-            </div>
-          </div>
         {% else %}
           <div class="card empty-card">
             <span class="empty-icon">{{ icon('shield', 30) }}</span>
