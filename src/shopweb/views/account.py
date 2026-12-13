@@ -244,6 +244,20 @@ def subscriptions():
             )
         else:
             key["traffic_percent"] = None
+        if key.get("device_limit") and key.get("devices_used") is not None:
+            key["device_percent"] = min(
+                100,
+                max(
+                    0,
+                    round(
+                        float(key["devices_used"])
+                        / float(key["device_limit"])
+                        * 100
+                    ),
+                ),
+            )
+        else:
+            key["device_percent"] = None
     return render_template("account/subscriptions.html", keys=keys, user=user)
 
 

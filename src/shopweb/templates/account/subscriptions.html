@@ -33,27 +33,16 @@
                 <i></i> {{ 'Ждёт подключения' if key.is_pending else ('Активна' if key.is_active else 'Истекла') }}
               </span>
             </div>
-            <div class="key-meta">
-              {% if key.is_pending %}
-                <div><span>Срок</span><strong>После подключения</strong></div>
-                <div><span>Тариф</span><strong>{{ (key.pending_duration_value or key.pending_months)|duration(key.pending_duration_unit or 'month') }}</strong></div>
-              {% else %}
-                <div><span>Действует до</span><strong>{{ key.expiry_at|expiry }}</strong></div>
-                <div><span>Осталось</span><strong>{{ key.time_left }}</strong></div>
-              {% endif %}
-              {% if key.traffic_limit_gb %}<div><span>Трафик</span><strong>{% if key.traffic_used_gb is not none %}{{ '%.2f'|format(key.traffic_used_gb) }}{% else %}—{% endif %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ</strong></div>{% endif %}
-              {% if key.device_limit %}<div><span>Устройств</span><strong>{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}</strong></div>{% endif %}
+            <div class="key-progress-labels">
+              <span>Срок <b>{{ key.time_left }}</b></span>
+              <span>Трафик <b>{% if key.traffic_limit_gb %}{{ '%.0f'|format(key.traffic_percent or 0) }}%{% else %}—{% endif %}</b></span>
+              <span>Устройства <b>{% if key.device_limit %}{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}{% else %}—{% endif %}</b></span>
             </div>
-            <div class="key-progress">
-              <div class="key-progress-label"><span>Срок</span><span>{{ key.time_left }}</span></div>
-              <div class="progress"><i style="width: {{ key.time_percent }}%"></i></div>
+            <div class="key-progress-combined" title="Срок: {{ key.time_left }} · Трафик: {% if key.traffic_limit_gb %}{{ '%.0f'|format(key.traffic_percent or 0) }}%{% else %}без лимита{% endif %} · Устройства: {% if key.device_limit %}{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}{% else %}без лимита{% endif %}">
+              <span class="key-progress-segment"><i style="width: {{ key.time_percent }}%"></i></span>
+              <span class="key-progress-segment"><i style="width: {{ key.traffic_percent or 0 }}%"></i></span>
+              <span class="key-progress-segment"><i style="width: {{ key.device_percent or 0 }}%"></i></span>
             </div>
-            {% if key.traffic_limit_gb %}
-              <div class="key-progress">
-                <div class="key-progress-label"><span>Трафик</span><span>{{ '%.0f'|format(key.traffic_percent or 0) }}%</span></div>
-                <div class="progress"><i style="width: {{ key.traffic_percent or 0 }}%"></i></div>
-              </div>
-            {% endif %}
             <div class="key-link-row">
               {% if key.link %}
                 <input class="input mono" readonly value="{{ key.link }}" data-copy-value>

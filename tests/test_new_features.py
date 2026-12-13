@@ -66,7 +66,9 @@ def test_subscriptions_list_shows_traffic_and_devices(app, client, monkeypatch):
     monkeypatch.setattr(xui, "traffic_used", lambda host, email: int(8.4 * 1024 ** 3))
     monkeypatch.setattr(xui, "device_count", lambda host, email: 1)
     html = client.get("/account/subscriptions").get_data(as_text=True)
-    assert "8.40 / 50.00 ГБ" in html
+    assert 'class="key-progress-labels"' in html
+    assert 'class="key-progress-combined"' in html
+    assert "17%" in html
     assert "1 / 3" in html
 
 
