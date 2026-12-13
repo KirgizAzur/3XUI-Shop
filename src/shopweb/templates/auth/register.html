@@ -69,6 +69,7 @@
           <div class="input-icon">
             {{ icon('lock', 17) }}
             <input type="password" name="password2" required autocomplete="new-password" placeholder="Ещё раз">
+            <button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button>
           </div>
         </label>
         {% if ref_code %}
