@@ -39,7 +39,7 @@
             <tr>
               <td class="mono"><strong>{{ promo.code }}</strong>{% if promo.comment %}<br><span class="muted small">{{ promo.comment }}</span>{% endif %}</td>
               <td>{% if promo.kind == 'percent' %}{{ promo.value|int }}%{% else %}{{ promo.value|money }}{% endif %}</td>
-              <td>{{ promo.used_count }} / {{ promo.usages }}</td>
+              <td>{{ promo.used_count }}</td>
               <td>{{ promo.max_uses or '∞' }}</td>
               <td>{{ promo.valid_until|dt if promo.valid_until else 'бессрочно' }}</td>
               <td><span class="badge badge-{{ 'success' if promo.active else 'muted' }}">{{ 'Активен' if promo.active else 'Выключен' }}</span></td>
