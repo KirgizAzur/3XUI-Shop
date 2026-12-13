@@ -11,13 +11,15 @@
   <form method="post" action="{{ url_for('admin.promo_create') }}" class="form-grid plan-create-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="field"><span>Код</span><input class="input mono" type="text" name="code" required maxlength="32" placeholder="WELCOME10" style="text-transform: uppercase"></label>
-    <label class="field"><span>Тип</span>
-      <select class="input" name="kind">
-        <option value="percent">Процент</option>
-        <option value="amount">Фиксированная сумма, ₽</option>
-      </select>
+    <label class="field"><span>Значение</span>
+      <div class="device-limit-row">
+        <input class="input" type="number" name="value" min="0.01" step="0.01" required placeholder="10">
+        <select class="input device-limit-type" name="kind">
+          <option value="percent">Процент</option>
+          <option value="amount">Сумма, ₽</option>
+        </select>
+      </div>
     </label>
-    <label class="field"><span>Значение</span><input class="input" type="number" name="value" min="0.01" step="0.01" required placeholder="10"></label>
     <label class="field"><span>Лимит использований</span><input class="input" type="number" name="max_uses" min="1" placeholder="Без лимита"></label>
     <label class="field"><span>На пользователя</span><input class="input" type="number" name="per_user" min="1" value="1"></label>
     <label class="field"><span>Действует до</span><input class="input" type="date" name="valid_until"></label>
