@@ -59,6 +59,32 @@
           </div>
         </div>
 
+        <div class="card auto-renew-card">
+          <div class="card-head">
+            <h3>{{ icon('refresh', 18) }} Автопродление</h3>
+            <span class="badge {{ 'badge-success' if key.auto_renew else 'badge-muted' }}">{{ 'Включено' if key.auto_renew else 'Выключено' }}</span>
+          </div>
+          {% if key.is_unlimited %}
+            <p class="muted">У бессрочной подписки нет даты окончания — автопродление не нужно.</p>
+          {% elif key.is_pending %}
+            <p class="muted">Автопродление станет доступно после активации подписки.</p>
+          {% elif auto_renew_plan %}
+            <p>Спишем <strong>{{ auto_renew_plan.price|money }}</strong> с баланса за 24 часа до окончания подписки и продлим её на тот же срок.</p>
+            <form method="post" action="{{ url_for('account.subscription_auto_renew', key_id=key.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="auto_renew" value="{{ '0' if key.auto_renew else '1' }}">
+              {% if key.auto_renew %}
+                <button class="btn btn-ghost" type="submit">{{ icon('x', 16) }} Отключить автопродление</button>
+              {% else %}
+                <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Включить автопродление</button>
+              {% endif %}
+            </form>
+            <span class="field-hint">Для списания нужно не меньше {{ auto_renew_plan.price|money }} на балансе. Если средств не хватит, автопродление попробует списать их позже.</span>
+          {% else %}
+            <p class="muted">Для этой подписки не найден тариф — автопродление недоступно.</p>
+          {% endif %}
+        </div>
+
         <div class="card">
           <div class="card-head">
             <h3>{{ icon('info', 18) }} Как подключиться</h3>

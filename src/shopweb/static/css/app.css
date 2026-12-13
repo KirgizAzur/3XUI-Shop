@@ -1663,3 +1663,7 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .balance-topup-form .pay-method-body { width: 100%; }
 .balance-topup-form .pay-text strong, .balance-topup-form .pay-text small { overflow-wrap: anywhere; }
 .balance-topup-form .topup-submit { margin-top: auto; }
+
+.auto-renew-card p { margin: 0 0 14px; color: var(--text-2); font-size: 13px; line-height: 1.65; }
+.auto-renew-card form { margin-bottom: 10px; }
+.auto-renew-card .field-hint { display: block; }

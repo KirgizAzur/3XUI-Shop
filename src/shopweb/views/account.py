@@ -220,6 +220,7 @@ def subscription(key_id: int):
     link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
     traffic_used_gb, devices_used = _key_usage(key, host)
     guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
+    auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     return render_template(
         "account/subscription.html",
         key=key,
@@ -231,7 +232,38 @@ def subscription(key_id: int):
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,
         guide_intro=(db.get_setting("connect_intro") or "").strip(),
+        auto_renew_plan=auto_renew_plan,
     )
+
+
+@bp.post("/subscriptions/<int:key_id>/auto-renew")
+@login_required
+def subscription_auto_renew(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    enabled = request.form.get("auto_renew") == "1"
+    if enabled:
+        if key.get("is_pending"):
+            flash("Автопродление станет доступно после активации подписки", "warning")
+            return redirect(url_for("account.subscription", key_id=key_id))
+        if key.get("is_unlimited"):
+            flash("У бессрочной подписки нечего продлевать", "warning")
+            return redirect(url_for("account.subscription", key_id=key_id))
+        plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+        if not plan:
+            flash("Для этой подписки не найден тариф — автопродление недоступно", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
+        if not plan.get("is_active") or not plan.get("host_active"):
+            flash("Тариф или сервер отключён — автопродление недоступно", "danger")
+            return redirect(url_for("account.subscription", key_id=key_id))
+    db.set_auto_renew(key_id, enabled)
+    flash(
+        "Автопродление включено: спишем средства за 24 часа до окончания"
+        if enabled
+        else "Автопродление отключено",
+        "success",
+    )
+    return redirect(url_for("account.subscription", key_id=key_id))
 
 
 @bp.get("/subscriptions/<int:key_id>/renew")

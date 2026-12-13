@@ -245,6 +245,8 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     comment     TEXT,
     device_limit INTEGER NOT NULL DEFAULT 0,
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
+    auto_renew INTEGER NOT NULL DEFAULT 0,
+    auto_renew_attempted_at TEXT,
     pending_activation INTEGER NOT NULL DEFAULT 0,
     pending_months INTEGER NOT NULL DEFAULT 0,
     pending_duration_value INTEGER NOT NULL DEFAULT 0,
@@ -413,6 +415,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "auto_renew", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "auto_renew_attempted_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "pending_activation", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_months", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "pending_duration_value", "INTEGER NOT NULL DEFAULT 0")
@@ -1341,7 +1345,7 @@ def update_key(key_id: int, **fields: Any) -> bool:
         "client_uuid", "sub_token", "expiry_at", "comment", "email", "host_id",
         "plan_id", "device_limit", "traffic_limit_gb", "pending_activation",
         "pending_months", "pending_duration_value", "pending_duration_unit",
-        "started_at",
+        "started_at", "auto_renew", "auto_renew_attempted_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1467,6 +1471,53 @@ def user_keys(user_id: int) -> list[dict[str, Any]]:
     for row in rows:
         _decorate_key(row)
     return rows
+
+
+def keys_due_auto_renew(
+    now_iso: str, cutoff_iso: str, retry_before_iso: str
+) -> list[dict[str, Any]]:
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                """
+                SELECT * FROM vpn_keys
+                WHERE auto_renew = 1
+                  AND pending_activation = 0
+                  AND expiry_at > ?
+                  AND expiry_at <= ?
+                  AND (auto_renew_attempted_at IS NULL OR auto_renew_attempted_at <= ?)
+                ORDER BY expiry_at, id
+                """,
+                (now_iso, cutoff_iso, retry_before_iso),
+            )
+        )
+    for row in rows:
+        _decorate_key(row)
+    return rows
+
+
+def claim_auto_renew_attempt(
+    key_id: int, attempted_at: str, retry_before_iso: str
+) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE vpn_keys
+            SET auto_renew_attempted_at = ?, updated_at = ?
+            WHERE id = ? AND auto_renew = 1
+              AND (auto_renew_attempted_at IS NULL OR auto_renew_attempted_at <= ?)
+            """,
+            (attempted_at, utcnow(), key_id, retry_before_iso),
+        )
+        return cur.rowcount > 0
+
+
+def set_auto_renew(key_id: int, enabled: bool) -> bool:
+    return update_key(
+        key_id,
+        auto_renew=1 if enabled else 0,
+        auto_renew_attempted_at=None,
+    )
 
 
 def _key_progress(row: dict[str, Any]) -> int:

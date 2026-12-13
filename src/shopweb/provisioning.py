@@ -312,8 +312,120 @@ def cleanup_expired_keys(grace_hours: int = 24) -> dict[str, int]:
     return {"deleted": deleted, "panel_failed": panel_failed}
 
 
+AUTO_RENEW_WINDOW = timedelta(hours=24)
+AUTO_RENEW_RETRY = timedelta(hours=1)
+
+
+def _auto_renew_key(key: dict[str, Any], plan: dict[str, Any], host: dict[str, Any]) -> dict:
+    user = db.get_user(int(key["user_id"]))
+    if not user:
+        return {"ok": False, "skipped": True, "error": "Пользователь не найден"}
+    if not plan.get("is_active") or not plan.get("host_active"):
+        return {"ok": False, "skipped": True, "error": "Тариф или сервер отключён"}
+    price = round(float(plan.get("price") or 0), 2)
+    if price < 0:
+        return {"ok": False, "skipped": True, "error": "Некорректная цена тарифа"}
+    duration_value = int(plan.get("duration_value") or 0)
+    duration_unit = plan.get("duration_unit") or DEFAULT_DURATION_UNIT
+    if duration_value <= 0:
+        duration_value = int(plan.get("months") or 0)
+        duration_unit = DEFAULT_DURATION_UNIT
+    duration_value, duration_unit = normalize_duration(duration_value, duration_unit)
+    if duration_value <= 0:
+        return {"ok": False, "skipped": True, "error": "Некорректный срок тарифа"}
+
+    balance = round(float(user.get("balance") or 0), 2)
+    if balance + 0.0001 < price:
+        return {"ok": False, "skipped": True, "error": "Недостаточно средств на балансе"}
+
+    order = db.create_order(
+        user_id=int(user["id"]),
+        kind="purchase",
+        amount=price,
+        discount=0,
+        total=price,
+        plan_id=int(plan["id"]),
+        host_id=int(host["id"]),
+        key_id=int(key["id"]),
+        months=max(1, round(duration_to_months(duration_value, duration_unit))),
+        duration_value=duration_value,
+        duration_unit=duration_unit,
+        email=user.get("email") or "",
+        payment_method="balance",
+        status="created",
+    )
+    if not order:
+        return {"ok": False, "skipped": False, "error": "Не удалось создать заказ"}
+
+    charged = False
+    try:
+        if price > 0:
+            balance_after = db.adjust_balance(int(user["id"]), -price)
+            if balance_after is None:
+                db.fail_order(int(order["id"]), "Недостаточно средств на балансе")
+                return {"ok": False, "skipped": True, "error": "Недостаточно средств на балансе"}
+            charged = True
+        paid = db.mark_order_paid(
+            int(order["id"]),
+            payment_id=f"auto:{order['public_id']}",
+            method="balance",
+        )
+        if not paid:
+            raise RuntimeError("Не удалось отметить заказ оплаченным")
+        result = fulfill_order(int(order["id"]), method="balance")
+        if not result.get("ok"):
+            raise RuntimeError(result.get("error") or "Не удалось выдать подписку")
+        return {"ok": True, "order_id": int(order["id"]), "key_id": int(key["id"])}
+    except Exception as exc:  # noqa: BLE001 - ошибка фонового продления
+        if charged:
+            db.adjust_balance(int(user["id"]), price)
+        try:
+            db.fail_order(int(order["id"]), str(exc))
+        except Exception:
+            logger.exception("Не удалось пометить авто-заказ %s ошибочным", order.get("id"))
+        logger.exception("Ошибка автопродления подписки %s: %s", key.get("id"), exc)
+        return {"ok": False, "skipped": False, "error": str(exc)}
+
+
+def auto_renew_keys(now: datetime | None = None) -> dict[str, int]:
+    """Продлевает подписки с включённым автопродлением за сутки до конца."""
+    current = now or _now()
+    now_iso = current.isoformat(timespec="seconds")
+    cutoff_iso = (current + AUTO_RENEW_WINDOW).isoformat(timespec="seconds")
+    retry_before_iso = (current - AUTO_RENEW_RETRY).isoformat(timespec="seconds")
+    keys = db.keys_due_auto_renew(now_iso, cutoff_iso, retry_before_iso)
+    renewed = skipped = failed = 0
+    for key in keys:
+        if not db.claim_auto_renew_attempt(int(key["id"]), now_iso, retry_before_iso):
+            continue
+        host = db.get_host(int(key["host_id"])) if key.get("host_id") else None
+        plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+        if not host or not plan:
+            skipped += 1
+            logger.warning("Автопродление подписки %s: нет сервера или тарифа", key.get("id"))
+            continue
+        result = _auto_renew_key(key, plan, host)
+        if result.get("ok"):
+            renewed += 1
+            logger.info("Автопродление подписки %s выполнено", key.get("id"))
+        elif result.get("skipped"):
+            skipped += 1
+            logger.info(
+                "Автопродление подписки %s пропущено: %s",
+                key.get("id"),
+                result.get("error"),
+            )
+        else:
+            failed += 1
+    return {"renewed": renewed, "skipped": skipped, "failed": failed}
+
+
 def _expired_cleanup_loop() -> None:
     while True:
+        try:
+            auto_renew_keys()
+        except Exception:
+            logger.exception("Ошибка фонового автопродления подписок")
         try:
             cleanup_expired_keys()
         except Exception:
