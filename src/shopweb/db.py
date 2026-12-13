@@ -222,6 +222,7 @@ CREATE TABLE IF NOT EXISTS plans (
     features    TEXT,
     badge       TEXT,
     device_limit INTEGER NOT NULL DEFAULT 0,
+    device_limit_type TEXT NOT NULL DEFAULT 'ip',
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     start_on_first_use INTEGER NOT NULL DEFAULT 0,
     is_featured INTEGER NOT NULL DEFAULT 0,
@@ -405,6 +406,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "avatar_url", "TEXT")
     _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "device_limit_type", "TEXT NOT NULL DEFAULT 'ip'")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "is_featured", "INTEGER NOT NULL DEFAULT 0")
@@ -1163,6 +1165,7 @@ def create_plan(
     is_active: int = 1,
     sort_order: int = 0,
     device_limit: int = 0,
+    device_limit_type: str = "ip",
     traffic_limit_gb: int = 0,
     start_on_first_use: int = 0,
     duration_value: int | None = None,
@@ -1175,6 +1178,7 @@ def create_plan(
     )
     months_compat = max(1, round(duration_to_months(value, unit)))
     featured = 1 if is_featured else 0
+    limit_type = device_limit_type if device_limit_type in {"ip", "hwid"} else "ip"
     with connect() as conn:
         if featured:
             conn.execute(
@@ -1184,16 +1188,16 @@ def create_plan(
             """
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
                                price, old_price, features, badge, is_active,
-                               sort_order, device_limit, traffic_limit_gb,
+                               sort_order, device_limit, device_limit_type, traffic_limit_gb,
                                start_on_first_use, is_featured, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), months_compat, value, unit,
                 round(float(price), 2),
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
-                max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
+                max(0, int(device_limit)), limit_type, max(0, int(traffic_limit_gb)),
                 1 if start_on_first_use else 0, featured, utcnow(),
             ),
         )
@@ -1203,8 +1207,8 @@ def create_plan(
 def update_plan(plan_id: int, **fields: Any) -> bool:
     allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
                "price", "old_price", "features", "badge", "is_active",
-               "sort_order", "device_limit", "traffic_limit_gb", "start_on_first_use",
-               "is_featured"}
+               "sort_order", "device_limit", "device_limit_type", "traffic_limit_gb",
+               "start_on_first_use", "is_featured"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -1230,6 +1234,10 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
         updates["months"] = int(updates["months"])
     if "device_limit" in updates:
         updates["device_limit"] = max(0, int(updates["device_limit"]))
+    if "device_limit_type" in updates:
+        updates["device_limit_type"] = (
+            updates["device_limit_type"] if updates["device_limit_type"] in {"ip", "hwid"} else "ip"
+        )
     if "traffic_limit_gb" in updates:
         updates["traffic_limit_gb"] = max(0, int(updates["traffic_limit_gb"]))
     if "start_on_first_use" in updates:

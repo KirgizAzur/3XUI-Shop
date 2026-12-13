@@ -263,6 +263,11 @@ def subscription(key_id: int):
         guide_devices=guide_devices,
         guide_intro=(db.get_setting("connect_intro") or "").strip(),
         auto_renew_plan=auto_renew_plan,
+        device_limit_type=(
+            (auto_renew_plan or {}).get("device_limit_type")
+            if (auto_renew_plan or {}).get("device_limit_type") in {"ip", "hwid"}
+            else "ip"
+        ),
     )
 
 

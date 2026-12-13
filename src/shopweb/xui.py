@@ -270,14 +270,18 @@ def _client_payload(
     flow: str,
     existing: dict[str, Any] | None = None,
     device_limit: int | None = None,
+    device_limit_type: str = "ip",
     traffic_limit_gb: int | None = None,
 ) -> dict[str, Any]:
     existing = existing or {}
-    limit_ip = (
-        int(device_limit)
-        if device_limit is not None
-        else int(existing.get("limitIp") or 0)
-    )
+    limit_type = device_limit_type if device_limit_type in {"ip", "hwid"} else "ip"
+    if device_limit is None:
+        limit_ip = int(existing.get("limitIp") or 0)
+        limit_hwid = int(existing.get("limitHwid") or 0)
+    else:
+        limit = max(0, int(device_limit))
+        limit_ip = limit if limit_type == "ip" else 0
+        limit_hwid = limit if limit_type == "hwid" else 0
     if traffic_limit_gb is None:
         total_gb = int(existing.get("totalGB") or 0)
     else:
@@ -290,6 +294,7 @@ def _client_payload(
         "expiryTime": int(expiry_ms),
         "tgId": int(existing.get("tgId") or 0),
         "limitIp": max(0, limit_ip),
+        "limitHwid": max(0, limit_hwid),
         "enable": True,
         "flow": existing.get("flow") or flow or "",
     }
@@ -334,6 +339,7 @@ def upsert_client(
     client_uuid: str = "",
     sub_token: str = "",
     device_limit: int | None = None,
+    device_limit_type: str = "ip",
     traffic_limit_gb: int | None = None,
 ) -> dict[str, Any]:
     """Создаёт или обновляет клиента во всех inbound'ах хоста."""
@@ -354,6 +360,7 @@ def upsert_client(
         flow=(host.get("flow") or "").strip(),
         existing=existing,
         device_limit=device_limit,
+        device_limit_type=device_limit_type,
         traffic_limit_gb=traffic_limit_gb,
     )
     created = existing is None

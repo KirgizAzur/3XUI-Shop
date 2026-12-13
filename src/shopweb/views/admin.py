@@ -85,6 +85,12 @@ def _admin_nav() -> list[dict]:
     ]
 
 
+def _limit_type_for_key(key: dict) -> str:
+    plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+    limit_type = (plan or {}).get("device_limit_type")
+    return limit_type if limit_type in {"ip", "hwid"} else "ip"
+
+
 # ---------------------------------------------------------------------------
 # Обзор
 # ---------------------------------------------------------------------------
@@ -464,6 +470,7 @@ def host_update(host_id: int):
                     client_uuid=key.get("client_uuid") or "",
                     sub_token=key.get("sub_token") or "",
                     device_limit=int(key.get("device_limit") or 0),
+                    device_limit_type=_limit_type_for_key(key),
                     traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
                 )
                 if added_inbounds:
@@ -602,6 +609,11 @@ def plan_create():
             is_active=1 if request.form.get("is_active") else 0,
             sort_order=request.form.get("sort_order", type=int) or 0,
             device_limit=max(0, min(1000, request.form.get("device_limit", type=int) or 0)),
+            device_limit_type=(
+                request.form.get("device_limit_type")
+                if request.form.get("device_limit_type") in {"ip", "hwid"}
+                else "ip"
+            ),
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
@@ -641,6 +653,11 @@ def plan_update(plan_id: int):
             is_active=1 if request.form.get("is_active") else 0,
             sort_order=request.form.get("sort_order", type=int) or 0,
             device_limit=max(0, min(1000, request.form.get("device_limit", type=int) or 0)),
+            device_limit_type=(
+                request.form.get("device_limit_type")
+                if request.form.get("device_limit_type") in {"ip", "hwid"}
+                else "ip"
+            ),
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
@@ -778,6 +795,8 @@ def key_expiry(key_id: int):
         xui.upsert_client(
             host, email=key["email"], expiry_ms=0 if unlimited else int(new_dt.timestamp() * 1000),
             client_uuid=key.get("client_uuid") or "", sub_token=key.get("sub_token") or "",
+            device_limit=int(key.get("device_limit") or 0),
+            device_limit_type=_limit_type_for_key(key),
         )
         flash(success_message, "success")
     except xui.PanelError as exc:
@@ -820,6 +839,7 @@ def key_traffic(key_id: int):
             client_uuid=key.get("client_uuid") or "",
             sub_token=key.get("sub_token") or "",
             device_limit=int(key.get("device_limit") or 0),
+            device_limit_type=_limit_type_for_key(key),
             traffic_limit_gb=limit,
         )
         flash(

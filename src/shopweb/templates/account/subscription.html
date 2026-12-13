@@ -142,11 +142,19 @@
           <div class="stats-divider"></div>
           <div class="stats-block">
             <div class="stats-row">
-              <span>Устройства</span>
+              <span>{% if device_limit_type == 'hwid' %}Лимит устройств (HWID){% else %}Устройства{% endif %}</span>
               <strong>
-                {% if devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
+                {% if device_limit_type == 'hwid' %}
+                  {{ key.device_limit if key.device_limit else 'Без лимита' }}
+                {% elif devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
               </strong>
             </div>
+            {% if device_limit_type == 'hwid' %}
+              <div class="stats-row">
+                <span>IP-адреса</span>
+                <strong>{{ devices_used if devices_used is not none else '—' }}</strong>
+              </div>
+            {% endif %}
             {% if device_ips %}
               <div class="device-list">
                 {% for item in device_ips[:8] %}

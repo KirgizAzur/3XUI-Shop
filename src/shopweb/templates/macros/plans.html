@@ -22,7 +22,7 @@
   </div>
   <div class="plan-limits">
     <span>{{ icon('users', 13) }}
-      {% if plan.device_limit %}До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}
+      {% if plan.device_limit %}До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}{% if plan.device_limit_type == 'hwid' %} по HWID{% endif %}
       {% else %}Без лимита устройств{% endif %}
     </span>
     <span>{{ icon('globe', 13) }}

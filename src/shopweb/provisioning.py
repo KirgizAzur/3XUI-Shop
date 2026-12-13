@@ -59,12 +59,13 @@ def _pending_expiry() -> datetime:
     return _now() + timedelta(days=3650)
 
 
-def _plan_limits(plan: dict[str, Any] | None) -> tuple[int, int, bool]:
+def _plan_limits(plan: dict[str, Any] | None) -> tuple[int, int, bool, str]:
     plan = plan or {}
     return (
         max(0, int(plan.get("device_limit") or 0)),
         max(0, int(plan.get("traffic_limit_gb") or 0)),
         bool(plan.get("start_on_first_use")),
+        plan.get("device_limit_type") if plan.get("device_limit_type") in {"ip", "hwid"} else "ip",
     )
 
 
@@ -89,7 +90,7 @@ def provision_purchase(order: dict) -> dict:
         return {"ok": False, "error": "Некорректный срок подписки"}
 
     plan = db.get_plan(int(order["plan_id"])) if order.get("plan_id") else None
-    device_limit, traffic_limit_gb, start_on_first_use = _plan_limits(plan)
+    device_limit, traffic_limit_gb, start_on_first_use, device_limit_type = _plan_limits(plan)
 
     existing_key = None
     if order.get("key_id"):
@@ -153,6 +154,7 @@ def provision_purchase(order: dict) -> dict:
             client_uuid=client_uuid,
             sub_token=sub_token,
             device_limit=device_limit,
+            device_limit_type=device_limit_type,
             traffic_limit_gb=traffic_limit_gb,
         )
     except xui.PanelError as exc:
@@ -566,6 +568,8 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
     duration_value, duration_unit = normalize_duration(duration_value, duration_unit)
     if duration_value <= 0:
         return False
+    plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+    device_limit, traffic_limit_gb, _, device_limit_type = _plan_limits(plan)
     now = _now()
     new_expiry = add_duration(now, duration_value, duration_unit)
     try:
@@ -575,8 +579,9 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
             expiry_ms=int(new_expiry.timestamp() * 1000),
             client_uuid=key.get("client_uuid") or "",
             sub_token=key.get("sub_token") or "",
-            device_limit=int(key.get("device_limit") or 0),
-            traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
+            device_limit=device_limit or int(key.get("device_limit") or 0),
+            device_limit_type=device_limit_type,
+            traffic_limit_gb=traffic_limit_gb or int(key.get("traffic_limit_gb") or 0),
         )
     except xui.PanelError as exc:
         logger.warning("Не удалось активировать подписку %s: %s", key.get("id"), exc)
