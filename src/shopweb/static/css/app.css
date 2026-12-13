@@ -1744,3 +1744,7 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .key-progress-segment i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--cyan)); }
 .key-progress-segment:nth-child(2) i { background: linear-gradient(90deg, var(--cyan), var(--accent)); }
 .key-progress-segment:nth-child(3) i { background: linear-gradient(90deg, var(--success), var(--cyan)); }
+
+.key-progress-combined { gap: 4px; background: transparent; overflow: visible; }
+.key-progress-segment { height: 7px; border-radius: 99px; }
+.key-progress-segment + .key-progress-segment { border-left: 0; }

@@ -43,14 +43,6 @@
               <span class="key-progress-segment"><i style="width: {{ key.traffic_percent or 0 }}%"></i></span>
               <span class="key-progress-segment"><i style="width: {{ key.device_percent or 0 }}%"></i></span>
             </div>
-            <div class="key-link-row">
-              {% if key.link %}
-                <input class="input mono" readonly value="{{ key.link }}" data-copy-value>
-                <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev" aria-label="Скопировать">{{ icon('copy', 15) }}</button>
-              {% else %}
-                <span class="muted small">Ссылка появится после настройки сервера</span>
-              {% endif %}
-            </div>
             <div class="key-card-actions">
               <a class="btn btn-primary btn-sm" href="{{ url_for('account.subscription', key_id=key.id) }}">Открыть {{ icon('arrow-right', 14) }}</a>
               <a class="btn btn-ghost btn-sm" href="{{ url_for('account.subscription_renew', key_id=key.id) }}">Продлить</a>
