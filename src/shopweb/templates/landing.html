@@ -4,6 +4,7 @@
 {% from "macros/hero_petals.html" import hero_petals %}
 
 {% block title %}{{ brand_name }}{% if settings.get('site_title') %} — {{ settings.get('site_title') }}{% endif %}{% endblock %}
+{% block body_class %}page-public page-landing{% endblock %}
 
 {% block content %}
 <section class="hero">
