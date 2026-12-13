@@ -1686,3 +1686,5 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 
 .key-title-row { align-items: flex-start; }
 .key-title-row .status-pill { margin-left: auto; margin-top: 4px; }
+
+.account-breadcrumbs { margin-bottom: 18px; }

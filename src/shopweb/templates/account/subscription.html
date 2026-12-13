@@ -7,7 +7,7 @@
 {% block content %}
 <section class="account-page">
   <div class="container">
-    <div class="breadcrumbs"><a href="{{ url_for('account.subscriptions') }}">Мои подписки</a> {{ icon('chevron-left', 12) }} <span>{{ key.host_name }}</span></div>
+    <div class="breadcrumbs account-breadcrumbs"><a href="{{ url_for('account.subscriptions') }}">Мои подписки</a> {{ icon('chevron-left', 12) }} <span>{{ key.host_name }}</span></div>
     <div class="account-top">
       <div>
         <div class="key-title-row">
