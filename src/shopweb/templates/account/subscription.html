@@ -123,6 +123,10 @@
               <span>Действует до</span>
               <strong>{% if key.is_pending %}Начнётся после первого подключения{% else %}{{ key.expiry_at|expiry }}{% endif %}</strong>
             </div>
+            {% if not key.is_pending and not key.is_unlimited %}
+              <div class="stats-progress"><span style="width: {{ 100 - key.progress }}%"></span></div>
+              <span class="field-hint">Использовано {{ 100 - key.progress }}% срока</span>
+            {% endif %}
           </div>
           <div class="stats-divider"></div>
           <div class="stats-block">
