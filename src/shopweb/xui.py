@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -145,8 +146,8 @@ def traffic_used(host: dict[str, Any], email: str) -> int:
     return total
 
 
-def device_count(host: dict[str, Any], email: str) -> int | None:
-    """Количество IP, с которых клиент подключался (современный API 3x-ui)."""
+def client_ips(host: dict[str, Any], email: str) -> list[dict[str, Any]] | None:
+    """Возвращает IP-адреса клиента и время последнего подключения."""
     quoted = requests.utils.quote(email, safe="")
     for method, path in (
         ("POST", f"/clients/ips/{quoted}"),
@@ -165,13 +166,57 @@ def device_count(host: dict[str, Any], email: str) -> int | None:
         if not data.get("success"):
             continue
         items = data.get("obj") or []
-        if isinstance(items, list):
-            ips = {
-                str(item.get("ip")).strip()
-                for item in items
-                if isinstance(item, dict) and item.get("ip")
-            }
-            return len(ips)
+        if not isinstance(items, list):
+            return []
+        found: dict[str, dict[str, Any]] = {}
+        for item in items:
+            ip = ""
+            timestamp: int | None = None
+            if isinstance(item, dict):
+                ip = str(item.get("ip") or item.get("IP") or "").strip()
+                raw_ts = item.get("lastSeen") or item.get("timestamp") or item.get("last_seen")
+                try:
+                    timestamp = int(raw_ts) if raw_ts not in (None, "") else None
+                except (TypeError, ValueError):
+                    timestamp = None
+            elif isinstance(item, str):
+                text = item.strip()
+                if not text or text.lower() == "no ip record":
+                    continue
+                match = re.match(r"^(.*?)\s*\((\d+)\)\s*$", text)
+                if match:
+                    ip = match.group(1).strip()
+                    try:
+                        timestamp = int(match.group(2))
+                    except ValueError:
+                        timestamp = None
+                else:
+                    ip = text
+            if not ip:
+                continue
+            if timestamp and timestamp > 10**12:
+                timestamp //= 1000
+            last_seen = ""
+            if timestamp and timestamp > 0:
+                last_seen = datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat(
+                    timespec="seconds"
+                )
+            current = found.get(ip)
+            if current is None or (last_seen and last_seen > current.get("last_seen", "")):
+                found[ip] = {"ip": ip, "last_seen": last_seen}
+        return sorted(
+            found.values(),
+            key=lambda entry: entry.get("last_seen") or "",
+            reverse=True,
+        )
+    return None
+
+
+def device_count(host: dict[str, Any], email: str) -> int | None:
+    """Количество IP, с которых клиент подключался (современный API 3x-ui)."""
+    ips = client_ips(host, email)
+    if ips is not None:
+        return len(ips)
     # Старые панели: хотя бы понимаем, подключён ли клиент сейчас.
     try:
         resp = _request(host, "POST", "/clients/onlines")

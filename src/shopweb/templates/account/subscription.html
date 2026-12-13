@@ -145,6 +145,51 @@
           {% endif %}
         </div>
 
+        <div class="card stats-card">
+          <div class="card-head"><h3>{{ icon('server', 18) }} Статистика</h3></div>
+          <div class="stats-block">
+            <div class="stats-row">
+              <span>Трафик</span>
+              <strong>
+                {% if traffic_used_gb is not none %}
+                  {{ '%.2f'|format(traffic_used_gb) }} ГБ
+                  {% if key.traffic_limit_gb %}/ {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ{% endif %}
+                {% else %}—{% endif %}
+              </strong>
+            </div>
+            {% if key.traffic_limit_gb and traffic_percent is not none %}
+              <div class="stats-progress"><span style="width: {{ traffic_percent }}%"></span></div>
+              <span class="field-hint">Осталось {{ '%.2f'|format([key.traffic_limit_gb - (traffic_used_gb or 0), 0]|max) }} ГБ</span>
+            {% elif traffic_used_gb is not none %}
+              <span class="field-hint">Ограничения по трафику нет</span>
+            {% endif %}
+          </div>
+          <div class="stats-divider"></div>
+          <div class="stats-block">
+            <div class="stats-row">
+              <span>Устройства</span>
+              <strong>
+                {% if devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
+              </strong>
+            </div>
+            {% if device_ips %}
+              <div class="device-list">
+                {% for item in device_ips[:8] %}
+                  <div class="device-row">
+                    <code>{{ item.ip }}</code>
+                    {% if item.last_seen %}<small>{{ item.last_seen|dt }}</small>{% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+              {% if device_ips|length > 8 %}
+                <span class="field-hint">Ещё {{ device_ips|length - 8 }} устройств</span>
+              {% endif %}
+            {% else %}
+              <span class="field-hint">Подключений пока нет</span>
+            {% endif %}
+          </div>
+        </div>
+
         <div class="card tip-card">
           {{ icon('zap', 20) }}
           <h3>Совет</h3>

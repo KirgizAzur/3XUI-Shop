@@ -179,20 +179,37 @@ def dashboard():
     )
 
 
-def _key_usage(key: dict, host: dict) -> tuple[float | None, int | None]:
+def _key_usage(
+    key: dict,
+    host: dict,
+    *,
+    include_devices_list: bool = False,
+    with_traffic: bool = False,
+) -> tuple[float | None, int | None, list[dict]]:
     traffic_used_gb = None
     devices_used = None
-    if key.get("traffic_limit_gb"):
+    device_ips: list[dict] = []
+    if with_traffic or key.get("traffic_limit_gb"):
         try:
             traffic_used_gb = round(xui.traffic_used(host, key["email"]) / (1024 ** 3), 2)
         except xui.PanelError:
             pass
-    if key.get("device_limit"):
+    if include_devices_list:
+        try:
+            ips = xui.client_ips(host, key["email"])
+            if ips is not None:
+                device_ips = ips
+                devices_used = len(device_ips)
+            elif key.get("device_limit"):
+                devices_used = xui.device_count(host, key["email"])
+        except xui.PanelError:
+            pass
+    elif key.get("device_limit"):
         try:
             devices_used = xui.device_count(host, key["email"])
         except xui.PanelError:
             pass
-    return traffic_used_gb, devices_used
+    return traffic_used_gb, devices_used, device_ips
 
 
 @bp.get("/subscriptions")
@@ -207,7 +224,7 @@ def subscriptions():
         if key.get("traffic_limit_gb") or key.get("device_limit"):
             panel_host = db.get_host(int(key["host_id"]))
             if panel_host:
-                key["traffic_used_gb"], key["devices_used"] = _key_usage(key, panel_host)
+                key["traffic_used_gb"], key["devices_used"], _ = _key_usage(key, panel_host)
     return render_template("account/subscriptions.html", keys=keys, user=user)
 
 
@@ -218,7 +235,18 @@ def subscription(key_id: int):
     key = _owned_key(key_id, user)
     host = db.get_host(int(key["host_id"]))
     link = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
-    traffic_used_gb, devices_used = _key_usage(key, host)
+    traffic_used_gb, devices_used, device_ips = _key_usage(
+        key,
+        host,
+        include_devices_list=True,
+        with_traffic=True,
+    )
+    traffic_percent = None
+    if traffic_used_gb is not None and key.get("traffic_limit_gb"):
+        traffic_percent = min(
+            100,
+            max(0, round(traffic_used_gb / float(key["traffic_limit_gb"]) * 100)),
+        )
     guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
     auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     return render_template(
@@ -228,6 +256,8 @@ def subscription(key_id: int):
         link=link,
         traffic_used_gb=traffic_used_gb,
         devices_used=devices_used,
+        device_ips=device_ips,
+        traffic_percent=traffic_percent,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,
