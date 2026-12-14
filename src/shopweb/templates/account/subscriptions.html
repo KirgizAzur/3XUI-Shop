@@ -19,6 +19,8 @@
 
     {% include "account/_nav.html" %}
 
+    {% include "account/_trial_offer.html" %}
+
     {% if keys %}
       <div class="key-grid">
         {% for key in keys %}
@@ -37,7 +39,7 @@
             <div class="key-identity">
               <div class="key-identity-copy">
                 <strong>{% if key.title %}{{ key.title }}{% else %}{{ subscription_code }}{% endif %}</strong>
-                <span>Тариф: {{ key.plan_name or '—' }}</span>
+                <span>Тариф: {{ key.plan_name or ('Пробный период' if key.title == 'Пробный период' else '—') }}</span>
               </div>
             </div>
             <div class="key-progress-labels">

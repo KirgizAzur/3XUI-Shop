@@ -16,6 +16,8 @@
 
     {% include "account/_nav.html" %}
 
+    {% include "account/_trial_offer.html" %}
+
     {% if request.args.get('welcome') %}
       <div class="callout callout-success">
         {{ icon('sparkles', 20) }}

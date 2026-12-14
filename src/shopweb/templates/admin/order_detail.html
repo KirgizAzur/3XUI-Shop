@@ -44,7 +44,7 @@
     <dl class="info-list info-list-wide">
       <div><dt>Номер</dt><dd class="mono">{{ order.public_id }}</dd></div>
       <div><dt>Пользователь</dt><dd><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a></dd></div>
-      <div><dt>Тип</dt><dd>{{ 'Покупка' if order.kind == 'purchase' else 'Пополнение' }}</dd></div>
+      <div><dt>Тип</dt><dd>{{ 'Пробный период' if order.payment_method == 'trial' else ('Покупка' if order.kind == 'purchase' else 'Пополнение') }}</dd></div>
       <div><dt>Тариф</dt><dd>{{ order.plan_name or '—' }}</dd></div>
       <div><dt>Сервер</dt><dd>{{ order.host_name or '—' }}</dd></div>
       <div><dt>Срок</dt><dd>{{ (order.duration_value or order.months)|duration(order.duration_unit or 'month') }}</dd></div>

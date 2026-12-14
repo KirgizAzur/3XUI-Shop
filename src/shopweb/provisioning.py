@@ -69,6 +69,100 @@ def _plan_limits(plan: dict[str, Any] | None) -> tuple[int, int, bool, str]:
     )
 
 
+def trial_availability(user: dict[str, Any] | None) -> dict[str, Any]:
+    settings = db.get_settings()
+    result: dict[str, Any] = {
+        "available": False,
+        "enabled": settings.get("trial_enabled") == "1",
+        "reason": "",
+        "host_name": "",
+        "duration_value": 0,
+        "duration_unit": "day",
+        "traffic_limit_gb": 0,
+        "device_limit": 0,
+        "device_limit_type": "ip",
+        "require_telegram": settings.get("trial_require_telegram") == "1",
+    }
+    if not result["enabled"]:
+        result["reason"] = "Пробный период отключён"
+        return result
+    user = user or {}
+    if user.get("trial_used_at"):
+        result["reason"] = "Вы уже использовали пробный период"
+        return result
+    host_id = (settings.get("trial_host_id") or "").strip()
+    host = db.get_host(int(host_id)) if host_id.isdigit() else None
+    if not host or not host.get("is_active"):
+        result["reason"] = "Сервер пробного периода недоступен"
+        return result
+    if result["require_telegram"] and not user.get("telegram_id"):
+        result["reason"] = "Привяжите Telegram, чтобы получить пробный период"
+        return result
+    try:
+        duration_value = max(1, min(3650, int(settings.get("trial_duration_value") or 3)))
+    except ValueError:
+        duration_value = 3
+    duration_unit = settings.get("trial_duration_unit") or "day"
+    if duration_unit not in {"hour", "day", "month", "year"}:
+        duration_unit = "day"
+    limit_type = settings.get("trial_device_limit_type") or "ip"
+    result.update(
+        {
+            "available": True,
+            "host_name": host.get("name") or "",
+            "duration_value": duration_value,
+            "duration_unit": duration_unit,
+            "traffic_limit_gb": max(0, int(settings.get("trial_traffic_gb") or 0)),
+            "device_limit": max(0, int(settings.get("trial_device_limit") or 0)),
+            "device_limit_type": limit_type if limit_type in {"ip", "hwid"} else "ip",
+        }
+    )
+    return result
+
+
+def start_trial(user: dict[str, Any]) -> dict[str, Any]:
+    info = trial_availability(user)
+    if not info["available"]:
+        return {"ok": False, "error": info["reason"]}
+    user_id = int(user["id"])
+    if not db.claim_trial(user_id, _now().isoformat(timespec="seconds")):
+        return {"ok": False, "error": "Вы уже использовали пробный период"}
+    settings = db.get_settings()
+    host = db.get_host(int(settings["trial_host_id"]))
+    if not host:
+        db.update_user(user_id, trial_used_at=None)
+        return {"ok": False, "error": "Сервер пробного периода недоступен"}
+    duration_value = int(info["duration_value"])
+    duration_unit = str(info["duration_unit"])
+    months = max(1, round(duration_to_months(duration_value, duration_unit)))
+    order = db.create_order(
+        user_id=user_id,
+        kind="purchase",
+        amount=0,
+        discount=0,
+        total=0,
+        host_id=int(host["id"]),
+        months=months,
+        duration_value=duration_value,
+        duration_unit=duration_unit,
+        email=user.get("email") or "",
+        payment_method="trial",
+        status="paid",
+        payment_id=f"trial:{user_id}:{_now().strftime('%Y%m%d%H%M%S')}",
+    )
+    if not order:
+        db.update_user(user_id, trial_used_at=None)
+        return {"ok": False, "error": "Не удалось создать заказ пробного периода"}
+    result = fulfill_order(int(order["id"]), method="trial")
+    if not result.get("ok"):
+        db.update_user(user_id, trial_used_at=None)
+        db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи пробного периода")
+        return {"ok": False, "error": result.get("error") or "Ошибка выдачи пробного периода"}
+    key_id = int(result["key_id"])
+    db.update_key(key_id, title="Пробный период", comment="Пробный период")
+    return {"ok": True, "key_id": key_id}
+
+
 def provision_purchase(order: dict) -> dict:
     """Создаёт/продлевает ключ по оплаченному заказу. Возвращает dict."""
     user = db.get_user(int(order["user_id"]))
@@ -90,7 +184,18 @@ def provision_purchase(order: dict) -> dict:
         return {"ok": False, "error": "Некорректный срок подписки"}
 
     plan = db.get_plan(int(order["plan_id"])) if order.get("plan_id") else None
-    device_limit, traffic_limit_gb, start_on_first_use, device_limit_type = _plan_limits(plan)
+    if order.get("payment_method") == "trial":
+        settings = db.get_settings()
+        device_limit = max(0, int(settings.get("trial_device_limit") or 0))
+        traffic_limit_gb = max(0, int(settings.get("trial_traffic_gb") or 0))
+        start_on_first_use = False
+        device_limit_type = (
+            settings.get("trial_device_limit_type")
+            if settings.get("trial_device_limit_type") in {"ip", "hwid"}
+            else "ip"
+        )
+    else:
+        device_limit, traffic_limit_gb, start_on_first_use, device_limit_type = _plan_limits(plan)
 
     existing_key = None
     if order.get("key_id"):
@@ -533,7 +638,10 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
     _record_purchase_transaction(order, method or order.get("payment_method") or "manual")
     _apply_promo(order)
     _credit_referral(order)
-    notifications.notify_purchase(order)
+    if order.get("payment_method") == "trial":
+        notifications.notify_trial(order)
+    else:
+        notifications.notify_purchase(order)
     logger.info("Заказ %s выполнен, ключ %s", order["public_id"], result["key_id"])
     return {"ok": True, "order": order, "key_id": result["key_id"]}
 

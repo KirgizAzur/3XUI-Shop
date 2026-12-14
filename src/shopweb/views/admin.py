@@ -39,6 +39,7 @@ BOOLEAN_SETTINGS = {
     "yookassa_enabled", "yookassa_receipts", "cryptobot_enabled", "heleket_enabled",
     "platega_enabled", "referrals_enabled", "telegram_login_enabled",
     "telegram_notifications_enabled", "smtp_tls", "smtp_ssl",
+    "trial_enabled", "trial_require_telegram",
 }
 
 GENERAL_KEYS = [
@@ -59,6 +60,11 @@ PAYMENT_KEYS = [
 ]
 CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text", "connect_intro"]
 REFERRAL_KEYS = ["referrals_enabled", "referral_percent"]
+TRIAL_KEYS = [
+    "trial_enabled", "trial_host_id", "trial_duration_value", "trial_duration_unit",
+    "trial_traffic_gb", "trial_device_limit", "trial_device_limit_type",
+    "trial_require_telegram",
+]
 SECRET_KEYS = {
     "yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key",
     "telegram_bot_token", "smtp_password",
@@ -948,6 +954,7 @@ def settings():
             "payments": PAYMENT_KEYS,
             "content": CONTENT_KEYS,
             "referral": REFERRAL_KEYS,
+            "trial": TRIAL_KEYS,
         }
         keys = mapping.get(tab, GENERAL_KEYS)
         values: dict[str, str] = {}
@@ -1038,6 +1045,31 @@ def settings():
                     values["usdt_rub_rate"] = f"{rate:g}" if math.isfinite(rate) and rate > 0 else ""
                 except ValueError:
                     values["usdt_rub_rate"] = ""
+        if tab == "trial":
+            host_id = (values.get("trial_host_id") or "").strip()
+            host = db.get_host(int(host_id)) if host_id.isdigit() else None
+            values["trial_host_id"] = str(host["id"]) if host else ""
+            try:
+                duration_value = int(values.get("trial_duration_value") or 3)
+            except ValueError:
+                duration_value = 3
+            duration_value = max(1, min(3650, duration_value))
+            duration_unit = values.get("trial_duration_unit") or "day"
+            if duration_unit not in {"hour", "day", "month", "year"}:
+                duration_unit = "day"
+            values["trial_duration_value"] = str(duration_value)
+            values["trial_duration_unit"] = duration_unit
+            for key, default, maximum in (
+                ("trial_traffic_gb", "10", 1000000),
+                ("trial_device_limit", "1", 1000),
+            ):
+                try:
+                    number = int(values.get(key) or default)
+                except ValueError:
+                    number = int(default)
+                values[key] = str(max(0, min(maximum, number)))
+            limit_type = values.get("trial_device_limit_type") or "ip"
+            values["trial_device_limit_type"] = limit_type if limit_type in {"ip", "hwid"} else "ip"
         if tab == "content":
             devices, warnings = connect_guide.devices_from_form(request.form)
             values["connect_devices"] = connect_guide.dump_devices(devices)
@@ -1065,6 +1097,7 @@ def settings():
         "admin/settings.html", tab=tab, nav=_admin_nav(), active="admin.settings",
         payment_methods=payments.available_methods(db.get_settings(), {"balance": 100}),
         admin_users=admin_users,
+        trial_hosts=db.list_hosts(active_only=False) if tab == "trial" else [],
         connect_devices=connect_guide.load_devices(
             db.get_setting("connect_devices"), pad_apps=True
         ),

@@ -90,6 +90,15 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "telegram_bot_username": "",
     "telegram_notifications_enabled": "1",
     "telegram_admin_user_id": "",
+    # Пробный период
+    "trial_enabled": "0",
+    "trial_host_id": "",
+    "trial_duration_value": "3",
+    "trial_duration_unit": "day",
+    "trial_traffic_gb": "10",
+    "trial_device_limit": "1",
+    "trial_device_limit_type": "ip",
+    "trial_require_telegram": "0",
     # Почта для восстановления пароля (SMTP)
     "smtp_host": "",
     "smtp_port": "587",
@@ -161,6 +170,7 @@ CREATE TABLE IF NOT EXISTS users (
     telegram_id         INTEGER,
     telegram_username   TEXT,
     notify_expiry       INTEGER NOT NULL DEFAULT 1,
+    trial_used_at       TEXT,
     avatar_url          TEXT,
     has_password        INTEGER NOT NULL DEFAULT 1,
     is_admin            INTEGER NOT NULL DEFAULT 0,
@@ -407,6 +417,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "telegram_id", "INTEGER")
     _ensure_column(conn, "users", "telegram_username", "TEXT")
     _ensure_column(conn, "users", "notify_expiry", "INTEGER NOT NULL DEFAULT 1")
+    _ensure_column(conn, "users", "trial_used_at", "TEXT")
     _ensure_column(conn, "users", "avatar_url", "TEXT")
     _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
@@ -729,6 +740,7 @@ def update_user(user_id: int, **fields: Any) -> bool:
         "name", "email", "username", "is_admin", "is_banned", "balance",
         "password_hash", "password_changed_at", "telegram_id",
         "telegram_username", "notify_expiry", "avatar_url", "has_password",
+        "trial_used_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -736,6 +748,15 @@ def update_user(user_id: int, **fields: Any) -> bool:
     sets = ", ".join(f"{key} = ?" for key in updates)
     with connect() as conn:
         cur = conn.execute(f"UPDATE users SET {sets} WHERE id = ?", [*updates.values(), user_id])
+        return cur.rowcount > 0
+
+
+def claim_trial(user_id: int, used_at: str) -> bool:
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE users SET trial_used_at = ? WHERE id = ? AND trial_used_at IS NULL",
+            (used_at, int(user_id)),
+        )
         return cur.rowcount > 0
 
 

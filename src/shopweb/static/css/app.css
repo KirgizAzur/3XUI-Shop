@@ -1785,3 +1785,10 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 
 .telegram-notify-form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .telegram-notify-form .btn { align-self: flex-start; }
+
+.trial-offer { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; border-color: rgba(var(--accent-rgb), .3); background: linear-gradient(120deg, rgba(var(--accent-rgb), .12), rgba(var(--cyan-rgb), .04)); }
+.trial-offer h3 { margin: 7px 0 4px; font-size: 19px; }
+.trial-offer p { color: var(--text-2); font-size: 13px; }
+.trial-offer form { flex: none; }
+.trial-offer-muted { opacity: .85; }
+@media (max-width: 640px) { .trial-offer { align-items: flex-start; flex-direction: column; } }

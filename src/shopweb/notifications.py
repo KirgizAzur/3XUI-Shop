@@ -133,6 +133,19 @@ def notify_purchase(order: dict) -> None:
     notify_async("\n".join(lines))
 
 
+def notify_trial(order: dict) -> None:
+    user = db.get_user(int(order["user_id"])) if order.get("user_id") else None
+    who = (user.get("username") or user.get("email") or "—") if user else "—"
+    lines = [
+        "🎁 <b>Выдан пробный период</b>",
+        f"Пользователь: <b>{html.escape(str(who))}</b>",
+        f"Сервер: <b>{html.escape(str(order.get('host_name') or '—'))}</b>",
+    ]
+    if order.get("public_id"):
+        lines.append(f"Заказ: <code>{html.escape(str(order['public_id']))}</code>")
+    notify_async("\n".join(lines))
+
+
 def notify_key_expiry(key: dict) -> bool:
     """Предупреждает пользователя в Telegram об окончании подписки."""
     chat_id = str(key.get("telegram_id") or "").strip()

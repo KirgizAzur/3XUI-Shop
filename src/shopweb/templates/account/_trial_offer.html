@@ -1,0 +1,22 @@
+{% if trial and trial.available %}
+  <div class="card trial-offer">
+    <div>
+      <span class="badge badge-success">Пробный период</span>
+      <h3>Попробуйте бесплатно</h3>
+      <p>{{ trial.duration_value|duration(trial.duration_unit) }}{% if trial.traffic_limit_gb %} · {{ trial.traffic_limit_gb }} ГБ трафика{% endif %}{% if trial.device_limit %} · {{ trial.device_limit }} устройств{% endif %}</p>
+      <span class="field-hint">Доступно один раз для вашего аккаунта.</span>
+    </div>
+    <form method="post" action="{{ url_for('account.trial_start') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-soft" type="submit">{{ icon('gift', 16) }} Получить пробный</button>
+    </form>
+  </div>
+{% elif trial and trial.enabled and trial.reason == 'Привяжите Telegram, чтобы получить пробный период' %}
+  <div class="card trial-offer trial-offer-muted">
+    <div>
+      <h3>Пробный период</h3>
+      <p>Чтобы получить пробный период, привяжите Telegram в профиле.</p>
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('account.profile') }}">Привязать Telegram</a>
+  </div>
+{% endif %}

@@ -175,6 +175,7 @@ def dashboard():
         orders=orders,
         methods=methods,
         spent=spent,
+        trial=provisioning.trial_availability(user),
         topup_min=MIN_TOPUP,
     )
 
@@ -263,7 +264,24 @@ def subscriptions():
             )
         else:
             key["device_percent"] = None
-    return render_template("account/subscriptions.html", keys=keys, user=user)
+    return render_template(
+        "account/subscriptions.html",
+        keys=keys,
+        user=user,
+        trial=provisioning.trial_availability(user),
+    )
+
+
+@bp.post("/trial")
+@login_required
+def trial_start():
+    user = auth.current_user()
+    result = provisioning.start_trial(user)
+    if result.get("ok"):
+        flash("Пробный период активирован", "success")
+        return redirect(url_for("account.subscription", key_id=result["key_id"]))
+    flash(result.get("error") or "Не удалось получить пробный период", "danger")
+    return redirect(url_for("account.subscriptions"))
 
 
 @bp.get("/subscriptions/<int:key_id>")
