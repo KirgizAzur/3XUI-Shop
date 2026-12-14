@@ -9,7 +9,7 @@
 #      sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/KirgizAzur/3XUI-Shop/main/install.sh)"
 #
 #  Неинтерактивно:
-#      sudo DOMAIN=vpn.example.com [email protected] ENABLE_SSL=yes bash install.sh
+#      sudo DOMAIN=vpn.example.com EMAIL=admin@example.com ENABLE_SSL=yes bash install.sh
 #
 #  Переменные:
 #      DOMAIN            домен сайта (пусто — доступ по IP:PORT без Nginx)

@@ -954,7 +954,9 @@ a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .backup-import { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .backup-import .field-hint { flex: 1 1 180px; }
 .file-input-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
-.admin-grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
+.admin-grid-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.admin-grid-2 > * { min-width: 0; }
+.admin-grid-2 .data-table { min-width: 0; }
 .admin-grid-form { display: grid; grid-template-columns: 1fr 320px; gap: 18px; align-items: start; }
 .admin-side-stack { display: flex; flex-direction: column; gap: 16px; }
 .form-panel { display: flex; flex-direction: column; gap: 15px; }
