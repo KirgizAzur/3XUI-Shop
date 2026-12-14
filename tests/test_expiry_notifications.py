@@ -5,6 +5,29 @@ from datetime import datetime, timedelta, timezone
 from shopweb import db, notifications, provisioning
 
 
+def test_trial_expiry_message_offers_tariffs(monkeypatch):
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        notifications,
+        "_post",
+        lambda chat_id, text: sent.append((chat_id, text)) or True,
+    )
+    result = notifications.notify_key_expiry(
+        {
+            "id": 123,
+            "telegram_id": 42,
+            "is_trial": 1,
+            "host_name": "Trial server",
+            "time_left": "23 ч.",
+        }
+    )
+    assert result is True
+    assert sent
+    assert "Пробный период заканчивается" in sent[0][1]
+    assert "Продлить пробный период нельзя" in sent[0][1]
+    assert "/tariffs" in sent[0][1]
+
+
 def test_expiry_notification_is_sent_once(app, monkeypatch):
     user, _ = db.create_user(
         "expiry-notify@test.local",

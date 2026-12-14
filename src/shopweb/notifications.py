@@ -154,6 +154,18 @@ def notify_key_expiry(key: dict) -> bool:
     host = key.get("host_name") or "сервер"
     plan = key.get("plan_name") or "тариф"
     expires = key.get("time_left") or key.get("expiry_at") or "—"
+    is_trial = bool(key.get("is_trial")) or str(key.get("title") or "") == "Пробный период"
+    if is_trial:
+        lines = [
+            "⏳ <b>Пробный период заканчивается</b>",
+            f"Сервер: <b>{html.escape(str(host))}</b>",
+            f"Осталось: <b>{html.escape(str(expires))}</b>",
+            "\nПродлить пробный период нельзя. Выберите подходящий тариф и оформите подписку.",
+        ]
+        public = (config.PUBLIC_URL or "").rstrip("/")
+        if public:
+            lines.append(f'\n<a href="{html.escape(public)}/tariffs">Выбрать тариф</a>')
+        return _post(chat_id, "\n".join(lines))
     lines = [
         "⏰ <b>Подписка скоро закончится</b>",
         f"Сервер: <b>{html.escape(str(host))}</b>",

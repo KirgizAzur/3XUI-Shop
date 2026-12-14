@@ -348,6 +348,9 @@ def subscription(key_id: int):
 def subscription_auto_renew(key_id: int):
     user = auth.current_user()
     key = _owned_key(key_id, user)
+    if key.get("is_trial") or str(key.get("title") or "") == "Пробный период":
+        flash("Пробный период нельзя продлить. Выберите тариф и оформите подписку.", "warning")
+        return redirect(url_for("public.tariffs"))
     enabled = request.form.get("auto_renew") == "1"
     if enabled:
         if key.get("is_pending"):
@@ -435,6 +438,9 @@ def subscription_renew(key_id: int):
     if int(key["user_id"]) != int(user["id"]):
         flash("Продление чужой подписки доступно только через админ-панель", "danger")
         return redirect(url_for("account.subscriptions"))
+    if key.get("is_trial") or str(key.get("title") or "") == "Пробный период":
+        flash("Пробный период нельзя продлить. Выберите тариф и оформите подписку.", "warning")
+        return redirect(url_for("public.tariffs"))
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     if (
         not plan
@@ -481,6 +487,9 @@ def checkout(plan_id: int):
         if int(key["user_id"]) != int(user["id"]):
             flash("Продление чужой подписки доступно только через админ-панель", "danger")
             return redirect(url_for("account.subscriptions"))
+        if key.get("is_trial") or str(key.get("title") or "") == "Пробный период":
+            flash("Пробный период нельзя продлить. Выберите тариф и оформите подписку.", "warning")
+            return redirect(url_for("public.tariffs"))
         if int(key["host_id"]) != int(plan["host_id"]):
             flash("Продлить можно только подписку того же сервера", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))
@@ -512,6 +521,9 @@ def checkout_submit(plan_id: int):
         if int(key["user_id"]) != int(user["id"]):
             flash("Продление чужой подписки доступно только через админ-панель", "danger")
             return redirect(url_for("account.subscriptions"))
+        if key.get("is_trial") or str(key.get("title") or "") == "Пробный период":
+            flash("Пробный период нельзя продлить. Выберите тариф и оформите подписку.", "warning")
+            return redirect(url_for("public.tariffs"))
         if int(key["host_id"]) != int(plan["host_id"]):
             flash("Продлить можно только подписку того же сервера", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))

@@ -62,6 +62,7 @@ def test_trial_can_be_started_only_once(app, monkeypatch):
     key = db.get_key(int(result["key_id"]))
     assert key is not None
     assert key["title"] == "Пробный период"
+    assert key["is_trial"] == 1
     assert key["device_limit"] == 1
     assert key["traffic_limit_gb"] == 10
     fresh = db.get_user(int(user["id"]))

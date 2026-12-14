@@ -202,6 +202,9 @@
             <p class="muted">У бессрочной подписки нет даты окончания — автопродление не нужно.</p>
           {% elif key.is_pending %}
             <p class="muted">Автопродление станет доступно после активации подписки.</p>
+          {% elif key.is_trial or key.title == 'Пробный период' %}
+            <p>Это пробный период. Продлить его нельзя — выберите подходящий тариф и оформите подписку.</p>
+            <a class="btn btn-soft btn-sm" href="{{ url_for('public.tariffs') }}">Выбрать тариф</a>
           {% elif auto_renew_plan %}
             <p>Спишем <strong>{{ auto_renew_plan.price|money }}</strong> с баланса за 24 часа до окончания подписки и продлим её на тот же срок.</p>
             <form method="post" action="{{ url_for('account.subscription_auto_renew', key_id=key.id) }}">

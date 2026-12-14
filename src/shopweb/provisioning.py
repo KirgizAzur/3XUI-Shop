@@ -323,6 +323,7 @@ def provision_purchase(order: dict) -> dict:
                 device_limit_type if order.get("payment_method") == "trial" else None
             ),
             traffic_limit_gb=traffic_limit_gb,
+            is_trial=1 if order.get("payment_method") == "trial" else 0,
             pending_activation=pending_activation,
             pending_months=pending_months,
             pending_duration_value=pending_duration_value,
