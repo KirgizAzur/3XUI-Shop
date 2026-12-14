@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 from shopweb import db, provisioning, xui
+from shopweb.durations import add_duration
 
 
 class FakePanelState:
@@ -183,6 +185,81 @@ def test_provisioning_end_to_end(app, panel):
     extended = provisioning.fulfill_order(extend["id"], method="manual")
     assert extended["ok"] is True
     assert db.get_key(key["id"])["expiry_at"] > first_expiry
+
+
+def test_concurrent_renewals_both_extend_key(app, panel, monkeypatch):
+    state, port = panel
+    user, _ = db.create_user("concurrent@test.local", "hash", "Параллельный")
+    host_id = db.create_host(
+        "Concurrent host", f"http://127.0.0.1:{port}", "secret-token", "1,2",
+    )
+    plan_id = db.create_plan(host_id, "1 месяц", 1, 299)
+    initial = db.create_order(
+        user_id=user["id"], kind="purchase", amount=299, discount=0, total=299,
+        plan_id=plan_id, host_id=host_id, months=1, payment_method="manual",
+        status="paid", payment_id="manual:concurrent-initial",
+    )
+    initial_result = provisioning.fulfill_order(initial["id"], method="manual")
+    assert initial_result["ok"] is True
+    key_id = int(initial_result["key_id"])
+    first_expiry = db.get_key(key_id)["expiry_at"]
+
+    renewals = []
+    for index in (1, 2):
+        renewals.append(db.create_order(
+            user_id=user["id"], kind="purchase", amount=299, discount=0, total=299,
+            plan_id=plan_id, host_id=host_id, key_id=key_id, months=1,
+            payment_method="manual", status="paid",
+            payment_id=f"manual:concurrent-renew-{index}",
+        ))
+
+    original_upsert = xui.upsert_client
+    first_entered = threading.Event()
+    release_first = threading.Event()
+    call_lock = threading.Lock()
+    upsert_calls = []
+
+    def slow_upsert(*args, **kwargs):
+        with call_lock:
+            upsert_calls.append(kwargs.get("email"))
+            is_first = len(upsert_calls) == 1
+        if is_first:
+            first_entered.set()
+            assert release_first.wait(10)
+        return original_upsert(*args, **kwargs)
+
+    monkeypatch.setattr(xui, "upsert_client", slow_upsert)
+    results: dict[str, dict] = {}
+
+    def run_renewal(order_id: int, label: str) -> None:
+        results[label] = provisioning.fulfill_order(order_id, method="manual")
+
+    first_thread = threading.Thread(
+        target=run_renewal, args=(renewals[0]["id"], "first"), daemon=True,
+    )
+    first_thread.start()
+    assert first_entered.wait(5)
+    second_thread = threading.Thread(
+        target=run_renewal, args=(renewals[1]["id"], "second"), daemon=True,
+    )
+    second_thread.start()
+    time.sleep(0.5)
+    release_first.set()
+    first_thread.join(15)
+    second_thread.join(15)
+    assert not first_thread.is_alive()
+    assert not second_thread.is_alive()
+    assert results["first"]["ok"] is True
+    assert results["second"]["ok"] is True
+    assert len(upsert_calls) == 2
+
+    base = datetime.fromisoformat(first_expiry.replace("Z", "+00:00"))
+    expected = add_duration(add_duration(base, 1, "month"), 1, "month")
+    final = datetime.fromisoformat(
+        db.get_key(key_id)["expiry_at"].replace("Z", "+00:00")
+    )
+    assert abs((final - expected).total_seconds()) <= 3
+    assert db.get_key(key_id)["renewal_lock_until"] is None
 
 
 def test_provisioning_hour_duration(app, panel):

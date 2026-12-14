@@ -24,6 +24,8 @@ from .utils import slugify
 logger = logging.getLogger(__name__)
 _expired_cleanup_started = False
 _expired_cleanup_lock = threading.Lock()
+RENEWAL_LOCK_TTL_SECONDS = 180
+RENEWAL_LOCK_WAIT_SECONDS = 30
 
 
 def _now() -> datetime:
@@ -102,6 +104,10 @@ def trial_availability(user: dict[str, Any] | None) -> dict[str, Any]:
     if user.get("trial_used_at"):
         result["reason"] = "Вы уже использовали пробный период"
         return result
+    user_id = int(user.get("id") or 0)
+    if user_id and (db.has_paid_purchase(user_id) or db.has_non_trial_key(user_id)):
+        result["reason"] = "Пробный период доступен только пользователям без платной подписки"
+        return result
     host_id = (settings.get("trial_host_id") or "").strip()
     host = db.get_host(int(host_id)) if host_id.isdigit() else None
     if not host or not host.get("is_active"):
@@ -175,7 +181,7 @@ def start_trial(user: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "key_id": key_id}
 
 
-def provision_purchase(order: dict) -> dict:
+def _provision_purchase(order: dict) -> dict:
     """Создаёт/продлевает ключ по оплаченному заказу. Возвращает dict."""
     user = db.get_user(int(order["user_id"]))
     if not user:
@@ -356,6 +362,41 @@ def provision_purchase(order: dict) -> dict:
         "expiry_at": expiry_iso,
         "pending_activation": bool(pending_activation),
     }
+
+
+def provision_purchase(order: dict) -> dict:
+    """Продление выполняется под блокировкой ключа, чтобы параллельные оплаты
+    одной подписки не перезаписывали срок друг друга.
+
+    Второе продление ждёт завершения первого и затем читает уже обновлённый
+    срок. Если ожидание затянулось, заказ завершается ошибкой (его можно
+    повторить), а не теряет оплаченный период молча.
+    """
+    key_id = int(order.get("key_id") or 0)
+    if not key_id or not db.get_key(key_id):
+        return _provision_purchase(order)
+    deadline = time.monotonic() + RENEWAL_LOCK_WAIT_SECONDS
+    while True:
+        if db.acquire_key_renewal_lock(key_id, RENEWAL_LOCK_TTL_SECONDS):
+            break
+        if time.monotonic() >= deadline:
+            logger.warning(
+                "Продление ключа #%s уже выполняется, заказ %s не получил блокировку",
+                key_id,
+                order.get("public_id"),
+            )
+            return {
+                "ok": False,
+                "error": "Эта подписка уже продлевается другим платежом. Повторите выдачу заказа чуть позже.",
+            }
+        time.sleep(0.25)
+    try:
+        return _provision_purchase(order)
+    finally:
+        try:
+            db.release_key_renewal_lock(key_id)
+        except Exception:
+            logger.exception("Не удалось снять блокировку продления ключа #%s", key_id)
 
 
 def _record_purchase_transaction(order: dict, method: str) -> None:

@@ -279,6 +279,7 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     pending_months INTEGER NOT NULL DEFAULT 0,
     pending_duration_value INTEGER NOT NULL DEFAULT 0,
     pending_duration_unit TEXT NOT NULL DEFAULT 'month',
+    renewal_lock_until TEXT,
     started_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_keys_user ON vpn_keys(user_id);
@@ -468,6 +469,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "title", "TEXT")
     _ensure_column(conn, "vpn_keys", "device_limit_type", "TEXT")
+    _ensure_column(conn, "vpn_keys", "renewal_lock_until", "TEXT")
     _ensure_column(conn, "vpn_keys", "is_trial", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "auto_renew", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "notified_expiry_at", "TEXT")
@@ -2132,6 +2134,67 @@ def has_completed_purchase(user_id: int) -> bool:
             (int(user_id),),
         ).fetchone()
     return row is not None
+
+
+def has_paid_purchase(user_id: int) -> bool:
+    """Была ли у пользователя оплаченная покупка (включая ещё не выданную)."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 FROM orders
+            WHERE user_id = ? AND kind = 'purchase'
+              AND status IN ('paid', 'provisioning', 'completed')
+              AND total > 0
+            LIMIT 1
+            """,
+            (int(user_id),),
+        ).fetchone()
+    return row is not None
+
+
+def has_non_trial_key(user_id: int) -> bool:
+    """Есть ли у пользователя подписка, выданная не в рамках пробного периода."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 FROM vpn_keys
+            WHERE user_id = ?
+              AND COALESCE(is_trial, 0) = 0
+              AND COALESCE(title, '') <> 'Пробный период'
+            LIMIT 1
+            """,
+            (int(user_id),),
+        ).fetchone()
+    return row is not None
+
+
+def acquire_key_renewal_lock(key_id: int, ttl_seconds: int = 180) -> bool:
+    """Атомарно берёт кратковременную блокировку продления ключа.
+
+    Блокировка хранится в БД, поэтому работает и между потоками, и между
+    процессами. Если процесс упал, блокировка истекает сама через TTL.
+    """
+    now = utcnow()
+    until = (
+        datetime.now(timezone.utc) + timedelta(seconds=max(10, int(ttl_seconds)))
+    ).isoformat(timespec="seconds")
+    with connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE vpn_keys SET renewal_lock_until = ?
+            WHERE id = ? AND (renewal_lock_until IS NULL OR renewal_lock_until < ?)
+            """,
+            (until, int(key_id), now),
+        )
+        return cur.rowcount > 0
+
+
+def release_key_renewal_lock(key_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE vpn_keys SET renewal_lock_until = NULL WHERE id = ?",
+            (int(key_id),),
+        )
 
 
 def user_orders(user_id: int, limit: int = 50) -> list[dict[str, Any]]:

@@ -88,3 +88,69 @@ def test_trial_requires_telegram_when_enabled(app):
     info = provisioning.trial_availability(user)
     assert info["available"] is False
     assert "Telegram" in info["reason"]
+
+
+def _enable_trial(host_id: int) -> None:
+    db.set_settings(
+        {
+            "trial_enabled": "1",
+            "trial_host_id": str(host_id),
+            "trial_duration_value": "3",
+            "trial_duration_unit": "day",
+            "trial_require_telegram": "0",
+        }
+    )
+
+
+def test_trial_unavailable_after_paid_purchase(app):
+    user, _ = db.create_user("trial-paid@test.local", "hash", "Купивший")
+    assert user is not None
+    host_id = db.create_host("Trial paid host", "https://panel.test", "token", "1")
+    _enable_trial(host_id)
+    db.create_order(
+        user_id=int(user["id"]),
+        kind="purchase",
+        host_id=host_id,
+        months=1,
+        amount=299.0,
+        discount=0.0,
+        total=299.0,
+        payment_method="manual",
+        status="completed",
+        payment_id="paid-trial-history",
+    )
+
+    info = provisioning.trial_availability(user)
+    assert info["available"] is False
+    assert "платной подписки" in info["reason"]
+
+    result = provisioning.start_trial(user)
+    assert result["ok"] is False
+    fresh = db.get_user(int(user["id"]))
+    assert fresh is not None
+    assert fresh["trial_used_at"] is None
+
+
+def test_trial_unavailable_when_non_trial_key_exists(app):
+    user, _ = db.create_user("trial-key@test.local", "hash", "С ключом")
+    assert user is not None
+    host_id = db.create_host("Trial key host", "https://panel.test", "token", "1")
+    _enable_trial(host_id)
+    key_id = db.create_key(
+        int(user["id"]),
+        host_id,
+        "trial-key-uuid",
+        "trial-key-token",
+        "trial-key@test.local",
+        "2099-01-01T00:00:00+00:00",
+        is_trial=0,
+    )
+    assert key_id
+
+    info = provisioning.trial_availability(user)
+    assert info["available"] is False
+    assert "платной подписки" in info["reason"]
+
+    result = provisioning.start_trial(user)
+    assert result["ok"] is False
+    assert db.get_user(int(user["id"]))["trial_used_at"] is None
