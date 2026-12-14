@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from .. import auth, config, db, email_service, email_verification, notifications
@@ -548,8 +548,37 @@ def verify_email_token(token: str):
     if current and int(current["id"]) == user_id:
         flash("E-mail подтверждён.", "success")
         return redirect(url_for("account.dashboard"))
-    flash("E-mail подтверждён. Теперь можно войти в аккаунт.", "success")
-    return redirect(url_for("auth.login"))
+    if current:
+        flash("E-mail подтверждён. Войдите в нужный аккаунт.", "success")
+        return redirect(url_for("auth.login"))
+    auth.login_user(user)
+    flash("E-mail подтверждён. Вы вошли в аккаунт.", "success")
+    return redirect(url_for("account.dashboard"))
+
+
+@bp.get("/verify-email/status")
+def verify_email_status():
+    """Статус подтверждения для страницы ожидания: позволяет ей самой
+    открыть кабинет после перехода по ссылке из письма (в т.ч. в другой вкладке).
+    """
+    pending = normalize_email(session.get("verify_email") or "")
+    current = auth.current_user()
+    if pending:
+        user = db.get_user_by_email(pending)
+        if not user or user.get("is_banned") or not user.get("email_verified", 1):
+            return jsonify({"verified": False, "redirect": ""})
+        if current:
+            if int(current["id"]) == int(user["id"]):
+                session.pop("verify_email", None)
+                return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
+            return jsonify({"verified": True, "redirect": url_for("auth.login")})
+        db.delete_email_verifications(int(user["id"]), "register")
+        auth.login_user(user)
+        session.pop("verify_email", None)
+        return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
+    if current and current.get("email_verified", 1) and not current.get("is_banned"):
+        return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
+    return jsonify({"verified": False, "redirect": ""})
 
 
 @bp.post("/logout")
@@ -558,4 +587,3 @@ def logout():
     auth.logout_user()
     flash("Вы вышли из аккаунта.", "success")
     return redirect(url_for("public.index"))
-

@@ -64,11 +64,32 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     assert "Выйти" not in login_page
 
     token = _token_from_url(captured[0]["url"])
+    assert "data-verify-poll" in response.get_data(as_text=True)
     verified = client.get(f"/verify-email/{token}", follow_redirects=True)
     assert verified.status_code == 200
     assert "E-mail подтверждён" in verified.get_data(as_text=True)
     assert db.get_user(int(user["id"]))["email_verified"] == 1
-    assert login(client, "newuser@test.local").status_code == 200
+    # После подтверждения пользователь автоматически входит в аккаунт.
+    assert client.get("/account/").status_code == 200
+
+
+def test_verify_email_status_autologins_pending_client(app, client, monkeypatch):
+    captured = _configure_smtp(app, monkeypatch)
+    register(client, "polladmin@test.local")
+    client.post("/logout")
+    register(client, "polluser@test.local")
+    assert client.get("/verify-email/status").get_json()["verified"] is False
+
+    token = _token_from_url(captured[0]["url"])
+    verifier = app.test_client()
+    assert verifier.get(f"/verify-email/{token}").status_code == 302
+    assert db.get_user_by_email("polluser@test.local")["email_verified"] == 1
+
+    # Исходная вкладка/браузер ещё ждёт; опрос статуса сам входит в аккаунт.
+    status = client.get("/verify-email/status")
+    data = status.get_json()
+    assert data["verified"] is True
+    assert data["redirect"].endswith("/account/")
     assert client.get("/account/").status_code == 200
 
 

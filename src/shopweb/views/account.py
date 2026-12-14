@@ -462,12 +462,6 @@ def subscription(key_id: int):
         if loaded_hwids is not None:
             hwids = loaded_hwids
             devices_used = len(hwids)
-    pending_activity = None
-    if key.get("is_pending") and host:
-        try:
-            pending_activity = xui.client_traffic(host, key["email"])
-        except xui.PanelError:
-            pending_activity = None
     return render_template(
         "account/subscription.html",
         key=key,
@@ -478,7 +472,6 @@ def subscription(key_id: int):
         device_ips=device_ips,
         hwids=hwids,
         traffic_percent=traffic_percent,
-        pending_activity=pending_activity,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,

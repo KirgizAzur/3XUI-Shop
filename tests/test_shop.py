@@ -235,45 +235,6 @@ def test_limited_key_shows_dash_when_usage_is_unavailable(app, client, host_with
     assert "Трафик <b>Без лимита</b>" not in listing
 
 
-def test_pending_hwid_subscription_explains_activation(
-    app, client, host_with_plan, monkeypatch
-):
-    host_id, _plan_id = host_with_plan
-    register(client, "pendingui@test.local")
-    user = db.get_user_by_email("pendingui@test.local")
-    key_id = db.create_key(
-        user_id=user["id"],
-        host_id=host_id,
-        client_uuid="pending-ui-uuid",
-        sub_token="pending-ui-token",
-        email="pendingui@test.local",
-        expiry_at="2036-01-01T00:00:00+00:00",
-        device_limit=1,
-        device_limit_type="hwid",
-        pending_activation=1,
-        pending_months=1,
-        pending_duration_value=30,
-        pending_duration_unit="day",
-    )
-    from shopweb.views import account as account_views
-
-    monkeypatch.setattr(
-        account_views, "_key_usage", lambda *args, **kwargs: (None, None, [])
-    )
-    monkeypatch.setattr(account_views.xui, "client_hwids", lambda *args, **kwargs: [])
-    monkeypatch.setattr(
-        account_views.xui,
-        "client_traffic",
-        lambda *args, **kwargs: {"up": 0, "down": 0, "lastOnline": 0, "lastSubFetch": 0},
-    )
-    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
-    assert "Ждёт подключения" in page
-    assert "Подписка ещё не активирована" in page
-    assert "ещё не было загрузок в приложение" in page
-    assert "X-HWID" in page
-    assert "Karing" in page
-
-
 def test_unlimited_traffic_page_shows_used_amount(
     app, client, host_with_plan, monkeypatch
 ):

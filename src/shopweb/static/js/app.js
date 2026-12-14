@@ -523,6 +523,34 @@
     }, pollInterval);
   }
 
+  function initVerifyPoll() {
+    const holder = $("[data-verify-poll]");
+    if (!holder || holder.dataset.verifyPollBound === "1") return;
+    holder.dataset.verifyPollBound = "1";
+    const url = holder.dataset.statusUrl;
+    if (!url) return;
+    let attempts = 0;
+    const timer = setInterval(async () => {
+      attempts++;
+      if (attempts > 200 || document.hidden) {
+        if (attempts > 200) clearInterval(timer);
+        return;
+      }
+      try {
+        const response = await fetch(url, {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.verified && data.redirect) {
+          clearInterval(timer);
+          window.location.href = data.redirect;
+        }
+      } catch (e) { /* игнорируем сетевые ошибки */ }
+    }, 3000);
+  }
+
   function drawChart(canvas) {
     let series = [];
     try { series = JSON.parse(canvas.dataset.series || "[]"); } catch (e) { return; }
@@ -945,6 +973,7 @@
     initAmountPresets();
     initHostTests();
     initOrderPoll();
+    initVerifyPoll();
     initCharts();
     initTables();
     initRegisterValidation();

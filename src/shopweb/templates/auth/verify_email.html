@@ -4,12 +4,12 @@
 {% block title %}Подтверждение e-mail{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
-<section class="error-page">
+<section class="error-page"{% if email %} data-verify-poll data-status-url="{{ url_for('auth.verify_email_status') }}"{% endif %}>
   <div class="container error-inner">
     <span class="empty-icon">{{ icon('mail', 30) }}</span>
     <h1>Подтвердите e-mail</h1>
     {% if email %}
-      <p>Мы отправили письмо со ссылкой для подтверждения на <b>{{ email }}</b>. Откройте его и перейдите по ссылке — после этого вы сможете войти в аккаунт.</p>
+      <p>Мы отправили письмо со ссылкой для подтверждения на <b>{{ email }}</b>. Откройте его и перейдите по ссылке — после этого вы автоматически войдёте в аккаунт, а эта страница обновится сама.</p>
     {% else %}
       <p>Введите e-mail, указанный при регистрации, и мы отправим письмо со ссылкой для подтверждения.</p>
     {% endif %}
@@ -28,7 +28,7 @@
     {% else %}
       <p>Автоматическая отправка писем пока не настроена. Обратитесь к администратору сайта.</p>
     {% endif %}
-    <a class="muted-link" href="{{ url_for('auth.login') }}">{{ icon('arrow-left', 14) }} Вернуться ко входу</a>
+    <a class="muted-link" href="{{ url_for('auth.login') }}">{{ icon('arrow-left', 14) }} Войти в аккаунт</a>
   </div>
 </section>
 {% endblock %}
