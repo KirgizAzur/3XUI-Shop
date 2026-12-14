@@ -77,7 +77,7 @@
           <div class="card-head">
             <h3>{{ icon('info', 18) }} Как подключиться</h3>
           </div>
-          {% if guide_intro %}<div class="connect-instructions">{{ guide_intro }}</div>{% else %}<div class="connect-instructions">Нажмите кнопку с названием приложения под ссылкой на подписку — приложение откроется и добавит подписку автоматически.
+          {% if guide_intro %}<div class="connect-instructions">{{ guide_intro }}</div>{% else %}<div class="connect-instructions">Нажмите кнопку с названием приложения в блоке выше (под ссылкой на подписку) — приложение откроется и добавит подписку автоматически.
 Если приложение ещё не установлено, скачайте его по ссылке ниже и нажмите кнопку ещё раз.</div>{% endif %}
           {% if guide_devices %}
             <div class="account-guide">
@@ -86,8 +86,7 @@
                   <h4>{{ device.name }}</h4>
                   <div class="connect-app-list">
                     {% for app in device.apps %}
-                      {% set quick = guide_links.get(app.name) %}
-                      {{ connect_app(app, quick.deep_link if quick else "", quick.open_url if quick else "") }}
+                      {{ connect_app(app, app.name in guide_links) }}
                     {% endfor %}
                   </div>
                 </div>
