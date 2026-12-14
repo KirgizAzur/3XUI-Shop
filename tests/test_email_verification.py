@@ -67,8 +67,8 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     assert "data-verify-poll" in response.get_data(as_text=True)
     verified = client.get(f"/verify-email/{token}", follow_redirects=True)
     assert verified.status_code == 200
-    assert "email_verified=1" in verified.request.full_path
     assert "E-mail подтверждён" in verified.get_data(as_text=True)
+    assert "data-verify-done" in verified.get_data(as_text=True)
     user = db.get_user_by_email("newuser@test.local")
     assert user is not None
     assert user["email_verified"] == 1
@@ -87,7 +87,9 @@ def test_verify_email_status_autologins_pending_client(app, client, monkeypatch)
 
     token = _token_from_url(captured[0]["url"])
     verifier = app.test_client()
-    assert verifier.get(f"/verify-email/{token}").status_code == 302
+    verified_page = verifier.get(f"/verify-email/{token}")
+    assert verified_page.status_code == 200
+    assert "E-mail подтверждён" in verified_page.get_data(as_text=True)
     assert db.get_user_by_email("polluser@test.local")["email_verified"] == 1
 
     # Исходная вкладка/браузер ещё ждёт; опрос статуса сам входит в аккаунт.
@@ -260,6 +262,8 @@ def test_email_verification_token_is_single_use(app, client, monkeypatch):
     assert any(
         row["token_hash"] == hashlib.sha256(token.encode()).hexdigest() for row in rows
     )
-    assert client.get(f"/verify-email/{token}").status_code == 302
+    first_use = client.get(f"/verify-email/{token}")
+    assert first_use.status_code == 200
+    assert "E-mail подтверждён" in first_use.get_data(as_text=True)
     reused = client.get(f"/verify-email/{token}", follow_redirects=True)
     assert "недействительна или истекла" in reused.get_data(as_text=True)

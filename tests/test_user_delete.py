@@ -39,6 +39,8 @@ def test_admin_can_delete_user_and_related_data(app, client, monkeypatch, host_w
     assert "data-account-delete-form" in detail
     assert "data-account-delete-confirm" in detail
     assert ">Отмена<" in detail
+    assert "Принудительное удаление" not in detail
+    assert "Удалить, даже если" not in detail
 
     from shopweb.views import admin as admin_views
     monkeypatch.setattr(admin_views.xui, "delete_client", lambda *args, **kwargs: True)
@@ -68,3 +70,26 @@ def test_admin_cannot_delete_own_account(app, client):
     assert response.status_code == 200
     assert "Нельзя удалить свой собственный аккаунт" in response.get_data(as_text=True)
     assert db.get_user(int(owner["id"])) is not None
+
+
+def test_admin_delete_aborts_when_panel_client_not_removed(
+    app, client, monkeypatch, host_with_plan
+):
+    register(client, "panelfailadmin@test.local")
+    host_id, _plan_id = host_with_plan
+    target = _create_plain_user("panelfail@test.local", "panelfail")
+    db.create_key(
+        int(target["id"]), host_id, "uuid-panelfail", "sub-panelfail",
+        "panelfail-client@local", "2030-01-01T00:00:00+00:00",
+    )
+    from shopweb.views import admin as admin_views
+    monkeypatch.setattr(admin_views.xui, "delete_client", lambda *args, **kwargs: False)
+    response = client.post(
+        f"/admin/users/{target['id']}/delete",
+        data={"confirm": "yes", "force": "yes"},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert db.get_user(int(target["id"])) is not None
+    assert "Аккаунт не удалён" in response.get_data(as_text=True)
+    assert "принудительное удаление" not in response.get_data(as_text=True).lower()

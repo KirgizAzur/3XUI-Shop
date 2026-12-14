@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}E-mail подтверждён{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
+
+{% block content %}
+<section class="error-page" data-verify-done data-signal="{{ signal }}" data-next-url="{{ next_url }}">
+  <div class="container error-inner">
+    <span class="empty-icon">{{ icon('check', 30) }}</span>
+    <h1>E-mail подтверждён</h1>
+    <p>Аккаунт создан, входим в личный кабинет… Если вкладка не закроется автоматически, <a href="{{ next_url }}">перейдите в аккаунт</a>.</p>
+    <noscript><a class="btn btn-primary" href="{{ next_url }}">Перейти в аккаунт</a></noscript>
+  </div>
+</section>
+{% endblock %}

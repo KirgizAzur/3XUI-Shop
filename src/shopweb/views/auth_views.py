@@ -540,6 +540,20 @@ def verify_email():
     )
 
 
+def _verify_done_page(next_url: str):
+    """Промежуточная страница после входа по ссылке из письма.
+
+    Она сообщает открытой вкладке регистрации, что почта подтверждена, и
+    пытается закрыть вкладку, открытую из письма. Если рядом нет вкладки
+    регистрации (письмо открыли на другом устройстве), просто ведёт в аккаунт.
+    """
+    return render_template(
+        "auth/verify_done.html",
+        next_url=next_url,
+        signal=secrets.token_hex(12),
+    )
+
+
 def _complete_pending_registration(pending: dict):
     """Создаёт аккаунт только после перехода по ссылке из письма."""
     pending_id = int(pending["id"])
@@ -585,14 +599,10 @@ def _complete_pending_registration(pending: dict):
         )
         return redirect(url_for("auth.login"))
     auth.login_user(user)
-    if first_admin:
-        flash(
-            "Вы зарегистрированы первым — вам выдан доступ администратора.",
-            "success",
-        )
-        return redirect(url_for("admin.dashboard"))
     flash("E-mail подтверждён. Аккаунт создан, вы вошли.", "success")
-    return redirect(url_for("account.dashboard", email_verified=1))
+    if first_admin:
+        return _verify_done_page(url_for("admin.dashboard"))
+    return _verify_done_page(url_for("account.dashboard"))
 
 
 @bp.get("/verify-email/<token>")
@@ -664,7 +674,7 @@ def verify_email_token(token: str):
         return redirect(url_for("auth.login"))
     auth.login_user(user)
     flash("E-mail подтверждён. Вы вошли в аккаунт.", "success")
-    return redirect(url_for("account.dashboard", email_verified=1))
+    return _verify_done_page(url_for("account.dashboard"))
 
 
 @bp.get("/verify-email/status")

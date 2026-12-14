@@ -530,6 +530,10 @@
     const url = holder.dataset.statusUrl;
     const fallbackRedirect = holder.dataset.redirectUrl || "/account/";
     if (!url) return;
+    try {
+      localStorage.removeItem("shopweb-email-verified");
+      localStorage.removeItem("shopweb-email-verified-ack");
+    } catch (e) { /* приватный режим */ }
     let attempts = 0;
     let stopped = false;
     let checking = false;
@@ -553,7 +557,22 @@
           const data = await response.json();
           if (data.verified) {
             stop();
-            window.location.href = data.redirect || fallbackRedirect;
+            let signal = "";
+            try {
+              signal = localStorage.getItem("shopweb-email-verified") || "";
+            } catch (e) { /* приватный режим */ }
+            if (signal) {
+              try {
+                localStorage.setItem("shopweb-email-verified-ack", signal);
+              } catch (e) { /* приватный режим */ }
+            }
+            const next = data.redirect || fallbackRedirect;
+            if (signal) {
+              window.location.href = next;
+            } else {
+              // Даём странице из письма время сообщить о себе и закрыться.
+              setTimeout(() => { window.location.href = next; }, 700);
+            }
           }
         }
       } catch (e) { /* игнорируем сетевые ошибки */ }
@@ -573,6 +592,11 @@
     window.addEventListener("focus", onVisible);
     window.addEventListener("storage", (event) => {
       if (event.key === "shopweb-email-verified") {
+        try {
+          localStorage.setItem(
+            "shopweb-email-verified-ack", event.newValue || String(Date.now())
+          );
+        } catch (e) { /* приватный режим */ }
         stop();
         window.location.href = fallbackRedirect;
       }
@@ -593,6 +617,35 @@
       "",
       window.location.pathname + (query ? "?" + query : "") + window.location.hash
     );
+  }
+
+  function initVerifyDone() {
+    const holder = $("[data-verify-done]");
+    if (!holder || holder.dataset.verifyDoneBound === "1") return;
+    holder.dataset.verifyDoneBound = "1";
+    const signal = holder.dataset.signal || String(Date.now());
+    const nextUrl = holder.dataset.nextUrl || "/account/";
+    const ackKey = "shopweb-email-verified-ack";
+    let acked = false;
+    try {
+      localStorage.setItem("shopweb-email-verified", signal);
+    } catch (e) { /* приватный режим */ }
+    const readAck = () => {
+      try { return localStorage.getItem(ackKey) === signal; } catch (e) { return false; }
+    };
+    window.addEventListener("storage", (event) => {
+      if (event.key === ackKey && event.newValue === signal) acked = true;
+    });
+    setTimeout(() => {
+      if (acked || readAck()) {
+        // Вкладка регистрации уже получила сигнал и входит в аккаунт.
+        try { window.close(); } catch (e) { /* браузер может запретить */ }
+        setTimeout(() => { window.location.href = nextUrl; }, 350);
+      } else {
+        // Рядом нет вкладки регистрации — остаёмся здесь и открываем аккаунт.
+        window.location.href = nextUrl;
+      }
+    }, 800);
   }
 
   function drawChart(canvas) {
@@ -812,7 +865,6 @@
     const open = $("[data-account-delete-open]", form);
     const cancel = $("[data-account-delete-cancel]", dialog);
     const confirm = $("[data-account-delete-confirm]", dialog);
-    const force = $("[data-account-delete-force]", dialog);
     if (!open || !cancel || !confirm) return;
 
     open.addEventListener("click", () => {
@@ -828,16 +880,6 @@
     });
     confirm.addEventListener("click", () => {
       if (typeof dialog.close === "function") dialog.close();
-      if (force && force.checked) {
-        let input = form.querySelector('input[name="force"]');
-        if (!input) {
-          input = document.createElement("input");
-          input.type = "hidden";
-          input.name = "force";
-          form.appendChild(input);
-        }
-        input.value = "yes";
-      }
       markFormBusy(form);
       form.submit();
     });
@@ -1019,6 +1061,7 @@
     initOrderPoll();
     initEmailVerifiedSignal();
     initVerifyPoll();
+    initVerifyDone();
     initCharts();
     initTables();
     initRegisterValidation();

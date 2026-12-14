@@ -381,10 +381,10 @@ def user_delete(user_id: int):
             removed = False
         if not removed:
             failed_keys.append(key["email"])
-    if failed_keys and request.form.get("force") != "yes":
+    if failed_keys:
         flash(
-            "Не удалось удалить клиентов из панели. Включите принудительное удаление, "
-            "если хотите удалить аккаунт из базы в любом случае.",
+            "Не удалось удалить клиентов из панели 3x-ui. Аккаунт не удалён — "
+            "попробуйте позже.",
             "danger",
         )
         return redirect(url_for("admin.user_detail", user_id=user_id))
