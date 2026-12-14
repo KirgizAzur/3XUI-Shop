@@ -27,11 +27,11 @@
       {% for item in nav %}
         <a data-pjax class="admin-nav-link {{ 'is-active' if active == item.endpoint }}" href="{{ url_for(item.endpoint) }}">
           {{ icon(item.icon, 18) }} <span>{{ item.label }}</span>
-          {% if item.endpoint == 'admin.orders' and stats is defined and stats.pending_orders %}
-            <span class="nav-count">{{ stats.pending_orders }}</span>
+          {% if item.endpoint == 'admin.orders' and admin_nav_stats and admin_nav_stats.pending_orders %}
+            <span class="nav-count">{{ admin_nav_stats.pending_orders }}</span>
           {% endif %}
-          {% if item.endpoint == 'admin.tickets' and stats is defined and stats.open_tickets %}
-            <span class="nav-count warn">{{ stats.open_tickets }}</span>
+          {% if item.endpoint == 'admin.tickets' and admin_nav_stats and admin_nav_stats.open_tickets %}
+            <span class="nav-count warn">{{ admin_nav_stats.open_tickets }}</span>
           {% endif %}
         </a>
       {% endfor %}

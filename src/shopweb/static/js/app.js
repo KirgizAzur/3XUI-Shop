@@ -661,6 +661,7 @@
     const open = $("[data-account-delete-open]", form);
     const cancel = $("[data-account-delete-cancel]", dialog);
     const confirm = $("[data-account-delete-confirm]", dialog);
+    const force = $("[data-account-delete-force]", dialog);
     if (!open || !cancel || !confirm) return;
 
     open.addEventListener("click", () => {
@@ -675,6 +676,16 @@
     });
     confirm.addEventListener("click", () => {
       if (typeof dialog.close === "function") dialog.close();
+      if (force && force.checked) {
+        let input = form.querySelector('input[name="force"]');
+        if (!input) {
+          input = document.createElement("input");
+          input.type = "hidden";
+          input.name = "force";
+          form.appendChild(input);
+        }
+        input.value = "yes";
+      }
       form.submit();
     });
     dialog.addEventListener("click", (event) => {

@@ -24,6 +24,7 @@ from .utils import (
 )
 
 csrf = CSRFProtect()
+logger = logging.getLogger(__name__)
 
 
 def _asset_version() -> str:
@@ -165,11 +166,19 @@ def create_app() -> Flask:
             and bool(telegram_bot_username)
             and bool((settings.get("telegram_bot_token") or "").strip())
         )
+        is_admin_user = bool(g.get("current_user") and g.get("current_user", {}).get("is_admin"))
+        admin_nav_stats = None
+        if is_admin_user and request.path.startswith("/admin"):
+            try:
+                admin_nav_stats = db.admin_stats()
+            except Exception:
+                logger.exception("Не удалось посчитать admin nav stats")
         return {
             "settings": settings,
             "brand_name": brand,
             "current_user": g.get("current_user"),
-            "is_admin": bool(g.get("current_user") and g.get("current_user", {}).get("is_admin")),
+            "is_admin": is_admin_user,
+            "admin_nav_stats": admin_nav_stats,
             "current_year": datetime.now().year,
             "asset_version": app.config.get("ASSET_VERSION", "1"),
             "theme": theme,

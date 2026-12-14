@@ -30,6 +30,18 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _order_email(user: dict, host_name: str, order: dict) -> str:
+    """Детерминированный email для заказа: повторная выдача не создаёт дубль в панели."""
+    domain = slugify(host_name or "shop", 20) + ".local"
+    token = "".join(ch for ch in str(order.get("public_id") or "") if ch.isalnum())[:20]
+    if not token:
+        token = secrets.token_hex(6)
+    candidate = f"w{user['id']}-{token}@{domain}"
+    if len(candidate) > 64:
+        candidate = f"w{user['id']}-{token[:32]}@{domain}"
+    return candidate
+
+
 def _unique_email(user: dict, host_name: str) -> str:
     domain = slugify(host_name or "shop", 20) + ".local"
     base = slugify(user.get("email", "user").split("@")[0], 16)
@@ -217,7 +229,7 @@ def provision_purchase(order: dict) -> dict:
         if existing_limit_type in {"ip", "hwid"}:
             device_limit_type = existing_limit_type
     else:
-        email = _unique_email(user, host.get("name") or "shop")
+        email = _order_email(user, host.get("name") or "shop", order)
         client_uuid = ""
         sub_token = ""
 

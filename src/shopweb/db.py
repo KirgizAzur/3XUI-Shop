@@ -2023,7 +2023,7 @@ def complete_order(order_id: int) -> None:
     with connect() as conn:
         conn.execute(
             "UPDATE orders SET status = 'completed', completed_at = ?, updated_at = ?, error = NULL "
-            "WHERE id = ?",
+            "WHERE id = ? AND status IN ('created', 'paid', 'provisioning')",
             (now, now, order_id),
         )
 
@@ -2032,7 +2032,8 @@ def fail_order(order_id: int, error: str) -> None:
     now = utcnow()
     with connect() as conn:
         conn.execute(
-            "UPDATE orders SET status = 'failed', error = ?, updated_at = ? WHERE id = ?",
+            "UPDATE orders SET status = 'failed', error = ?, updated_at = ? "
+            "WHERE id = ? AND status NOT IN ('completed', 'cancelled')",
             (str(error)[:500], now, order_id),
         )
 

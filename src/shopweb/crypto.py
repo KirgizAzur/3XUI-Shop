@@ -54,9 +54,9 @@ def encrypt(value: str | None) -> str | None:
         return value
     try:
         return PREFIX + _FERNET.encrypt(value.encode("utf-8")).decode("ascii")
-    except Exception:  # pragma: no cover - крайне маловероятно
+    except Exception:  # pragma: no cover - неожиданная ошибка шифрования
         logger.exception("Не удалось зашифровать секрет")
-        return value
+        raise
 
 
 def decrypt(value: str | None) -> str | None:

@@ -1156,6 +1156,8 @@ def profile():
                 flash("Telegram не привязан", "info")
             elif not user.get("has_password", 1):
                 flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
+            elif not auth.rate_limit(f"tg-unlink:{int(user['id'])}", 5, 600):
+                flash("Слишком часто запрашиваете код. Попробуйте позже.", "danger")
             else:
                 code = f"{secrets.randbelow(1000000):06d}"
                 expires_at = (
