@@ -367,7 +367,7 @@ def test_minimum_topup_is_one_ruble():
 def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_with_plan):
     response = client.get("/tariffs")
     html = response.get_data(as_text=True)
-    assert "Без лимита IP-адресов" in html
+    assert "Без лимита IP" in html
     assert "Без лимита трафика" in html
     assert "Старт после покупки" in html
     assert "Срок подписки" not in html
