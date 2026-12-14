@@ -1070,7 +1070,12 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
     if not host:
         return False
     if _traffic_used(host, key["email"]) <= 0:
-        return False
+        try:
+            last_online = xui.client_last_online(host, key["email"])
+        except xui.PanelError:
+            last_online = 0
+        if last_online <= 0:
+            return False
     duration_value = int(key.get("pending_duration_value") or 0)
     duration_unit = key.get("pending_duration_unit") or DEFAULT_DURATION_UNIT
     if duration_value <= 0:

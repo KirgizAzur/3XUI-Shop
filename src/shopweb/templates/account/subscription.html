@@ -22,6 +22,34 @@
       <a class="btn btn-ghost" href="{{ url_for('account.subscriptions') }}">{{ icon('arrow-left', 16) }} Все подписки</a>
     </div>
 
+    {% if key.is_pending %}
+      <div class="callout callout-warning">
+        {{ icon('info', 18) }}
+        <div>
+          <strong>Подписка ещё не активирована</strong>
+          {% if pending_activity and pending_activity.lastOnline %}
+            <span>Подключение по этой подписке уже зафиксировано — активация произойдёт в течение минуты. Если статус не меняется, обновите страницу.</span>
+          {% elif pending_activity and pending_activity.lastSubFetch %}
+            <span>Подписка уже загружалась в приложение, но подключения по ней ещё не было. Проверьте, что в приложении выбран сервер именно этой подписки.</span>
+          {% elif pending_activity %}
+            <span>По ссылке этой подписки ещё не было загрузок в приложение. Скорее всего, в приложении используется старая ссылка от другой подписки — добавьте ссылку выше заново или отсканируйте QR.</span>
+          {% else %}
+            <span>Срок начнёт считаться после первого подключения. Если VPN в приложении уже работает, проверьте, что там используется ссылка именно этой подписки: старая ссылка от другой подписки эту не активирует. Добавьте ссылку выше заново или отсканируйте QR.</span>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if key.device_limit and device_limit_type == 'hwid' %}
+      <div class="callout callout-info">
+        {{ icon('info', 18) }}
+        <div>
+          <strong>Лимит устройств по HWID</strong>
+          <span>Happ и Incy передают X-HWID автоматически. В Karing и некоторых других клиентах включите отправку X-HWID в настройках подписки — иначе сервер вернёт 404, и подписка не загрузится.</span>
+        </div>
+      </div>
+    {% endif %}
+
     <div class="subscription-layout">
       <div class="subscription-main">
         <div class="card connection-card-lg">
@@ -145,7 +173,11 @@
               <div class="stats-progress"><span style="width: {{ traffic_percent }}%"></span></div>
               <span class="field-hint">Осталось {{ '%.2f'|format([key.traffic_limit_gb - (traffic_used_gb or 0), 0]|max) }} ГБ</span>
             {% elif not key.traffic_limit_gb %}
-              <span class="field-hint">Ограничения по трафику нет</span>
+              {% if traffic_used_gb is not none %}
+                <span class="field-hint">Использовано {{ '%.2f'|format(traffic_used_gb) }} ГБ · Ограничения по трафику нет</span>
+              {% else %}
+                <span class="field-hint">Ограничения по трафику нет</span>
+              {% endif %}
             {% endif %}
           </div>
           <div class="stats-divider"></div>

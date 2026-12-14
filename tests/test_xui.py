@@ -17,6 +17,8 @@ class FakePanelState:
         self.requests = []
         self.clients = {}
         self.fail_new_add = False
+        self.rewrite_uuid = False
+        self.traffic = {}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -55,6 +57,16 @@ class Handler(BaseHTTPRequestHandler):
                 }],
             })
             return
+        if "/clients/traffic/" in self.path:
+            from urllib.parse import unquote
+
+            email = unquote(self.path.rsplit("/", 1)[-1])
+            row = self.state.traffic.get(email)
+            if row is not None:
+                self._send(200, {"success": True, "obj": {"email": email, **row}})
+            else:
+                self._send(404, {"success": False})
+            return
         if "/clients/get/" in self.path:
             from urllib.parse import unquote
 
@@ -77,6 +89,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             client = body.get("client") or {}
             assert body.get("inboundIds") == [1, 2]
+            if self.state.rewrite_uuid:
+                client["uuid"] = "panel-" + str(client.get("uuid") or "")
             self.state.clients[client.get("email")] = client
             self._send(200, {"success": True, "msg": "added"})
             return
@@ -120,6 +134,79 @@ def make_host(port: int) -> dict:
         "verify_tls": 0,
         "flow": "",
     }
+
+
+class FakeResponse:
+    def __init__(self, status_code: int, data: dict):
+        self.status_code = status_code
+        self._data = data
+        self.text = json.dumps(data)
+
+    def json(self):
+        return self._data
+
+
+def test_upsert_client_returns_panel_identity(panel):
+    state, port = panel
+    state.rewrite_uuid = True
+    host = make_host(port)
+    created = xui.upsert_client(host, email="identity@test.local", expiry_ms=1893456000000)
+    assert created["uuid"].startswith("panel-")
+    assert state.clients["identity@test.local"]["uuid"] == created["uuid"]
+
+
+def test_traffic_used_prefers_exact_client_endpoint(monkeypatch):
+    calls = []
+
+    def fake_request(host, method, path, **kwargs):
+        calls.append(path)
+        return FakeResponse(
+            200, {"success": True, "obj": {"up": 100, "down": 250, "lastOnline": 123}}
+        )
+
+    monkeypatch.setattr(xui, "_request", fake_request)
+    assert xui.traffic_used({}, "a@test.local") == 350
+    assert xui.client_last_online({}, "a@test.local") == 123
+    assert xui.client_traffic({}, "a@test.local")["down"] == 250
+    assert calls[0].startswith("/clients/traffic/")
+
+
+def test_traffic_used_fallback_deduplicates_inbounds(monkeypatch):
+    def fake_request(host, method, path, **kwargs):
+        if path.startswith("/clients/traffic/"):
+            return FakeResponse(404, {"success": False})
+        if path == "/inbounds/list":
+            return FakeResponse(
+                200,
+                {
+                    "success": True,
+                    "obj": [
+                        {
+                            "id": 1,
+                            "clientStats": [
+                                {"id": 10, "email": "a@test.local", "up": 100, "down": 200}
+                            ],
+                        },
+                        {
+                            "id": 2,
+                            "clientStats": [
+                                {"id": 10, "email": "a@test.local", "up": 100, "down": 200}
+                            ],
+                        },
+                        {
+                            "id": 3,
+                            "clientStats": [
+                                {"id": 11, "email": "a@test.local", "up": 5, "down": 7},
+                                {"id": 12, "email": "other@test.local", "up": 999, "down": 999},
+                            ],
+                        },
+                    ],
+                },
+            )
+        return FakeResponse(404, {"success": False})
+
+    monkeypatch.setattr(xui, "_request", fake_request)
+    assert xui.traffic_used({}, "a@test.local") == 312
 
 
 def test_test_connection_and_add_client(panel):

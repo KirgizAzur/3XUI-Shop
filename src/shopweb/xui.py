@@ -129,21 +129,105 @@ def test_connection(host: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "error": str(exc)}
 
 
+def _client_traffic(
+    host: dict[str, Any], email: str
+) -> tuple[bool, dict[str, Any] | None]:
+    """Возвращает (поддерживает ли панель endpoint, строка трафика клиента).
+
+    В 3x-ui v3 есть точный endpoint /clients/traffic/{email}, где одна строка
+    на клиента. На старых панелях его нет — тогда Supported=False и вызывающий
+    код использует разбор /inbounds/list.
+    """
+    quoted = requests.utils.quote(email, safe="")
+    try:
+        resp = _request(host, "GET", f"/clients/traffic/{quoted}")
+    except PanelError:
+        return False, None
+    if resp.status_code != 200:
+        return False, None
+    try:
+        data = resp.json()
+    except ValueError:
+        return False, None
+    if not isinstance(data, dict) or not data.get("success"):
+        return False, None
+    obj = data.get("obj")
+    return True, obj if isinstance(obj, dict) else None
+
+
+def client_traffic(host: dict[str, Any], email: str) -> dict[str, Any] | None:
+    """Точная строка трафика клиента из /clients/traffic (3x-ui v3)."""
+    supported, usage = _client_traffic(host, email)
+    return usage if supported else None
+
+
 def traffic_used(host: dict[str, Any], email: str) -> int:
-    """Суммарный up+down клиента по всем inbound'ам."""
+    """Суммарный up+down клиента.
+
+    Сначала используется точный /clients/traffic/{email}. В старых панелях
+    статистика берётся из /inbounds/list, где одна и та же строка клиента
+    повторяется в каждом inbound'е, к которому он привязан, поэтому строки
+    дедуплицируются по id (иначе трафик считался бы N раз).
+    """
+    supported, usage = _client_traffic(host, email)
+    if supported:
+        if not usage:
+            return 0
+        try:
+            return max(0, int(usage.get("up") or 0)) + max(
+                0, int(usage.get("down") or 0)
+            )
+        except (TypeError, ValueError):
+            return 0
+
     resp = _request(host, "GET", "/inbounds/list")
     data = _check(resp, "Не удалось получить статистику трафика")
     total = 0
+    seen: set[tuple[str, str]] = set()
     for inbound in data.get("obj") or []:
         for stat in inbound.get("clientStats") or []:
             if stat.get("email") != email:
                 continue
+            stat_id = stat.get("id")
+            dedupe_key = (
+                ("id", str(stat_id))
+                if stat_id not in (None, "")
+                else ("inbound", str(inbound.get("id")))
+            )
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
             try:
                 total += max(0, int(stat.get("up") or 0))
                 total += max(0, int(stat.get("down") or 0))
             except (TypeError, ValueError):
                 continue
     return total
+
+
+def client_last_online(host: dict[str, Any], email: str) -> int:
+    """Время последнего подключения клиента (Unix ms), 0 если ещё не был онлайн."""
+    supported, usage = _client_traffic(host, email)
+    if supported:
+        try:
+            return int((usage or {}).get("lastOnline") or 0)
+        except (TypeError, ValueError):
+            return 0
+    try:
+        resp = _request(host, "GET", "/inbounds/list")
+        data = _check(resp, "Не удалось получить статистику трафика")
+    except PanelError:
+        return 0
+    latest = 0
+    for inbound in data.get("obj") or []:
+        for stat in inbound.get("clientStats") or []:
+            if stat.get("email") != email:
+                continue
+            try:
+                latest = max(latest, int(stat.get("lastOnline") or 0))
+            except (TypeError, ValueError):
+                continue
+    return latest
 
 
 def client_ips(host: dict[str, Any], email: str) -> list[dict[str, Any]] | None:
@@ -486,10 +570,30 @@ def upsert_client(
         except PanelError:
             _update_client_fallback(host, payload, ids)
 
+    # 3x-ui может сам сгенерировать UUID/subId (и игнорировать переданные при
+    # создании), поэтому возвращаем фактическую идентичность из панели, иначе
+    # в БД магазина останется чужой UUID и операции удаления/переноса клиента
+    # по UUID перестанут совпадать с панелью.
+    actual = get_client(host, email) or {}
+    actual_uuid = str(actual.get("uuid") or client_uuid)
+    actual_sub_token = str(
+        actual.get("subId") or actual.get("subscription") or sub_token
+    )
+    actual_expiry = actual.get("expiryTime")
+    try:
+        resolved_expiry = int(actual_expiry) if actual_expiry is not None else None
+    except (TypeError, ValueError):
+        resolved_expiry = None
+    if resolved_expiry is None:
+        resolved_expiry = (
+            int(expiry_ms)
+            if expiry_ms is not None
+            else int((existing or {}).get("expiryTime") or 0)
+        )
     return {
-        "uuid": client_uuid,
-        "sub_token": sub_token,
-        "expiry_ms": int(expiry_ms) if expiry_ms is not None else int((existing or {}).get("expiryTime") or 0),
+        "uuid": actual_uuid,
+        "sub_token": actual_sub_token,
+        "expiry_ms": resolved_expiry,
         "created": created,
         "email": email,
         "flow": payload.get("flow") or "",
