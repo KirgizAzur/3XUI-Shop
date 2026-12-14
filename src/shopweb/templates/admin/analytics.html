@@ -1,0 +1,117 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Аналитика{% endblock %}
+{% block page_title %}Аналитика{% endblock %}
+{% block page_subtitle %}Воронка, выручка, пробные периоды и продления{% endblock %}
+
+{% block content %}
+<div class="filter-row compact">
+  <a data-pjax class="filter-chip {{ 'is-active' if period == 7 }}" href="{{ url_for('admin.analytics', period=7) }}">7 дней</a>
+  <a data-pjax class="filter-chip {{ 'is-active' if period == 30 }}" href="{{ url_for('admin.analytics', period=30) }}">30 дней</a>
+  <a data-pjax class="filter-chip {{ 'is-active' if period == 90 }}" href="{{ url_for('admin.analytics', period=90) }}">90 дней</a>
+</div>
+
+<div class="metric-grid metric-grid-4">
+  <div class="metric-card"><span class="metric-icon">{{ icon('wallet', 18) }}</span><div><strong>{{ stats.revenue|money }}</strong><span>выручка за период</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('receipt', 18) }}</span><div><strong>{{ stats.completed_purchases }}</strong><span>оплаченных покупок</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('refresh', 18) }}</span><div><strong>{{ stats.renewals }}</strong><span>продлений</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('tag', 18) }}</span><div><strong>{{ stats.avg_check|money }}</strong><span>средний чек</span></div></div>
+</div>
+
+<div class="metric-grid metric-grid-4">
+  <div class="metric-card"><span class="metric-icon">{{ icon('users', 18) }}</span><div><strong>{{ stats.registrations }}</strong><span>регистраций</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('gift', 18) }}</span><div><strong>{{ stats.trial_users }}</strong><span>пробных выдано</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('key', 18) }}</span><div><strong>{{ stats.active_keys }}</strong><span>активных подписок</span></div></div>
+  <div class="metric-card"><span class="metric-icon">{{ icon('clock', 18) }}</span><div><strong>{{ stats.expiring_keys }}</strong><span>истекают за 7 дней</span></div></div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel chart-panel">
+    <div class="panel-head">
+      <div><h3>Выручка по дням</h3><span>{{ stats.revenue|money }} за {{ stats.days }} дней</span></div>
+      <span class="badge badge-success">Оплаты</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas data-chart data-series='{{ stats.series|tojson }}' height="240"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h3>Воронка</h3></div>
+    <div class="attention-list">
+      <div class="attention-row">
+        <span class="attention-icon info">{{ icon('users', 17) }}</span>
+        <span><strong>Регистрации</strong><small>Новые пользователи</small></span>
+        <b>{{ stats.registrations }}</b>
+      </div>
+      <div class="attention-row">
+        <span class="attention-icon warning">{{ icon('gift', 17) }}</span>
+        <span><strong>Пробные</strong><small>{{ stats.trial_conversion }}% купили после пробного</small></span>
+        <b>{{ stats.trial_users }}</b>
+      </div>
+      <div class="attention-row">
+        <span class="attention-icon success">{{ icon('receipt', 17) }}</span>
+        <span><strong>Первые покупки</strong><small>{{ stats.reg_conversion }}% от регистраций</small></span>
+        <b>{{ stats.first_purchases }}</b>
+      </div>
+      <div class="attention-row">
+        <span class="attention-icon info">{{ icon('refresh', 17) }}</span>
+        <span><strong>Продления</strong><small>Покупки после первой</small></span>
+        <b>{{ stats.renewals }}</b>
+      </div>
+      <div class="attention-row">
+        <span class="attention-icon info">{{ icon('refresh', 17) }}</span>
+        <span><strong>Автопродление</strong><small>Активных подписок</small></span>
+        <b>{{ stats.auto_renew_keys }}</b>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="admin-grid-2">
+  <div class="panel">
+    <div class="panel-head"><h3>Способы оплаты</h3></div>
+    {% if stats.methods %}
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>Способ</th><th>Заказы</th><th>Выручка</th></tr></thead>
+          <tbody>
+            {% for item in stats.methods %}
+              <tr>
+                <td data-label="Способ">{{ item.method|method }}</td>
+                <td data-label="Заказы">{{ item.orders }}</td>
+                <td data-label="Выручка">{{ item.revenue|money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-inline">Оплаченных покупок за период нет.</div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h3>Выручка по тарифам</h3></div>
+    {% if stats.plans %}
+      <div class="table-wrap">
+        <table class="data-table compact">
+          <thead><tr><th>Тариф</th><th>Заказы</th><th>Выручка</th></tr></thead>
+          <tbody>
+            {% for item in stats.plans %}
+              <tr>
+                <td data-label="Тариф">{{ item.plan_name }}</td>
+                <td data-label="Заказы">{{ item.orders }}</td>
+                <td data-label="Выручка">{{ item.revenue|money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-inline">Данных за период пока нет.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

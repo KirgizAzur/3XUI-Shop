@@ -25,6 +25,7 @@ from flask import (
     url_for,
 )
 
+from .. import analytics as analytics_service
 from .. import auth, connect_guide, db, media, payments, provisioning, telegram_bot, xui
 from .. import backup as backup_service
 from ..auth import admin_required
@@ -92,6 +93,7 @@ def guard():
 def _admin_nav() -> list[dict]:
     return [
         {"endpoint": "admin.dashboard", "label": "Обзор", "icon": "grid"},
+        {"endpoint": "admin.analytics", "label": "Аналитика", "icon": "grid"},
         {"endpoint": "admin.orders", "label": "Заказы", "icon": "receipt"},
         {"endpoint": "admin.users", "label": "Пользователи", "icon": "users"},
         {"endpoint": "admin.keys", "label": "Подписки", "icon": "key"},
@@ -146,6 +148,21 @@ def dashboard():
         steps=steps,
         nav=_admin_nav(),
         active="admin.dashboard",
+    )
+
+
+@bp.get("/analytics")
+def analytics():
+    period = request.args.get("period", 30, type=int)
+    if period not in {7, 30, 90}:
+        period = 30
+    stats = analytics_service.build_analytics(period)
+    return render_template(
+        "admin/analytics.html",
+        stats=stats,
+        period=period,
+        nav=_admin_nav(),
+        active="admin.analytics",
     )
 
 
