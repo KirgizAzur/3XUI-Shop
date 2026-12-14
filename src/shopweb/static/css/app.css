@@ -1807,3 +1807,6 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .device-row-info strong { font-size: 12px; }
 .device-row-side { display: flex; flex: none; align-items: center; gap: 8px; }
 .device-row-side form { margin: 0; }
+
+.traffic-renewal-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(190px, 1.2fr); gap: 8px; align-items: center; }
+@media (max-width: 640px) { .traffic-renewal-row { grid-template-columns: 1fr; } }

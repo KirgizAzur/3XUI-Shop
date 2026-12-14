@@ -24,7 +24,7 @@
     <span>{{ icon('users', 13) }}
       {% if plan.device_limit %}
         {% if plan.device_limit_type == 'hwid' %}
-          До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}
+          До {{ plan.device_limit }} устройств
         {% else %}
           До {{ plan.device_limit }} IP
         {% endif %}
