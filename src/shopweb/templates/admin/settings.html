@@ -13,6 +13,7 @@
   <a data-pjax class="{{ 'is-active' if tab == 'content' }}" href="{{ url_for('admin.settings', tab='content') }}">{{ icon('edit', 16) }} Контент</a>
   <a data-pjax class="{{ 'is-active' if tab == 'referral' }}" href="{{ url_for('admin.settings', tab='referral') }}">{{ icon('gift', 16) }} Рефералы</a>
   <a data-pjax class="{{ 'is-active' if tab == 'trial' }}" href="{{ url_for('admin.settings', tab='trial') }}">{{ icon('clock', 16) }} Пробный</a>
+  <a data-pjax class="{{ 'is-active' if tab == 'backup' }}" href="{{ url_for('admin.settings', tab='backup') }}">{{ icon('download', 16) }} Бэкапы</a>
 </div>
 
 {% if tab == 'general' %}
@@ -322,6 +323,24 @@
       <label class="checkbox checkbox-card"><input type="checkbox" name="trial_enabled" {{ 'checked' if settings.get('trial_enabled') == '1' }}><span><strong>Включить пробный период</strong><small>Пользователь сможет один раз получить бесплатную подписку</small></span></label>
       <label class="checkbox checkbox-card"><input type="checkbox" name="trial_require_telegram" {{ 'checked' if settings.get('trial_require_telegram') == '1' }}><span><strong>Только с привязанным Telegram</strong><small>Дополнительная защита от повторных регистраций</small></span></label>
     </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
+  </form>
+{% elif tab == 'backup' %}
+  <form method="post" action="{{ url_for('admin.settings', tab='backup') }}" class="panel form-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="tab" value="backup">
+    <div class="panel-head"><h3>{{ icon('download', 18) }} Автоматические бэкапы</h3></div>
+    <label class="checkbox checkbox-card"><input type="checkbox" name="backup_telegram_enabled" {{ 'checked' if settings.get('backup_telegram_enabled') == '1' }}><span><strong>Отправлять бэкапы в Telegram</strong><small>ZIP с базой и ключом шифрования будет приходить администраторам бота</small></span></label>
+    <div class="form-grid-2">
+      <label class="field"><span>Периодичность</span><input class="input" type="number" name="backup_interval_value" value="{{ settings.get('backup_interval_value') or 1 }}" min="1" max="3650"></label>
+      <label class="field"><span>Единица</span>
+        <select class="input" name="backup_interval_unit">
+          <option value="hour" {{ 'selected' if settings.get('backup_interval_unit') == 'hour' }}>Часы</option>
+          <option value="day" {{ 'selected' if settings.get('backup_interval_unit', 'day') == 'day' }}>Дни</option>
+        </select>
+      </label>
+    </div>
+    <p class="field-hint">Бэкап отправляется администраторам, у которых привязан Telegram. Если выбран конкретный администратор для уведомлений, архив получит только он.{% if settings.get('backup_last_sent_at') %} Последняя отправка: {{ settings.get('backup_last_sent_at')|dt }}.{% endif %}</p>
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
   </form>
 {% else %}

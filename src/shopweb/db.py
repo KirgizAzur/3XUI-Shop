@@ -90,6 +90,11 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "telegram_bot_username": "",
     "telegram_notifications_enabled": "1",
     "telegram_admin_user_id": "",
+    # Автоматические бэкапы
+    "backup_telegram_enabled": "0",
+    "backup_interval_value": "1",
+    "backup_interval_unit": "day",
+    "backup_last_sent_at": "",
     # Пробный период
     "trial_enabled": "0",
     "trial_host_id": "",

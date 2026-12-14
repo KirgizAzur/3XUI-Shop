@@ -40,7 +40,7 @@ BOOLEAN_SETTINGS = {
     "platega_enabled", "referrals_enabled", "telegram_login_enabled",
     "telegram_notifications_enabled", "smtp_tls", "smtp_ssl",
     "trial_enabled", "trial_require_telegram",
-    "referral_invitee_discount_enabled",
+    "referral_invitee_discount_enabled", "backup_telegram_enabled",
 }
 
 GENERAL_KEYS = [
@@ -76,6 +76,7 @@ TRIAL_KEYS = [
     "trial_traffic_gb", "trial_device_limit", "trial_device_limit_type",
     "trial_require_telegram",
 ]
+BACKUP_KEYS = ["backup_telegram_enabled", "backup_interval_value", "backup_interval_unit"]
 SECRET_KEYS = {
     "yookassa_secret_key", "cryptobot_token", "heleket_api_key", "platega_api_key",
     "telegram_bot_token", "smtp_password",
@@ -1019,6 +1020,7 @@ def settings():
             "content": CONTENT_KEYS,
             "referral": REFERRAL_KEYS,
             "trial": TRIAL_KEYS,
+            "backup": BACKUP_KEYS,
         }
         keys = mapping.get(tab, GENERAL_KEYS)
         values: dict[str, str] = {}
@@ -1157,6 +1159,19 @@ def settings():
                 values[key] = str(max(0, min(maximum, number)))
             limit_type = values.get("trial_device_limit_type") or "ip"
             values["trial_device_limit_type"] = limit_type if limit_type in {"ip", "hwid"} else "ip"
+        if tab == "backup":
+            try:
+                interval = int(values.get("backup_interval_value") or 1)
+            except ValueError:
+                interval = 1
+            interval = max(1, min(3650, interval))
+            unit = values.get("backup_interval_unit") or "day"
+            if unit not in {"hour", "day"}:
+                unit = "day"
+            values["backup_interval_value"] = str(interval)
+            values["backup_interval_unit"] = unit
+            if values.get("backup_telegram_enabled") == "1" and db.get_setting("backup_telegram_enabled") != "1":
+                values["backup_last_sent_at"] = db.utcnow()
         if tab == "content":
             devices, warnings = connect_guide.devices_from_form(request.form)
             values["connect_devices"] = connect_guide.dump_devices(devices)

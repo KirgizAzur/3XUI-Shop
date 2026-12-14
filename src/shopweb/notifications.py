@@ -66,6 +66,41 @@ def _send(chat_id: str, text: str) -> None:
     _post(chat_id, text)
 
 
+def send_admin_document(path: str, filename: str, caption: str) -> int:
+    """Отправляет файл администраторам в Telegram. Возвращает число доставок."""
+    settings = db.get_settings()
+    if settings.get("telegram_notifications_enabled") != "1":
+        return 0
+    token = (settings.get("telegram_bot_token") or "").strip()
+    if not token:
+        return 0
+    sent = 0
+    for chat_id in _admin_chat_ids(settings):
+        try:
+            with open(path, "rb") as handle:
+                response = requests.post(
+                    f"https://api.telegram.org/bot{token}/sendDocument",
+                    data={
+                        "chat_id": chat_id,
+                        "caption": caption,
+                        "parse_mode": "HTML",
+                    },
+                    files={"document": (filename, handle, "application/zip")},
+                    timeout=60,
+                )
+            if response.status_code < 400:
+                sent += 1
+            else:
+                logger.warning(
+                    "Telegram-бэкап не отправлен (%s): %s",
+                    chat_id,
+                    response.text[:200],
+                )
+        except (OSError, requests.RequestException) as exc:
+            logger.warning("Ошибка отправки Telegram-бэкапа: %s", exc)
+    return sent
+
+
 def notify_async(text: str) -> None:
     """Отправляет уведомление администраторам в фоне, не задерживая запрос."""
     settings = db.get_settings()
