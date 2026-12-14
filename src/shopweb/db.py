@@ -2498,9 +2498,12 @@ def add_ticket_message(ticket_id: int, user_id: int, body: str, is_admin: bool) 
         )
         conn.execute(
             "UPDATE tickets SET updated_at = ?, "
-            "status = CASE WHEN ? = 1 AND status <> 'closed' THEN 'answered' ELSE status END "
+            "status = CASE "
+            "WHEN ? = 1 AND status <> 'closed' THEN 'answered' "
+            "WHEN ? = 0 AND status <> 'closed' THEN 'open' "
+            "ELSE status END "
             "WHERE id = ?",
-            (now, 1 if is_admin else 0, ticket_id),
+            (now, 1 if is_admin else 0, 1 if is_admin else 0, ticket_id),
         )
 
 

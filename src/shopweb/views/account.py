@@ -1394,6 +1394,9 @@ def support_new():
     if not ticket_id:
         flash("У вас уже есть активное обращение.", "warning")
         return redirect(url_for("account.support"))
+    ticket = db.get_ticket(ticket_id)
+    if ticket:
+        notifications.notify_support_new(ticket, body)
     flash("Обращение отправлено. Мы ответим здесь же.", "success")
     return redirect(url_for("account.ticket", ticket_id=ticket_id))
 
@@ -1427,6 +1430,7 @@ def ticket_reply(ticket_id: int):
         flash("Введите сообщение", "danger")
     else:
         db.add_ticket_message(ticket_id, int(user["id"]), body, is_admin=False)
+        notifications.notify_support_user_reply(ticket, body)
         flash("Сообщение отправлено", "success")
     return redirect(url_for("account.ticket", ticket_id=ticket_id))
 

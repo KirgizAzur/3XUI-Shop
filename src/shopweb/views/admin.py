@@ -26,7 +26,7 @@ from flask import (
 )
 
 from .. import analytics as analytics_service
-from .. import auth, connect_guide, db, media, payments, provisioning, telegram_bot, xui
+from .. import auth, connect_guide, db, media, notifications, payments, provisioning, telegram_bot, xui
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
@@ -1287,6 +1287,7 @@ def ticket_reply(ticket_id: int):
         flash("Введите сообщение", "danger")
     else:
         db.add_ticket_message(ticket_id, int(auth.current_user()["id"]), body, is_admin=True)
+        notifications.notify_support_reply(ticket, body)
         flash("Ответ отправлен", "success")
     return redirect(url_for("admin.ticket_detail", ticket_id=ticket_id))
 

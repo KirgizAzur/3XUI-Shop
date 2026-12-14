@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from . import config, db
+from . import config, db, email_service
 
 logger = logging.getLogger(__name__)
 API_URL = "https://api.telegram.org/bot{token}/sendMessage"
@@ -216,6 +216,95 @@ def notify_admin_problem(
         text += f'\n\n<a href="{html.escape(public + link_path)}">Открыть в админке</a>'
     notify_async(text)
     return True
+
+
+def _ticket_who(ticket: dict) -> str:
+    return str(
+        ticket.get("user_username")
+        or ticket.get("user_email")
+        or f"#{ticket.get('user_id') or '—'}"
+    )
+
+
+def _ticket_excerpt(value: object, limit: int = 400) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) > limit:
+        return text[: limit - 1] + "…"
+    return text
+
+
+def _public_link(path: str) -> str:
+    public = (config.PUBLIC_URL or "").rstrip("/")
+    return f"{public}{path}" if public else ""
+
+
+def notify_support_new(ticket: dict, body: str) -> None:
+    """Уведомляет администраторов о новом обращении в поддержку."""
+    lines = [
+        "🆘 <b>Новое обращение в поддержку</b>",
+        f"Пользователь: <b>{html.escape(_ticket_who(ticket))}</b>",
+        f"Тема: <b>{html.escape(str(ticket.get('subject') or '—'))}</b>",
+        f"Сообщение: {html.escape(_ticket_excerpt(body))}",
+    ]
+    link = _public_link(f"/admin/tickets/{int(ticket.get('id') or 0)}")
+    if link:
+        lines.append(f'\n<a href="{html.escape(link)}">Открыть обращение в админке</a>')
+    notify_async("\n".join(lines))
+
+
+def notify_support_user_reply(ticket: dict, body: str) -> None:
+    """Уведомляет администраторов о новом сообщении пользователя в обращении."""
+    lines = [
+        "💬 <b>Новое сообщение в обращении</b>",
+        f"Пользователь: <b>{html.escape(_ticket_who(ticket))}</b>",
+        f"Тема: <b>{html.escape(str(ticket.get('subject') or '—'))}</b>",
+        f"Сообщение: {html.escape(_ticket_excerpt(body))}",
+    ]
+    link = _public_link(f"/admin/tickets/{int(ticket.get('id') or 0)}")
+    if link:
+        lines.append(f'\n<a href="{html.escape(link)}">Открыть обращение в админке</a>')
+    notify_async("\n".join(lines))
+
+
+def _send_support_reply(ticket: dict, body: str) -> None:
+    user_id = int(ticket.get("user_id") or 0)
+    user = db.get_user(user_id) if user_id else None
+    if not user:
+        logger.warning("Поддержка: пользователь обращения #%s не найден", ticket.get("id"))
+        return
+    subject = str(ticket.get("subject") or "Обращение в поддержку")
+    link = _public_link(f"/account/support/{int(ticket.get('id') or 0)}")
+    lines = [
+        "💬 <b>Ответ поддержки</b>",
+        f"Тема: <b>{html.escape(subject)}</b>",
+        f"Сообщение: {html.escape(_ticket_excerpt(body, 1000))}",
+    ]
+    if link:
+        lines.append(f'\n<a href="{html.escape(link)}">Открыть обращение</a>')
+    sent = False
+    chat_id = str(user.get("telegram_id") or "").strip()
+    if chat_id:
+        sent = _post(chat_id, "\n".join(lines))
+    if not sent:
+        email = str(user.get("email") or "").strip()
+        if email and not email.lower().endswith("@telegram.local"):
+            sent = email_service.send_support_reply(email, subject, body, link)
+    if not sent:
+        logger.warning(
+            "Поддержка: не удалось уведомить пользователя #%s по обращению #%s",
+            user_id,
+            ticket.get("id"),
+        )
+
+
+def notify_support_reply(ticket: dict, body: str) -> None:
+    """Уведомляет автора обращения об ответе поддержки в фоне."""
+    threading.Thread(
+        target=_send_support_reply,
+        args=(ticket, body),
+        name="support-reply-notify",
+        daemon=True,
+    ).start()
 
 
 def notify_telegram_unlink_code(user: dict, code: str) -> bool:
