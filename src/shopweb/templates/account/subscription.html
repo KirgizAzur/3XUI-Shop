@@ -138,13 +138,13 @@
             <div class="stats-row">
               <span>Трафик</span>
               <strong>
-                {% if traffic_used_gb is not none %}{{ '%.2f'|format(traffic_used_gb) }}{% if key.traffic_limit_gb %} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ{% else %} ГБ{% endif %}{% else %}—{% endif %}
+                {% if not key.traffic_limit_gb %}Без лимита{% elif traffic_used_gb is not none %}{{ '%.2f'|format(traffic_used_gb) }} / {{ '%.2f'|format(key.traffic_limit_gb) }} ГБ{% else %}—{% endif %}
               </strong>
             </div>
             {% if key.traffic_limit_gb and traffic_percent is not none %}
               <div class="stats-progress"><span style="width: {{ traffic_percent }}%"></span></div>
               <span class="field-hint">Осталось {{ '%.2f'|format([key.traffic_limit_gb - (traffic_used_gb or 0), 0]|max) }} ГБ</span>
-            {% elif traffic_used_gb is not none %}
+            {% elif not key.traffic_limit_gb %}
               <span class="field-hint">Ограничения по трафику нет</span>
             {% endif %}
           </div>
@@ -153,7 +153,7 @@
             <div class="stats-row">
               <span>{% if device_limit_type == 'hwid' %}Устройства (HWID){% else %}Устройства (IP){% endif %}</span>
               <strong>
-                {% if devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
+                {% if not key.device_limit %}Без лимита{% elif devices_used is not none %}{{ devices_used }} / {{ key.device_limit }}{% else %}—{% endif %}
               </strong>
             </div>
             {% if device_limit_type == 'hwid' %}

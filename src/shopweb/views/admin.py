@@ -193,7 +193,8 @@ def user_detail(user_id: int):
     plans = db.list_plans(active_only=True)
     return render_template(
         "admin/user_detail.html", target=user, keys=keys, orders=orders,
-        tickets=tickets, plans=plans, nav=_admin_nav(), active="admin.users",
+        tickets=tickets, plans=plans, grant_token=secrets.token_urlsafe(24),
+        nav=_admin_nav(), active="admin.users",
     )
 
 
@@ -296,6 +297,15 @@ def user_grant(user_id: int):
     target = db.get_user(user_id)
     if not target:
         abort(404)
+    grant_token = (request.form.get("grant_token") or "").strip()
+    if len(grant_token) < 16 or len(grant_token) > 128:
+        flash("Форма устарела — обновите страницу и повторите.", "warning")
+        return redirect(url_for("admin.user_detail", user_id=user_id))
+    idempotency_key = f"grant:{user_id}:{grant_token}"
+    existing = db.get_order_by_idempotency_key(idempotency_key)
+    if existing:
+        flash("Эта выдача уже создана — открываем заказ.", "info")
+        return redirect(url_for("admin.order_detail", order_id=int(existing["id"])))
     plan_id = request.form.get("plan_id", type=int)
     plan = db.get_plan(plan_id) if plan_id else None
     if not plan:
@@ -308,34 +318,43 @@ def user_grant(user_id: int):
 
     duration_value = int(plan.get("duration_value") or plan.get("months") or 0)
     duration_unit = plan.get("duration_unit") or "month"
-    order = db.create_order(
-        user_id=user_id,
-        kind="purchase",
-        plan_id=plan_id,
-        host_id=int(plan["host_id"]),
-        months=int(plan.get("months") or 0),
-        duration_value=duration_value,
-        duration_unit=duration_unit,
-        amount=0,
-        discount=0,
-        total=0,
-        email=target.get("email") or "",
-        payment_method="gift",
-        status="created",
-    )
-    result = provisioning.provision_purchase(order)
-    if not result.get("ok"):
-        db.fail_order(int(order["id"]), result.get("error") or "Не удалось выдать подписку")
-        flash(f"Не удалось выдать подписку: {result.get('error') or 'ошибка панели'}", "danger")
+    try:
+        order = db.create_order(
+            user_id=user_id,
+            kind="purchase",
+            plan_id=plan_id,
+            host_id=int(plan["host_id"]),
+            months=int(plan.get("months") or 0),
+            duration_value=duration_value,
+            duration_unit=duration_unit,
+            amount=0,
+            discount=0,
+            total=0,
+            email=target.get("email") or "",
+            payment_method="gift",
+            status="created",
+            idempotency_key=idempotency_key,
+        )
+    except sqlite3.IntegrityError:
+        existing = db.get_order_by_idempotency_key(idempotency_key)
+        if existing:
+            flash("Эта выдача уже создана — открываем заказ.", "info")
+            return redirect(url_for("admin.order_detail", order_id=int(existing["id"])))
+        raise
+    if not order:
+        flash("Не удалось создать заказ на выдачу подписки", "danger")
         return redirect(url_for("admin.user_detail", user_id=user_id))
 
-    db.update_order(int(order["id"]), key_id=int(result["key_id"]))
-    db.complete_order(int(order["id"]))
-    flash(
-        f"Пользователю выдана подписка «{plan['name']}» на сервере «{host['name']}»",
-        "success",
-    )
-    return redirect(url_for("admin.user_detail", user_id=user_id))
+    result = provisioning.queue_fulfillment(int(order["id"]), method="gift")
+    if not result.get("ok"):
+        db.fail_order(int(order["id"]), result.get("error") or "Не удалось запустить выдачу")
+        flash(
+            f"Не удалось запустить выдачу подписки: {result.get('error') or 'ошибка'}",
+            "danger",
+        )
+        return redirect(url_for("admin.order_detail", order_id=int(order["id"])))
+    flash("Выдача подписки запущена — заказ откроется автоматически.", "success")
+    return redirect(url_for("admin.order_detail", order_id=int(order["id"])))
 
 
 @bp.post("/users/<int:user_id>/delete")
@@ -789,13 +808,16 @@ def order_mark_paid(order_id: int):
     if order["status"] not in {"created", "awaiting_payment", "awaiting_confirmation", "cancelled"}:
         flash("Заказ не ожидает оплаты", "warning")
         return redirect(url_for("admin.order_detail", order_id=order_id))
-    result = provisioning.mark_paid_and_fulfill(
+    result = provisioning.queue_fulfillment(
         order_id,
         payment_id=order.get("payment_id") or f"manual:{order['public_id']}",
         method=order.get("payment_method") or "manual",
     )
     if result.get("ok"):
-        flash("Платёж подтверждён, подписка выдана", "success")
+        if result.get("queued") and not result.get("already"):
+            flash("Платёж подтверждён, подписка выдаётся…", "success")
+        else:
+            flash("Платёж подтверждён, подписка выдана", "success")
     else:
         flash(f"Оплата подтверждена, но выдача не удалась: {result.get('error')}", "warning")
     return redirect(url_for("admin.order_detail", order_id=order_id))
@@ -803,9 +825,12 @@ def order_mark_paid(order_id: int):
 
 @bp.post("/orders/<int:order_id>/retry")
 def order_retry(order_id: int):
-    result = provisioning.retry_provision(order_id)
+    result = provisioning.queue_fulfillment(order_id)
     if result.get("ok"):
-        flash("Подписка успешно выдана", "success")
+        if result.get("queued") and not result.get("already"):
+            flash("Выдача подписки запущена…", "success")
+        else:
+            flash("Подписка успешно выдана", "success")
     else:
         flash(f"Не удалось выдать подписку: {result.get('error')}", "danger")
     return redirect(url_for("admin.order_detail", order_id=order_id))

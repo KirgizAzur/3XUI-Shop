@@ -303,6 +303,7 @@ CREATE TABLE IF NOT EXISTS orders (
     payment_method  TEXT,
     status          TEXT NOT NULL DEFAULT 'created',
     payment_id      TEXT,
+    idempotency_key TEXT,
     payment_url     TEXT,
     payment_qr      TEXT,
     payment_token   TEXT,
@@ -464,6 +465,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
+    _ensure_column(conn, "orders", "idempotency_key", "TEXT")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency "
+        "ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL"
+    )
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
@@ -1989,25 +1995,27 @@ def create_order(
     status: str = "created",
     payment_id: str | None = None,
     payment_url: str | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     public_id = "ord_" + secrets.token_hex(8)
     now = utcnow()
+    key = (idempotency_key or "").strip() or None
     with connect() as conn:
         cur = conn.execute(
             """
             INSERT INTO orders
                 (public_id, user_id, kind, plan_id, host_id, key_id, months,
                  duration_value, duration_unit, amount, discount, total,
-                 promo_code, payment_method, status, payment_id, payment_url,
-                 email, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 promo_code, payment_method, status, payment_id, idempotency_key,
+                 payment_url, email, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 public_id, user_id, kind, plan_id, host_id, key_id, int(months),
                 max(0, int(duration_value)), duration_unit,
                 round(float(amount), 2), round(float(discount), 2), round(float(total), 2),
-                promo_code or "", payment_method or "", status, payment_id, payment_url,
-                email or "", now, now,
+                promo_code or "", payment_method or "", status, payment_id, key,
+                payment_url, email or "", now, now,
             ),
         )
         order_id = int(cur.lastrowid)
@@ -2042,6 +2050,17 @@ def get_order_by_public_id(public_id: str) -> dict[str, Any] | None:
 def get_order_by_payment_id(payment_id: str) -> dict[str, Any] | None:
     with connect() as conn:
         row = conn.execute("SELECT id FROM orders WHERE payment_id = ?", (payment_id,)).fetchone()
+    return get_order(int(row["id"])) if row else None
+
+
+def get_order_by_idempotency_key(key: str) -> dict[str, Any] | None:
+    key = (key or "").strip()
+    if not key:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id FROM orders WHERE idempotency_key = ?", (key,)
+        ).fetchone()
     return get_order(int(row["id"])) if row else None
 
 

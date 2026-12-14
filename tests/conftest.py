@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
+import time
 from pathlib import Path
 
 # Переменные окружения должны быть заданы до импорта shopweb.
@@ -38,6 +39,26 @@ def app():
     application = create_app()
     application.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     return application
+
+
+@pytest.fixture(autouse=True)
+def _drain_fulfillment_queue():
+    yield
+    from shopweb import provisioning
+
+    provisioning.wait_for_fulfillment_idle(timeout=10)
+
+
+def wait_for_order(order_id: int, timeout: float = 8.0) -> dict:
+    """Ждёт завершения фоновой выдачи заказа в тестах."""
+    deadline = time.monotonic() + timeout
+    while True:
+        order = db.get_order(order_id)
+        if order and order["status"] in {"completed", "failed", "cancelled"}:
+            return order
+        if time.monotonic() >= deadline:
+            return order or {}
+        time.sleep(0.02)
 
 
 @pytest.fixture()

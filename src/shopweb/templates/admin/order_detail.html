@@ -9,21 +9,21 @@
 {% endblock %}
 
 {% block content %}
-<div class="order-admin-head">
+<div class="order-admin-head"{% if order.status in ['paid', 'provisioning'] %} data-order-poll data-poll-interval="2500" data-status-url="{{ url_for('account.order_status', public_id=order.public_id) }}"{% endif %}>
   <div class="status-banner status-{{ order.status|status_badge }}">
     <span class="status-banner-icon">{% if order.status == 'completed' %}{{ icon('check', 22) }}{% elif order.status == 'failed' %}{{ icon('alert', 22) }}{% else %}{{ icon('clock', 22) }}{% endif %}</span>
-    <div class="status-banner-text"><h2>{{ order.status|status }}</h2><p>{{ order.error or ('Подписка выдана' if order.status == 'completed' else 'Обработайте заказ вручную при необходимости') }}</p></div>
+    <div class="status-banner-text"><h2>{{ order.status|status }}</h2><p>{{ order.error or ('Подписка выдана' if order.status == 'completed' else ('Выдаём подписку…' if order.status in ['paid', 'provisioning'] else 'Обработайте заказ вручную при необходимости')) }}</p></div>
     <span class="order-amount">{{ order.total|money }}</span>
   </div>
   <div class="order-admin-actions">
     {% if order.status in ['created', 'awaiting_payment', 'awaiting_confirmation'] %}
-      <form method="post" action="{{ url_for('admin.order_mark_paid', order_id=order.id) }}" data-confirm="Подтвердить оплату и выдать подписку?">
+      <form method="post" action="{{ url_for('admin.order_mark_paid', order_id=order.id) }}" data-confirm="Подтвердить оплату и выдать подписку?" data-busy-text="Выдаём подписку…">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Подтвердить оплату</button>
       </form>
     {% endif %}
     {% if order.status in ['failed', 'paid'] %}
-      <form method="post" action="{{ url_for('admin.order_retry', order_id=order.id) }}">
+      <form method="post" action="{{ url_for('admin.order_retry', order_id=order.id) }}" data-busy-text="Выдаём подписку…">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button class="btn btn-primary" type="submit">{{ icon('refresh', 16) }} Повторить выдачу</button>
       </form>

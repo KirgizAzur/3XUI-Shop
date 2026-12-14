@@ -205,6 +205,83 @@
     });
   }
 
+  let formBusy = false;
+  let busyOverlay = null;
+  let busySafetyTimer = null;
+
+  function ensureBusyOverlay() {
+    if (busyOverlay) return busyOverlay;
+    busyOverlay = document.createElement("div");
+    busyOverlay.className = "form-busy-overlay";
+    busyOverlay.setAttribute("data-form-busy-overlay", "");
+    busyOverlay.setAttribute("role", "status");
+    busyOverlay.setAttribute("aria-live", "assertive");
+    busyOverlay.innerHTML = `
+      <div class="form-busy-card">
+        <span class="form-busy-spinner" aria-hidden="true"></span>
+        <strong data-busy-title>Выполняем…</strong>
+        <span>Подождите, не закрывайте страницу.</span>
+      </div>`;
+    document.body.appendChild(busyOverlay);
+    return busyOverlay;
+  }
+
+  function markFormBusy(form) {
+    if (formBusy) return;
+    formBusy = true;
+    const overlay = ensureBusyOverlay();
+    const title = $("[data-busy-title]", overlay);
+    if (title) {
+      title.textContent = (form && form.dataset.busyText) || "Выполняем…";
+    }
+    overlay.classList.add("is-active");
+    document.documentElement.classList.add("is-form-busy");
+    if (form) {
+      form.setAttribute("aria-busy", "true");
+      $$('button:not([type="button"]), input[type="submit"]', form).forEach((button) => {
+        if (!button.disabled) {
+          button.disabled = true;
+          button.dataset.busyDisabled = "1";
+        }
+      });
+    }
+    clearTimeout(busySafetyTimer);
+    busySafetyTimer = setTimeout(() => {
+      if (formBusy) resetFormBusy();
+    }, 120000);
+  }
+
+  function resetFormBusy() {
+    formBusy = false;
+    clearTimeout(busySafetyTimer);
+    busySafetyTimer = null;
+    document.documentElement.classList.remove("is-form-busy");
+    if (busyOverlay) busyOverlay.classList.remove("is-active");
+    $$('[data-busy-disabled="1"]').forEach((button) => {
+      button.disabled = false;
+      delete button.dataset.busyDisabled;
+    });
+    $$("form[aria-busy]").forEach((form) => form.removeAttribute("aria-busy"));
+  }
+
+  function initSubmitBusy() {
+    if (document.documentElement.dataset.submitBusyBound === "1") return;
+    document.documentElement.dataset.submitBusyBound = "1";
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (event.defaultPrevented) return;
+      if (formBusy) {
+        event.preventDefault();
+        return;
+      }
+      markFormBusy(form);
+    });
+    window.addEventListener("pageshow", () => {
+      resetFormBusy();
+    });
+  }
+
   let confirmDialog = null;
 
   function ensureConfirmDialog() {
@@ -250,6 +327,7 @@
         const confirm = () => {
           close();
           form.dataset.confirmed = "1";
+          markFormBusy(form);
           form.submit();
         };
         ok.onclick = confirm;
@@ -410,6 +488,7 @@
     if (!holder) return;
     const url = holder.dataset.statusUrl;
     if (!url) return;
+    const pollInterval = Math.max(1000, Number(holder.dataset.pollInterval) || 5000);
     let attempts = 0;
     orderPollTimer = setInterval(async () => {
       attempts++;
@@ -441,7 +520,7 @@
           setTimeout(() => window.location.reload(), 900);
         }
       } catch (e) { /* игнорируем сетевые ошибки */ }
-    }, 5000);
+    }, pollInterval);
   }
 
   function drawChart(canvas) {
@@ -668,6 +747,7 @@
       if (typeof dialog.showModal === "function") {
         dialog.showModal();
       } else if (window.confirm("Удалить аккаунт и все связанные данные?")) {
+        markFormBusy(form);
         form.submit();
       }
     });
@@ -686,6 +766,7 @@
         }
         input.value = "yes";
       }
+      markFormBusy(form);
       form.submit();
     });
     dialog.addEventListener("click", (event) => {
@@ -851,6 +932,7 @@
     initToasts();
     initCopy();
     initPassword();
+    initSubmitBusy();
     initConfirm();
     initFileImports();
     initLogoPicker();

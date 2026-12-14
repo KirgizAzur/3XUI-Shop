@@ -1,9 +1,13 @@
 from __future__ import annotations
 
-import pytest
-from conftest import checkout_token, register
+import re
+import threading
+import time
 
-from shopweb import db, provisioning
+import pytest
+from conftest import checkout_token, register, wait_for_order
+
+from shopweb import config, db, provisioning
 
 
 def fake_provision(order: dict) -> dict:
@@ -40,9 +44,73 @@ def test_balance_purchase_creates_completed_order(user_client):
     )
     assert r.status_code == 200
     orders = db.user_orders(user["id"])
-    assert orders and orders[0]["status"] == "completed"
+    assert orders
+    order = wait_for_order(int(orders[0]["id"]))
+    assert order["status"] == "completed"
     assert db.get_user(user["id"])["balance"] == 701.0
     assert len(db.user_keys(user["id"])) == 1
+
+
+def test_balance_purchase_refunds_when_background_provision_fails(user_client, monkeypatch):
+    client, host_id, plan_id = user_client
+    user = db.get_user_by_email("user@test.local")
+    db.adjust_balance(user["id"], 1000)
+    monkeypatch.setattr(
+        provisioning,
+        "provision_purchase",
+        lambda order: {"ok": False, "error": "Панель недоступна"},
+    )
+
+    response = client.post(
+        f"/account/checkout/{plan_id}",
+        data={
+            "payment_method": "balance",
+            "email": user["email"],
+            "promo_code": "",
+            "checkout_token": checkout_token(client, plan_id),
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    order = wait_for_order(int(db.user_orders(user["id"])[0]["id"]))
+    assert order["status"] == "failed"
+    assert "Средства возвращены на баланс" in (order["error"] or "")
+    assert db.get_user(user["id"])["balance"] == 1000.0
+    assert db.user_keys(user["id"]) == []
+
+
+def test_balance_checkout_returns_before_slow_panel_write(user_client, monkeypatch):
+    client, host_id, plan_id = user_client
+    user = db.get_user_by_email("user@test.local")
+    db.adjust_balance(user["id"], 1000)
+    started = threading.Event()
+    release = threading.Event()
+
+    def slow_provision(order):
+        started.set()
+        assert release.wait(5)
+        return fake_provision(order)
+
+    monkeypatch.setattr(provisioning, "provision_purchase", slow_provision)
+    begin = time.monotonic()
+    response = client.post(
+        f"/account/checkout/{plan_id}",
+        data={
+            "payment_method": "balance",
+            "email": user["email"],
+            "promo_code": "",
+            "checkout_token": checkout_token(client, plan_id),
+        },
+        follow_redirects=False,
+    )
+    elapsed = time.monotonic() - begin
+    assert response.status_code == 302
+    assert elapsed < 2.0
+    assert started.wait(2.0)
+    order = db.user_orders(user["id"])[0]
+    assert order["status"] == "provisioning"
+    release.set()
+    assert wait_for_order(int(order["id"]))["status"] == "completed"
 
 
 def test_promo_discount_applied(user_client):
@@ -56,7 +124,9 @@ def test_promo_discount_applied(user_client):
         data={"payment_method": "balance", "email": user["email"], "promo_code": "SAVE10", "checkout_token": checkout_token(client, plan_id)},
         follow_redirects=True,
     )
-    order = db.user_orders(user["id"])[0]
+    order = wait_for_order(int(db.user_orders(user["id"])[0]["id"]))
+    assert order["status"] == "completed"
+    provisioning.wait_for_fulfillment_idle()
     assert order["discount"] == 29.9
     assert order["total"] == 269.1
     assert db.get_user(user["id"])["balance"] == 730.9
@@ -84,7 +154,7 @@ def test_manual_order_and_admin_confirmation(user_client):
     db.update_user(admin["id"], is_admin=1)
     r = client.post(f"/admin/orders/{order['id']}/mark-paid", follow_redirects=True)
     assert r.status_code == 200
-    assert db.get_order(order["id"])["status"] == "completed"
+    assert wait_for_order(int(order["id"]))["status"] == "completed"
 
 
 def test_plan_cta_goes_to_checkout_for_logged_in_user(app, client, host_with_plan):
@@ -116,3 +186,101 @@ def test_extend_plan_same_host_validation(user_client):
     assert db.get_user(user["id"])["email"] == "user@test.local"
     # заказ не создан из-за несовпадения сервера
     assert all(o["plan_id"] != other_plan for o in db.user_orders(user["id"]))
+
+
+def test_no_limits_are_shown_as_unlimited(app, client, host_with_plan):
+    host_id, _plan_id = host_with_plan
+    register(client, "nolimits@test.local")
+    user = db.get_user_by_email("nolimits@test.local")
+    key_id = db.create_key(
+        user_id=user["id"],
+        host_id=host_id,
+        client_uuid="nolimits-uuid",
+        sub_token="nolimits-token",
+        email="nolimits@test.local",
+        expiry_at="2099-01-01T00:00:00+00:00",
+    )
+    listing = client.get("/account/subscriptions").get_data(as_text=True)
+    assert "Трафик <b>Без лимита</b>" in listing
+    assert "Устройства <b>Без лимита</b>" in listing
+    detail = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "Без лимита" in detail
+    assert "Ограничения по трафику нет" in detail
+
+
+def test_order_pages_poll_while_provisioning(app, client, host_with_plan):
+    host_id, _plan_id = host_with_plan
+    register(client, "polling@test.local")
+    user = db.get_user_by_email("polling@test.local")
+    order = db.create_order(
+        user_id=user["id"],
+        kind="purchase",
+        host_id=host_id,
+        months=1,
+        amount=299.0,
+        discount=0.0,
+        total=299.0,
+        payment_method="balance",
+        status="provisioning",
+    )
+    user_page = client.get(f"/account/order/{order['public_id']}").get_data(as_text=True)
+    assert "Выдаём подписку" in user_page
+    assert "data-order-poll" in user_page
+    assert 'data-poll-interval="2500"' in user_page
+
+    db.update_user(user["id"], is_admin=1)
+    admin_page = client.get(f"/admin/orders/{order['id']}").get_data(as_text=True)
+    assert "Выдаём подписку" in admin_page
+    assert "data-order-poll" in admin_page
+
+
+def test_stale_checkout_form_does_not_duplicate_balance_purchase(app, user_client):
+    client, host_id, plan_id = user_client
+    user = db.get_user_by_email("user@test.local")
+    db.adjust_balance(user["id"], 1000)
+
+    page = client.get(f"/account/checkout/{plan_id}").get_data(as_text=True)
+    token_match = re.search(r'name="checkout_token" value="([^"]+)"', page)
+    assert token_match
+    checkout_value = token_match.group(1)
+    cookie_names = (
+        app.config.get("SESSION_COOKIE_NAME", "session"),
+        config.SESSION_COOKIE,
+    )
+    cookies = {}
+    for name in cookie_names:
+        cookie = client.get_cookie(name)
+        assert cookie is not None, f"cookie {name} missing"
+        cookies[name] = cookie
+
+    form_data = {
+        "payment_method": "balance",
+        "email": user["email"],
+        "promo_code": "",
+        "checkout_token": checkout_value,
+    }
+    first = client.post(
+        f"/account/checkout/{plan_id}", data=form_data, follow_redirects=False
+    )
+    assert first.status_code == 302
+    orders = db.user_orders(user["id"])
+    assert len(orders) == 1
+
+    # Имитируем второй запрос из того же старого окна/вкладки: в cookie ещё
+    # лежит тот же checkout_token, хотя первый заказ уже создан.
+    stale = app.test_client()
+    for name, cookie in cookies.items():
+        stale.set_cookie(
+            name, cookie.value, domain="localhost", path=cookie.path or "/"
+        )
+    second = stale.post(
+        f"/account/checkout/{plan_id}", data=form_data, follow_redirects=False
+    )
+    assert second.status_code == 302
+    assert orders[0]["public_id"] in second.headers["Location"]
+
+    order = wait_for_order(int(orders[0]["id"]))
+    assert order["status"] == "completed"
+    assert len(db.user_orders(user["id"])) == 1
+    assert db.get_user(user["id"])["balance"] == 701.0
+    assert len(db.user_keys(user["id"])) == 1

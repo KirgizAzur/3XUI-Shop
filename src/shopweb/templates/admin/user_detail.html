@@ -90,8 +90,9 @@
 <div class="panel">
   <div class="panel-head"><h3>Выдать подписку</h3></div>
   {% if plans %}
-    <form method="post" action="{{ url_for('admin.user_grant', user_id=target.id) }}" class="form-grid-inline">
+    <form method="post" action="{{ url_for('admin.user_grant', user_id=target.id) }}" class="form-grid-inline" data-busy-text="Выдаём подписку…">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="grant_token" value="{{ grant_token }}">
       <label class="field"><span>Тариф</span>
         <select class="input" name="plan_id" required>
           {% for plan in plans %}

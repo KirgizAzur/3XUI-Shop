@@ -9,6 +9,7 @@ import ipaddress
 import logging
 import math
 import secrets
+import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import qrcode
@@ -178,6 +179,7 @@ def _create_order_with_payment(
     duration_unit: str = "month",
     promo_code: str = "",
     email: str = "",
+    idempotency_key: str | None = None,
 ) -> tuple[dict | None, str | None]:
     """Создаёт заказ и платёж. Возвращает (order, redirect_url/ошибка)."""
     order = db.create_order(
@@ -196,6 +198,7 @@ def _create_order_with_payment(
         email=email,
         payment_method=method,
         status="created",
+        idempotency_key=idempotency_key,
     )
     if not order:
         return None, "Не удалось создать заказ"
@@ -206,10 +209,10 @@ def _create_order_with_payment(
             payment_id=f"free:{order['public_id']}",
             method="free",
         )
-        result = provisioning.fulfill_order(int(order["id"]), method="free")
-        if not result.get("ok"):
-            db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи")
-            return db.get_order(int(order["id"])), result.get("error") or "Ошибка выдачи подписки"
+        queued = provisioning.queue_fulfillment(int(order["id"]), method="free")
+        if not queued.get("ok"):
+            db.fail_order(int(order["id"]), queued.get("error") or "Ошибка выдачи")
+            return db.get_order(int(order["id"])), queued.get("error") or "Ошибка выдачи подписки"
         return db.get_order(int(order["id"])), None
 
     if method == "balance":
@@ -219,16 +222,18 @@ def _create_order_with_payment(
             return None, "На балансе недостаточно средств"
         db.mark_order_paid(int(order["id"]), payment_id=f"balance:{order['public_id']}", method="balance")
         try:
-            result = provisioning.fulfill_order(int(order["id"]), method="balance")
-        except Exception as exc:  # noqa: BLE001 - возвращаем баланс при сбое выдачи
-            logger.exception("Ошибка выдачи заказа %s", order["public_id"])
+            queued = provisioning.queue_fulfillment(
+                int(order["id"]), method="balance", refund_on_failure=True
+            )
+        except Exception as exc:  # noqa: BLE001 - возвращаем баланс при сбое постановки
+            logger.exception("Ошибка постановки заказа %s в очередь выдачи", order["public_id"])
             db.adjust_balance(int(user["id"]), total)
             db.fail_order(int(order["id"]), str(exc))
             return db.get_order(int(order["id"])), "Ошибка выдачи подписки"
-        if not result.get("ok"):
+        if not queued.get("ok"):
             db.adjust_balance(int(user["id"]), total)
-            db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи")
-            return db.get_order(int(order["id"])), result.get("error") or "Ошибка выдачи подписки"
+            db.fail_order(int(order["id"]), queued.get("error") or "Ошибка выдачи")
+            return db.get_order(int(order["id"])), queued.get("error") or "Ошибка выдачи подписки"
         return db.get_order(int(order["id"])), None
 
     try:
@@ -762,6 +767,12 @@ def checkout_submit(plan_id: int):
         flash("Укажите корректный e-mail для чека", "danger")
         return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
 
+    idempotency_key = f"checkout:{int(user['id'])}:{submitted_token}"
+    existing_order = db.get_order_by_idempotency_key(idempotency_key)
+    if existing_order:
+        flash("Заказ уже создан — открываем его.", "info")
+        return redirect(url_for("account.order", public_id=existing_order["public_id"]))
+
     amount = round(float(plan["price"]), 2)
     _, referral_discount = _invitee_discount(user, amount)
     promo_code = (request.form.get("promo_code") or "").strip()
@@ -772,21 +783,29 @@ def checkout_submit(plan_id: int):
     discount = round(min(amount, discount + referral_discount), 2)
     total = round(max(0.0, amount - discount), 2)
 
-    order, target = _create_order_with_payment(
-        user=user,
-        kind="purchase",
-        amount=amount,
-        discount=discount,
-        total=total,
-        method=method,
-        plan=plan,
-        key=key,
-        months=int(plan["months"]),
-        duration_value=int(plan.get("duration_value") or plan["months"]),
-        duration_unit=plan.get("duration_unit") or "month",
-        promo_code=promo_code if promo else "",
-        email=email,
-    )
+    try:
+        order, target = _create_order_with_payment(
+            user=user,
+            kind="purchase",
+            amount=amount,
+            discount=discount,
+            total=total,
+            method=method,
+            plan=plan,
+            key=key,
+            months=int(plan["months"]),
+            duration_value=int(plan.get("duration_value") or plan["months"]),
+            duration_unit=plan.get("duration_unit") or "month",
+            promo_code=promo_code if promo else "",
+            email=email,
+            idempotency_key=idempotency_key,
+        )
+    except sqlite3.IntegrityError:
+        existing_order = db.get_order_by_idempotency_key(idempotency_key)
+        if existing_order:
+            flash("Заказ уже создан — открываем его.", "info")
+            return redirect(url_for("account.order", public_id=existing_order["public_id"]))
+        raise
     if not order:
         flash(target or "Не удалось создать заказ", "danger")
         return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
@@ -794,6 +813,8 @@ def checkout_submit(plan_id: int):
     if method == "balance":
         if order["status"] == "completed":
             flash("Оплата прошла, подписка выдана!", "success")
+        elif order["status"] in {"provisioning", "paid"}:
+            flash("Оплата прошла, подписка выдаётся…", "success")
         else:
             flash(order.get("error") or target or "Не удалось выдать подписку", "danger")
         return redirect(url_for("account.order", public_id=order["public_id"]))

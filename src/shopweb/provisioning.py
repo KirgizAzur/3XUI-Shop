@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import secrets
 import sqlite3
 import threading
@@ -26,6 +27,11 @@ _expired_cleanup_started = False
 _expired_cleanup_lock = threading.Lock()
 RENEWAL_LOCK_TTL_SECONDS = 180
 RENEWAL_LOCK_WAIT_SECONDS = 30
+
+_fulfillment_queue: "queue.Queue[dict[str, Any]]" = queue.Queue()
+_fulfillment_workers_started = False
+_fulfillment_workers_lock = threading.Lock()
+FULFILLMENT_WORKERS = 2
 
 
 def _now() -> datetime:
@@ -711,6 +717,25 @@ def recover_stuck_provisioning_orders(now: datetime | None = None) -> dict[str, 
             logger.warning("Зависший заказ %s восстановлен", order.get("public_id"))
         else:
             failed += 1
+            fresh = db.get_order(int(order["id"])) or order
+            if (
+                fresh.get("payment_method") == "balance"
+                and float(fresh.get("total") or 0) > 0
+            ):
+                try:
+                    db.adjust_balance(
+                        int(fresh["user_id"]), float(fresh.get("total") or 0)
+                    )
+                    message = (
+                        f"{result.get('error') or 'Ошибка выдачи подписки'} "
+                        "Средства возвращены на баланс."
+                    )
+                    db.fail_order(int(order["id"]), message)
+                except Exception:
+                    logger.exception(
+                        "Не удалось вернуть баланс за зависший заказ %s",
+                        order.get("public_id"),
+                    )
     return {"recovered": recovered, "failed": failed}
 
 
@@ -811,7 +836,19 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
             return {"ok": False, "error": "Выдача уже выполняется, подождите"}
         return {"ok": False, "error": f"Заказ в статусе «{fresh['status'] if fresh else '?'}», выдача невозможна"}
 
+    return _complete_claimed_order(order_id, method=method)
+
+
+def _complete_claimed_order(
+    order_id: int,
+    *,
+    method: str | None = None,
+    refund_on_failure: bool = False,
+) -> dict:
+    """Выдаёт подписку по уже захваченному заказу (статус provisioning)."""
     order = db.get_order(order_id)
+    if not order:
+        return {"ok": False, "error": "Заказ не найден"}
     try:
         result = provision_purchase(order)
     except Exception as exc:  # noqa: BLE001 - показываем администратору текст ошибки
@@ -820,6 +857,17 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
 
     if not result.get("ok"):
         error_text = result.get("error") or "Неизвестная ошибка"
+        if refund_on_failure and order.get("payment_method") == "balance":
+            try:
+                refunded = db.adjust_balance(
+                    int(order["user_id"]), float(order.get("total") or 0)
+                )
+                if refunded is not None:
+                    error_text += " Средства возвращены на баланс."
+            except Exception:
+                logger.exception(
+                    "Не удалось вернуть баланс за заказ %s", order.get("public_id")
+                )
         db.fail_order(order_id, error_text)
         notifications.notify_admin_problem(
             "provision_failed",
@@ -845,6 +893,135 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
         notifications.notify_purchase(order)
     logger.info("Заказ %s выполнен, ключ %s", order["public_id"], result["key_id"])
     return {"ok": True, "order": order, "key_id": result["key_id"]}
+
+
+def wait_for_fulfillment_idle(timeout: float = 10.0) -> bool:
+    """Ждёт завершения всех задач фоновой выдачи (используется в тестах)."""
+    deadline = time.monotonic() + timeout
+    while _fulfillment_queue.unfinished_tasks and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return _fulfillment_queue.unfinished_tasks == 0
+
+
+def _ensure_fulfillment_workers() -> None:
+    global _fulfillment_workers_started
+    if _fulfillment_workers_started:
+        return
+    with _fulfillment_workers_lock:
+        if _fulfillment_workers_started:
+            return
+        for index in range(FULFILLMENT_WORKERS):
+            threading.Thread(
+                target=_fulfillment_worker_loop,
+                name=f"fulfillment-worker-{index + 1}",
+                daemon=True,
+            ).start()
+        _fulfillment_workers_started = True
+
+
+def _fulfillment_worker_loop() -> None:
+    while True:
+        job = _fulfillment_queue.get()
+        try:
+            _run_fulfillment_job(job)
+        except Exception:
+            logger.exception("Ошибка фоновой выдачи заказа %s", job.get("order_id"))
+        finally:
+            _fulfillment_queue.task_done()
+
+
+def _run_fulfillment_job(job: dict[str, Any]) -> None:
+    order_id = int(job["order_id"])
+    method = job.get("method")
+    refund_on_failure = bool(job.get("refund_on_failure"))
+    try:
+        result = _complete_claimed_order(
+            order_id, method=method, refund_on_failure=refund_on_failure
+        )
+        if not result.get("ok"):
+            logger.warning(
+                "Фоновая выдача заказа #%s завершилась ошибкой: %s",
+                order_id,
+                result.get("error"),
+            )
+        return
+    except Exception:  # noqa: BLE001 - заказ не должен зависать в provisioning
+        logger.exception("Непредвиденная ошибка фоновой выдачи заказа #%s", order_id)
+    order = db.get_order(order_id)
+    if not order or order.get("status") in {"completed", "failed", "cancelled"}:
+        return
+    error_text = "Внутренняя ошибка выдачи подписки. Администратор уже уведомлён."
+    if refund_on_failure and order.get("payment_method") == "balance":
+        try:
+            db.adjust_balance(int(order["user_id"]), float(order.get("total") or 0))
+            error_text += " Средства возвращены на баланс."
+        except Exception:
+            logger.exception("Не удалось вернуть баланс за заказ #%s", order_id)
+    db.fail_order(order_id, error_text)
+    notifications.notify_admin_problem(
+        "provision_failed",
+        "Ошибка выдачи подписки",
+        f"Заказ {order.get('public_id') or order_id}\n"
+        f"Ошибка: {error_text}",
+        dedupe_key=f"provision_failed:{order_id}",
+        cooldown_seconds=1800,
+        link_path=f"/admin/orders/{order_id}",
+    )
+
+
+def queue_fulfillment(
+    order_id: int,
+    *,
+    method: str | None = None,
+    payment_id: str | None = None,
+    refund_on_failure: bool = False,
+) -> dict:
+    """Захватывает заказ и запускает выдачу в фоне, не заставляя страницу ждать
+    3x-ui. Заказ сразу получает статус provisioning и опрашивается на странице
+    заказа; при ошибке он становится failed (баланс возвращается при
+    refund_on_failure).
+    """
+    order = db.get_order(order_id)
+    if not order:
+        return {"ok": False, "error": "Заказ не найден"}
+    if order["kind"] == "topup":
+        return fulfill_order(order_id, method=method)
+    if order["status"] == "completed":
+        return {"ok": True, "order": order, "already": True, "key_id": order.get("key_id")}
+    if order["status"] == "provisioning":
+        return {"ok": True, "queued": True, "already": True, "order": order}
+
+    pay_method = method or order.get("payment_method") or "manual"
+    if order["status"] in {"created", "awaiting_payment", "awaiting_confirmation", "cancelled"}:
+        db.mark_order_paid(
+            order_id,
+            payment_id=payment_id or order.get("payment_id") or f"{pay_method}:{order['public_id']}",
+            method=pay_method,
+        )
+    elif order["status"] == "failed":
+        db.update_order(order_id, status="paid")
+
+    if not db.claim_order(order_id):
+        fresh = db.get_order(order_id)
+        if fresh and fresh["status"] == "completed":
+            return {"ok": True, "order": fresh, "already": True, "key_id": fresh.get("key_id")}
+        if fresh and fresh["status"] == "provisioning":
+            return {"ok": True, "queued": True, "already": True, "order": fresh}
+        return {
+            "ok": False,
+            "error": f"Заказ в статусе «{fresh['status'] if fresh else '?'}», выдача невозможна",
+        }
+
+    _ensure_fulfillment_workers()
+    _fulfillment_queue.put(
+        {
+            "order_id": int(order_id),
+            "method": method,
+            "refund_on_failure": bool(refund_on_failure),
+        }
+    )
+    fresh = db.get_order(order_id)
+    return {"ok": True, "queued": True, "order": fresh}
 
 
 def mark_paid_and_fulfill(

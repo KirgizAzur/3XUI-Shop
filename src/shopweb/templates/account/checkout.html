@@ -19,7 +19,7 @@
     </div>
 
     <div class="checkout-layout">
-      <form method="post" action="{{ url_for('account.checkout_submit', plan_id=plan.id) }}" class="checkout-form">
+      <form method="post" action="{{ url_for('account.checkout_submit', plan_id=plan.id) }}" class="checkout-form" data-busy-text="Оформляем заказ…">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
         {% if key %}<input type="hidden" name="key_id" value="{{ key.id }}">{% endif %}
