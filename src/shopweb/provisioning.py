@@ -386,27 +386,51 @@ def _credit_referral(order: dict) -> None:
             referrer = int(row["referred_by"]) if row and row["referred_by"] else 0
             if not referrer:
                 return
-            percent_row = conn.execute(
-                "SELECT value FROM settings WHERE key = 'referral_percent'"
-            ).fetchone()
-            enabled_row = conn.execute(
-                "SELECT value FROM settings WHERE key = 'referrals_enabled'"
-            ).fetchone()
-            enabled = (enabled_row["value"] if enabled_row else "1").strip().lower() in {"1", "true", "yes", "on"}
+            settings_rows = conn.execute(
+                "SELECT key, value FROM settings WHERE key IN "
+                "('referrals_enabled', 'referral_percent', "
+                "'referral_level2_percent', 'referral_level3_percent')"
+            ).fetchall()
+            settings = {str(item["key"]): str(item["value"] or "") for item in settings_rows}
+            enabled = settings.get("referrals_enabled", "1").strip().lower() in {
+                "1", "true", "yes", "on"
+            }
             if not enabled:
                 return
-            try:
-                percent = float(percent_row["value"] if percent_row else 10)
-            except (TypeError, ValueError):
-                percent = 10.0
-            reward = round(float(order["total"]) * percent / 100.0, 2)
-            if reward <= 0:
-                return
-            conn.execute(
-                "UPDATE users SET balance = balance + ?, referral_balance = referral_balance + ? WHERE id = ?",
-                (reward, reward, referrer),
-            )
-            logger.info("Реферальное начисление %.2f пользователю %s", reward, referrer)
+            levels: list[float] = []
+            for key, default in (
+                ("referral_percent", 10.0),
+                ("referral_level2_percent", 0.0),
+                ("referral_level3_percent", 0.0),
+            ):
+                try:
+                    levels.append(max(0.0, min(100.0, float(settings.get(key) or default))))
+                except (TypeError, ValueError):
+                    levels.append(default)
+            total = float(order.get("total") or 0)
+            current = referrer
+            seen: set[int] = set()
+            for level, percent in enumerate(levels, 1):
+                if not current or current in seen:
+                    break
+                seen.add(current)
+                reward = round(total * percent / 100.0, 2)
+                if reward > 0:
+                    conn.execute(
+                        "UPDATE users SET balance = balance + ?, "
+                        "referral_balance = referral_balance + ? WHERE id = ?",
+                        (reward, reward, current),
+                    )
+                    logger.info(
+                        "Реферальное начисление уровня %s: %.2f пользователю %s",
+                        level,
+                        reward,
+                        current,
+                    )
+                parent = conn.execute(
+                    "SELECT referred_by FROM users WHERE id = ?", (current,)
+                ).fetchone()
+                current = int(parent["referred_by"]) if parent and parent["referred_by"] else 0
     except sqlite3.Error:
         logger.exception("Ошибка реферального начисления по заказу %s", order.get("public_id"))
 

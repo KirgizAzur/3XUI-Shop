@@ -132,6 +132,10 @@ DEFAULT_SETTINGS: dict[str, str] = {
     # Рефералы
     "referrals_enabled": "1",
     "referral_percent": "10",
+    "referral_level2_percent": "0",
+    "referral_level3_percent": "0",
+    "referral_invitee_discount_enabled": "0",
+    "referral_invitee_discount_percent": "10",
     # Контент
     "hero_title": "Интернет без границ",
     "hero_subtitle": (
@@ -1875,6 +1879,20 @@ def cancel_order(order_id: int) -> bool:
             (utcnow(), order_id),
         )
         return cur.rowcount > 0
+
+
+def has_completed_purchase(user_id: int) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT 1 FROM orders
+            WHERE user_id = ? AND kind = 'purchase'
+              AND status = 'completed' AND total > 0
+            LIMIT 1
+            """,
+            (int(user_id),),
+        ).fetchone()
+    return row is not None
 
 
 def user_orders(user_id: int, limit: int = 50) -> list[dict[str, Any]]:

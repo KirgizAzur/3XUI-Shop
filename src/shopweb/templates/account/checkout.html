@@ -57,7 +57,7 @@
           <label class="field">
             <span>Промокод <small>если есть</small></span>
             <div class="input-icon">{{ icon('gift', 17) }}<input type="text" name="promo_code" value="{{ promo }}" placeholder="Например, WELCOME10" autocomplete="off"></div>
-            <span class="field-hint">Скидка применится автоматически при создании заказа.</span>
+            <span class="field-hint">Скидка применится автоматически при создании заказа.{% if referral_discount_amount %} Скидка приглашённого {{ referral_discount_percent|round(1) }}% уже учтена.{% endif %}</span>
           </label>
         </div>
 
@@ -85,8 +85,11 @@
           </div>
           <div class="summary-total">
             <div><span>{{ plan.name }}</span><span>{{ plan.price|money }}</span></div>
+            {% if referral_discount_amount %}
+              <div class="summary-discount"><span>Скидка приглашённого ({{ referral_discount_percent|round(1) }}%)</span><span>−{{ referral_discount_amount|money }}</span></div>
+            {% endif %}
             <div class="summary-discount" data-summary-discount hidden><span>Скидка</span><span>—</span></div>
-            <div class="summary-grand"><span>Итого</span><strong>{{ plan.price|money }}</strong></div>
+            <div class="summary-grand"><span>Итого</span><strong>{{ checkout_total|money }}</strong></div>
           </div>
           <div class="summary-note">{{ icon('zap', 15) }} Подписка активируется автоматически после оплаты</div>
         </div>

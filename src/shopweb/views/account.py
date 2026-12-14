@@ -93,6 +93,29 @@ def _checkout_methods(user: dict, settings: dict, *, topup: bool = False) -> lis
     return methods
 
 
+def _invitee_discount(user: dict, amount: float) -> tuple[float, float]:
+    """Возвращает (процент, сумма) скидки приглашённому на первую покупку."""
+    settings = db.get_settings()
+    if settings.get("referrals_enabled") != "1":
+        return 0.0, 0.0
+    if settings.get("referral_invitee_discount_enabled") != "1":
+        return 0.0, 0.0
+    if not user.get("referred_by"):
+        return 0.0, 0.0
+    if db.has_completed_purchase(int(user["id"])):
+        return 0.0, 0.0
+    try:
+        percent = max(
+            0.0,
+            min(100.0, float(settings.get("referral_invitee_discount_percent") or 0)),
+        )
+    except (TypeError, ValueError):
+        return 0.0, 0.0
+    if percent <= 0 or amount <= 0:
+        return 0.0, 0.0
+    return percent, round(min(amount, amount * percent / 100.0), 2)
+
+
 def _create_order_with_payment(
     *,
     user: dict,
@@ -497,6 +520,7 @@ def checkout(plan_id: int):
             flash("Продлить можно только текущий тариф подписки", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))
     methods = _checkout_methods(user, db.get_settings())
+    referral_percent, referral_discount = _invitee_discount(user, float(plan["price"]))
     return render_template(
         "account/checkout.html",
         plan=plan,
@@ -504,6 +528,9 @@ def checkout(plan_id: int):
         methods=methods,
         user=user,
         promo=request.args.get("promo", ""),
+        referral_discount_percent=referral_percent,
+        referral_discount_amount=referral_discount,
+        checkout_total=round(max(0.0, float(plan["price"]) - referral_discount), 2),
     )
 
 
@@ -543,11 +570,13 @@ def checkout_submit(plan_id: int):
         return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
 
     amount = round(float(plan["price"]), 2)
+    _, referral_discount = _invitee_discount(user, amount)
     promo_code = (request.form.get("promo_code") or "").strip()
     promo, discount, promo_error = db.check_promo(promo_code, int(user["id"]), amount)
     if promo_code and promo_error:
         flash(promo_error, "danger")
         return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+    discount = round(min(amount, discount + referral_discount), 2)
     total = round(max(0.0, amount - discount), 2)
 
     order, target = _create_order_with_payment(

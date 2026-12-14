@@ -40,6 +40,7 @@ BOOLEAN_SETTINGS = {
     "platega_enabled", "referrals_enabled", "telegram_login_enabled",
     "telegram_notifications_enabled", "smtp_tls", "smtp_ssl",
     "trial_enabled", "trial_require_telegram",
+    "referral_invitee_discount_enabled",
 }
 
 GENERAL_KEYS = [
@@ -59,7 +60,11 @@ PAYMENT_KEYS = [
     "platega_enabled", "platega_merchant_id", "platega_api_key", "usdt_rub_rate",
 ]
 CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text", "connect_intro"]
-REFERRAL_KEYS = ["referrals_enabled", "referral_percent"]
+REFERRAL_KEYS = [
+    "referrals_enabled", "referral_percent", "referral_level2_percent",
+    "referral_level3_percent", "referral_invitee_discount_enabled",
+    "referral_invitee_discount_percent",
+]
 TRIAL_KEYS = [
     "trial_enabled", "trial_host_id", "trial_duration_value", "trial_duration_unit",
     "trial_traffic_gb", "trial_device_limit", "trial_device_limit_type",
@@ -1026,14 +1031,20 @@ def settings():
                 if key not in request.form:
                     values.pop(key, None)
         if tab == "referral":
-            try:
-                percent = float(values.get("referral_percent", "0"))
-                if not math.isfinite(percent):
-                    percent = 10.0
-                percent = max(0.0, min(100.0, percent))
-            except ValueError:
-                percent = 10.0
-            values["referral_percent"] = f"{percent:g}"
+            for key, default in (
+                ("referral_percent", "10"),
+                ("referral_level2_percent", "0"),
+                ("referral_level3_percent", "0"),
+                ("referral_invitee_discount_percent", "10"),
+            ):
+                try:
+                    percent = float(values.get(key, default))
+                    if not math.isfinite(percent):
+                        percent = float(default)
+                    percent = max(0.0, min(100.0, percent))
+                except ValueError:
+                    percent = float(default)
+                values[key] = f"{percent:g}"
         if tab == "telegram":
             values["telegram_bot_username"] = (
                 values.get("telegram_bot_username") or ""
