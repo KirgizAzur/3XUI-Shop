@@ -553,7 +553,7 @@ def verify_email_token(token: str):
         return redirect(url_for("auth.login"))
     auth.login_user(user)
     flash("E-mail подтверждён. Вы вошли в аккаунт.", "success")
-    return redirect(url_for("account.dashboard"))
+    return redirect(url_for("account.dashboard", email_verified=1))
 
 
 @bp.get("/verify-email/status")
@@ -561,24 +561,29 @@ def verify_email_status():
     """Статус подтверждения для страницы ожидания: позволяет ей самой
     открыть кабинет после перехода по ссылке из письма (в т.ч. в другой вкладке).
     """
+    def status(verified: bool, redirect: str = ""):
+        response = jsonify({"verified": verified, "redirect": redirect})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     pending = normalize_email(session.get("verify_email") or "")
     current = auth.current_user()
     if pending:
         user = db.get_user_by_email(pending)
         if not user or user.get("is_banned") or not user.get("email_verified", 1):
-            return jsonify({"verified": False, "redirect": ""})
+            return status(False)
         if current:
             if int(current["id"]) == int(user["id"]):
                 session.pop("verify_email", None)
-                return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
-            return jsonify({"verified": True, "redirect": url_for("auth.login")})
+                return status(True, url_for("account.dashboard"))
+            return status(True, url_for("auth.login"))
         db.delete_email_verifications(int(user["id"]), "register")
         auth.login_user(user)
         session.pop("verify_email", None)
-        return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
+        return status(True, url_for("account.dashboard", email_verified=1))
     if current and current.get("email_verified", 1) and not current.get("is_banned"):
-        return jsonify({"verified": True, "redirect": url_for("account.dashboard")})
-    return jsonify({"verified": False, "redirect": ""})
+        return status(True, url_for("account.dashboard"))
+    return status(False)
 
 
 @bp.post("/logout")

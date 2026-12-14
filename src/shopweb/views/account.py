@@ -341,9 +341,9 @@ def subscriptions():
                     if loaded_hwids is not None:
                         key["devices_used"] = len(loaded_hwids)
         key["time_percent"] = (
-            100
-            if key.get("is_unlimited")
-            else (0 if key.get("is_pending") else 100 - int(key.get("progress") or 0))
+            0
+            if key.get("is_unlimited") or key.get("is_pending")
+            else 100 - int(key.get("progress") or 0)
         )
         if key.get("traffic_limit_gb") and key.get("traffic_used_gb") is not None:
             key["traffic_percent"] = min(

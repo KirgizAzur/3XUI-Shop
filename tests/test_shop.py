@@ -198,11 +198,14 @@ def test_no_limits_are_shown_as_unlimited(app, client, host_with_plan):
         client_uuid="nolimits-uuid",
         sub_token="nolimits-token",
         email="nolimits@test.local",
-        expiry_at="2099-01-01T00:00:00+00:00",
+        expiry_at=db.UNLIMITED_EXPIRY,
     )
     listing = client.get("/account/subscriptions").get_data(as_text=True)
     assert "Трафик <b>Без лимита</b>" in listing
     assert "Устройства <b>Без лимита</b>" in listing
+    assert "Срок <b>Бессрочно</b>" in listing
+    assert "width: 100%" not in listing
+    assert listing.count('<span class="key-progress-segment"><i style="width: 0%"></i></span>') == 3
     detail = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
     assert "Без лимита" in detail
     assert "Ограничения по трафику нет" in detail

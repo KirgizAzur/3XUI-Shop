@@ -528,27 +528,71 @@
     if (!holder || holder.dataset.verifyPollBound === "1") return;
     holder.dataset.verifyPollBound = "1";
     const url = holder.dataset.statusUrl;
+    const fallbackRedirect = holder.dataset.redirectUrl || "/account/";
     if (!url) return;
     let attempts = 0;
-    const timer = setInterval(async () => {
-      attempts++;
-      if (attempts > 200 || document.hidden) {
-        if (attempts > 200) clearInterval(timer);
-        return;
-      }
+    let stopped = false;
+    let checking = false;
+    let timer = null;
+    let safety = null;
+    const stop = () => {
+      stopped = true;
+      if (timer) clearInterval(timer);
+      if (safety) clearTimeout(safety);
+    };
+    const check = async () => {
+      if (stopped || checking || document.hidden) return;
+      checking = true;
       try {
         const response = await fetch(url, {
           headers: { Accept: "application/json" },
           credentials: "same-origin",
+          cache: "no-store",
         });
-        if (!response.ok) return;
-        const data = await response.json();
-        if (data.verified && data.redirect) {
-          clearInterval(timer);
-          window.location.href = data.redirect;
+        if (response.ok) {
+          const data = await response.json();
+          if (data.verified) {
+            stop();
+            window.location.href = data.redirect || fallbackRedirect;
+          }
         }
       } catch (e) { /* игнорируем сетевые ошибки */ }
-    }, 3000);
+      finally { checking = false; }
+    };
+    timer = setInterval(() => {
+      attempts++;
+      if (attempts > 300) {
+        stop();
+        return;
+      }
+      check();
+    }, 2500);
+    safety = setTimeout(stop, 15 * 60 * 1000);
+    const onVisible = () => { if (!document.hidden) check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    window.addEventListener("storage", (event) => {
+      if (event.key === "shopweb-email-verified") {
+        stop();
+        window.location.href = fallbackRedirect;
+      }
+    });
+    check();
+  }
+
+  function initEmailVerifiedSignal() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("email_verified") !== "1") return;
+    try {
+      localStorage.setItem("shopweb-email-verified", String(Date.now()));
+    } catch (e) { /* приватный режим */ }
+    params.delete("email_verified");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (query ? "?" + query : "") + window.location.hash
+    );
   }
 
   function drawChart(canvas) {
@@ -973,6 +1017,7 @@
     initAmountPresets();
     initHostTests();
     initOrderPoll();
+    initEmailVerifiedSignal();
     initVerifyPoll();
     initCharts();
     initTables();

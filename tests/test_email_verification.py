@@ -67,6 +67,7 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     assert "data-verify-poll" in response.get_data(as_text=True)
     verified = client.get(f"/verify-email/{token}", follow_redirects=True)
     assert verified.status_code == 200
+    assert "email_verified=1" in verified.request.full_path
     assert "E-mail подтверждён" in verified.get_data(as_text=True)
     assert db.get_user(int(user["id"]))["email_verified"] == 1
     # После подтверждения пользователь автоматически входит в аккаунт.
@@ -89,7 +90,9 @@ def test_verify_email_status_autologins_pending_client(app, client, monkeypatch)
     status = client.get("/verify-email/status")
     data = status.get_json()
     assert data["verified"] is True
-    assert data["redirect"].endswith("/account/")
+    assert data["redirect"].startswith("/account/")
+    assert "email_verified=1" in data["redirect"]
+    assert status.headers["Cache-Control"] == "no-store"
     assert client.get("/account/").status_code == 200
 
 

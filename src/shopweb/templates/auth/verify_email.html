@@ -4,7 +4,7 @@
 {% block title %}Подтверждение e-mail{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
 
 {% block content %}
-<section class="error-page"{% if email %} data-verify-poll data-status-url="{{ url_for('auth.verify_email_status') }}"{% endif %}>
+<section class="error-page"{% if email %} data-verify-poll data-status-url="{{ url_for('auth.verify_email_status') }}" data-redirect-url="{{ url_for('account.dashboard') }}"{% endif %}>
   <div class="container error-inner">
     <span class="empty-icon">{{ icon('mail', 30) }}</span>
     <h1>Подтвердите e-mail</h1>
