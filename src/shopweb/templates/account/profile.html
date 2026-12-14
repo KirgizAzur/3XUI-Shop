@@ -106,7 +106,7 @@
         </form>
       </div>
 
-      <div class="card">
+      <div class="card telegram-card">
         <div class="card-head"><h3>{{ icon('send', 18) }} Telegram</h3></div>
         {% if user.telegram_id %}
           <div class="telegram-account">
@@ -134,12 +134,6 @@
           {% if not user.has_password %}
             <p class="field-hint">Сначала задайте пароль, иначе после отвязки не сможете войти в аккаунт.</p>
           {% endif %}
-          <form method="post" action="{{ url_for('account.profile') }}" class="telegram-notify-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="action" value="telegram_notify">
-            <label class="checkbox"><input type="checkbox" name="notify_expiry" {{ 'checked' if user.notify_expiry != 0 }}><span><strong>Уведомления</strong><small>Сообщать в Telegram об окончании подписки за 24 часа</small></span></label>
-            <button class="btn btn-soft btn-sm" type="submit">Сохранить</button>
-          </form>
         {% elif telegram_ready %}
           <p class="muted">Привяжите Telegram, чтобы входить на сайт в один клик.</p>
           <div class="telegram-login-wrap">

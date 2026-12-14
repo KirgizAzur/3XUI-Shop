@@ -1386,16 +1386,6 @@ def profile():
             db.delete_telegram_unlink_code(int(user["id"]))
             flash("Отвязка Telegram отменена", "info")
             return redirect(url_for("account.profile"))
-        elif action == "telegram_notify":
-            if not user.get("telegram_id"):
-                flash("Сначала привяжите Telegram", "danger")
-            else:
-                db.update_user(
-                    int(user["id"]),
-                    notify_expiry=1 if request.form.get("notify_expiry") else 0,
-                )
-                flash("Настройки уведомлений сохранены", "success")
-                return redirect(url_for("account.profile"))
         elif action == "logout_all":
             db.delete_user_sessions(int(user["id"]))
             auth.login_user(db.get_user(int(user["id"])), notify=False)

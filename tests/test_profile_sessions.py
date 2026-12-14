@@ -82,3 +82,19 @@ def test_unlink_telegram_requires_password(client):
     client.post("/account/profile", data={"action": "request_unlink_telegram"})
     updated = db.get_user(int(owner["id"]))
     assert updated["telegram_id"] == 987654321
+
+
+def test_profile_telegram_block_has_no_notification_settings(client):
+    register(client, "notgset@test.local")
+    owner = db.get_user_by_email("notgset@test.local")
+    db.update_user(
+        int(owner["id"]), telegram_id=555000111, telegram_username="tg_settings"
+    )
+    page = client.get("/account/profile").get_data(as_text=True)
+    assert 'class="card telegram-card"' in page
+    assert "telegram-notify-form" not in page
+    assert "telegram_notify" not in page
+    assert "Сообщать в Telegram об окончании подписки за 24 часа" not in page
+    assert ">Сохранить</button>" not in page
+    css = client.get("/static/css/app.css").get_data(as_text=True)
+    assert ".settings-grid > .telegram-card { align-self: start; }" in css
