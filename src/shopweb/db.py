@@ -205,6 +205,20 @@ CREATE TABLE IF NOT EXISTS email_verifications (
     );
 CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications(user_id);
 
+CREATE TABLE IF NOT EXISTS pending_registrations (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name          TEXT NOT NULL DEFAULT '',
+    password_hash TEXT NOT NULL,
+    ref_code      TEXT NOT NULL DEFAULT '',
+    token_hash    TEXT NOT NULL UNIQUE,
+    created_at    TEXT NOT NULL,
+    expires_at    TEXT NOT NULL,
+    used_at       TEXT
+    );
+CREATE INDEX IF NOT EXISTS idx_pending_registrations_token ON pending_registrations(token_hash);
+
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  TEXT PRIMARY KEY,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1148,6 +1162,10 @@ def delete_user_account(user_id: int) -> bool:
 def cleanup_sessions(days: int = 45) -> int:
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
     with connect() as conn:
+        conn.execute(
+            "DELETE FROM pending_registrations WHERE expires_at <= ? OR used_at IS NOT NULL",
+            (utcnow(),),
+        )
         cur = conn.execute("DELETE FROM sessions WHERE expires_at < ?", (cutoff,))
         return cur.rowcount
 
@@ -1255,6 +1273,185 @@ def delete_email_verifications(user_id: int, purpose: str | None = None) -> None
             conn.execute(
                 "DELETE FROM email_verifications WHERE user_id = ?", (int(user_id),)
             )
+
+
+PENDING_REGISTRATION_TTL_MINUTES = 1440
+
+
+def cleanup_pending_registrations() -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            "DELETE FROM pending_registrations WHERE expires_at <= ? OR used_at IS NOT NULL",
+            (utcnow(),),
+        )
+        return cur.rowcount
+
+
+def _pending_expiry(ttl_minutes: int = PENDING_REGISTRATION_TTL_MINUTES) -> str:
+    return (
+        datetime.now(timezone.utc)
+        + timedelta(minutes=max(10, int(ttl_minutes)))
+    ).isoformat(timespec="seconds")
+
+
+def get_pending_registration_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_registrations "
+            "WHERE email = ? COLLATE NOCASE AND used_at IS NULL AND expires_at > ? "
+            "ORDER BY id DESC LIMIT 1",
+            ((email or "").strip(), utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_pending_registration_by_username(username: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_registrations "
+            "WHERE username = ? COLLATE NOCASE AND used_at IS NULL AND expires_at > ? "
+            "ORDER BY id DESC LIMIT 1",
+            ((username or "").strip().lstrip("@"), utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_pending_registration_by_login(value: str) -> dict[str, Any] | None:
+    login = (value or "").strip().lstrip("@")
+    if not login:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_registrations "
+            "WHERE (email = ? COLLATE NOCASE OR username = ? COLLATE NOCASE) "
+            "AND used_at IS NULL AND expires_at > ? "
+            "ORDER BY id DESC LIMIT 1",
+            (login, login, utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_pending_registration_by_token_hash(token_hash: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM pending_registrations "
+            "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+            (token_hash, utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def create_pending_registration(
+    *,
+    email: str,
+    username: str,
+    name: str,
+    password_hash: str,
+    ref_code: str,
+    token_hash: str,
+    ttl_minutes: int = PENDING_REGISTRATION_TTL_MINUTES,
+) -> dict[str, Any] | None:
+    email = (email or "").strip().lower()
+    username = (username or "").strip().lstrip("@")
+    if not email or not username or not token_hash:
+        return None
+    cleanup_pending_registrations()
+    now = utcnow()
+    expires = _pending_expiry(ttl_minutes)
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute(
+            "SELECT 1 FROM users WHERE email = ? COLLATE NOCASE", (email,)
+        ).fetchone() or conn.execute(
+            "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (username,)
+        ).fetchone():
+            conn.rollback()
+            return None
+        if conn.execute(
+            "SELECT 1 FROM pending_registrations "
+            "WHERE username = ? COLLATE NOCASE AND email <> ? COLLATE NOCASE "
+            "AND used_at IS NULL",
+            (username, email),
+        ).fetchone():
+            conn.rollback()
+            return None
+        conn.execute(
+            "DELETE FROM pending_registrations WHERE email = ? COLLATE NOCASE",
+            (email,),
+        )
+        try:
+            cur = conn.execute(
+                "INSERT INTO pending_registrations "
+                "(email, username, name, password_hash, ref_code, token_hash, "
+                " created_at, expires_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    email,
+                    username,
+                    (name or "").strip() or username,
+                    password_hash,
+                    (ref_code or "").strip(),
+                    token_hash,
+                    now,
+                    expires,
+                ),
+            )
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            return None
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM pending_registrations WHERE id = ?",
+            (int(cur.lastrowid),),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def update_pending_registration_token(
+    pending_id: int,
+    token_hash: str,
+    ttl_minutes: int = PENDING_REGISTRATION_TTL_MINUTES,
+) -> bool:
+    now = utcnow()
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE pending_registrations "
+            "SET token_hash = ?, created_at = ?, expires_at = ?, used_at = NULL "
+            "WHERE id = ? AND used_at IS NULL",
+            (token_hash, now, _pending_expiry(ttl_minutes), int(pending_id)),
+        )
+        return cur.rowcount > 0
+
+
+def claim_pending_registration(token_hash: str) -> dict[str, Any] | None:
+    now = utcnow()
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT * FROM pending_registrations "
+            "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+            (token_hash, now),
+        ).fetchone()
+        if not row:
+            conn.rollback()
+            return None
+        cur = conn.execute(
+            "UPDATE pending_registrations SET used_at = ? "
+            "WHERE id = ? AND used_at IS NULL",
+            (now, int(row["id"])),
+        )
+        if cur.rowcount == 0:
+            conn.rollback()
+            return None
+        conn.commit()
+    return dict(row)
+
+
+def delete_pending_registration(pending_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM pending_registrations WHERE id = ?", (int(pending_id),)
+        )
 
 
 # ---------------------------------------------------------------------------

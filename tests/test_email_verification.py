@@ -49,10 +49,10 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     response = register(client, "newuser@test.local")
     assert response.status_code == 200
     assert "Подтвердите e-mail" in response.get_data(as_text=True)
-    user = db.get_user_by_email("newuser@test.local")
-    assert user is not None
-    assert user["email_verified"] == 0
-    assert not user["is_admin"]
+    assert db.get_user_by_email("newuser@test.local") is None
+    assert db.count_users() == 1
+    pending = db.get_pending_registration_by_email("newuser@test.local")
+    assert pending is not None
     assert captured and captured[0]["to"] == "newuser@test.local"
     assert captured[0]["purpose"] == "register"
     assert "/verify-email/" in captured[0]["url"]
@@ -69,7 +69,11 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     assert verified.status_code == 200
     assert "email_verified=1" in verified.request.full_path
     assert "E-mail подтверждён" in verified.get_data(as_text=True)
-    assert db.get_user(int(user["id"]))["email_verified"] == 1
+    user = db.get_user_by_email("newuser@test.local")
+    assert user is not None
+    assert user["email_verified"] == 1
+    assert not user["is_admin"]
+    assert db.get_pending_registration_by_email("newuser@test.local") is None
     # После подтверждения пользователь автоматически входит в аккаунт.
     assert client.get("/account/").status_code == 200
 
@@ -94,6 +98,61 @@ def test_verify_email_status_autologins_pending_client(app, client, monkeypatch)
     assert "email_verified=1" in data["redirect"]
     assert status.headers["Cache-Control"] == "no-store"
     assert client.get("/account/").status_code == 200
+
+
+def test_failed_verification_email_does_not_create_account(app, client, monkeypatch):
+    _configure_smtp(app, monkeypatch)
+    register(client, "failadmin@test.local")
+    client.post("/logout")
+    monkeypatch.setattr(
+        email_service, "send_email_verification", lambda *args, **kwargs: False
+    )
+    response = register(client, "nosend@test.local")
+    assert response.status_code == 200
+    assert "Аккаунт пока не создан" in response.get_data(as_text=True)
+    assert db.get_user_by_email("nosend@test.local") is None
+    assert db.count_users() == 1
+    assert db.get_pending_registration_by_email("nosend@test.local") is not None
+
+
+def test_pending_registration_resend_replaces_token(app, client, monkeypatch):
+    captured = _configure_smtp(app, monkeypatch)
+    register(client, "resendadmin@test.local")
+    client.post("/logout")
+    register(client, "resend@test.local")
+    old_token = _token_from_url(captured[0]["url"])
+    assert db.get_pending_registration_by_email("resend@test.local") is not None
+
+    client.post(
+        "/verify-email",
+        data={"email": "resend@test.local"},
+        follow_redirects=True,
+    )
+    assert len(captured) == 2
+    new_token = _token_from_url(captured[-1]["url"])
+    assert new_token != old_token
+
+    old_link = client.get(f"/verify-email/{old_token}", follow_redirects=True)
+    assert "недействительна или истекла" in old_link.get_data(as_text=True)
+    assert db.get_user_by_email("resend@test.local") is None
+
+    new_link = client.get(f"/verify-email/{new_token}", follow_redirects=True)
+    assert "Аккаунт создан" in new_link.get_data(as_text=True)
+    assert db.get_user_by_email("resend@test.local") is not None
+
+
+def test_pending_username_is_reserved(app, client, monkeypatch):
+    captured = _configure_smtp(app, monkeypatch)
+    register(client, "reserveadmin@test.local")
+    client.post("/logout")
+    register(client, "reserveone@test.local")
+    assert len(captured) == 1
+
+    response = register(client, "reservetwo@test.local", username="reserveone")
+    assert response.status_code == 409
+    assert "Этот логин уже занят" in response.get_data(as_text=True)
+    assert len(captured) == 1
+    assert db.get_pending_registration_by_email("reservetwo@test.local") is None
 
 
 def test_invalid_verification_link_is_rejected(client):
@@ -195,7 +254,7 @@ def test_email_verification_token_is_single_use(app, client, monkeypatch):
     register(client, "once@test.local")
     token = _token_from_url(captured[0]["url"])
     with db.connect() as conn:
-        rows = conn.execute("SELECT token_hash FROM email_verifications").fetchall()
+        rows = conn.execute("SELECT token_hash FROM pending_registrations").fetchall()
     assert rows
     assert all(row["token_hash"] != token for row in rows)
     assert any(

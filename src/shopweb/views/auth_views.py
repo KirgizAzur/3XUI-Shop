@@ -111,14 +111,59 @@ def register():
 
         is_first_user = db.count_users() == 0
         verify_required = not is_first_user and email_service.smtp_configured()
+        password_hash = auth.hash_password(password)
+
+        if verify_required:
+            pending_username = db.get_pending_registration_by_username(username)
+            if pending_username and (
+                (pending_username.get("email") or "").lower() != email.lower()
+            ):
+                flash("Этот логин уже занят", "danger")
+                return render_template(
+                    "auth/register.html", next_url=next_url, ref_code=ref_code,
+                    form={"username": username, "email": email},
+                    telegram_ready=_telegram_configured(),
+                ), 409
+            token, token_hash = email_verification.new_token()
+            pending = db.create_pending_registration(
+                email=email,
+                username=username,
+                name=username,
+                password_hash=password_hash,
+                ref_code=ref_code,
+                token_hash=token_hash,
+            )
+            if not pending:
+                flash("Такой логин или e-mail уже занят", "danger")
+                return render_template(
+                    "auth/register.html", next_url=next_url, ref_code=ref_code,
+                    form={"username": username, "email": email},
+                    telegram_ready=_telegram_configured(),
+                ), 409
+            sent = email_verification.send_pending_registration(email, token)
+            session["verify_email"] = email
+            if sent:
+                flash(
+                    "Мы отправили письмо для подтверждения e-mail. "
+                    "Аккаунт будет создан после перехода по ссылке.",
+                    "success",
+                )
+            else:
+                flash(
+                    "Не удалось отправить письмо. Аккаунт пока не создан — "
+                    "запросите письмо повторно или попробуйте позже.",
+                    "warning",
+                )
+            return redirect(url_for("auth.verify_email"))
+
         user, first_admin = db.create_user(
             email=email,
-            password_hash=auth.hash_password(password),
+            password_hash=password_hash,
             name=username,
             referred_by_code=ref_code,
             username=username,
             allow_username_suffix=False,
-            email_verified=0 if verify_required else 1,
+            email_verified=1,
         )
         if not user:
             flash("Такой логин или e-mail уже занят", "danger")
@@ -127,25 +172,6 @@ def register():
                 form={"username": username, "email": email},
                 telegram_ready=_telegram_configured(),
             ), 409
-
-        if verify_required:
-            sent = email_verification.send_verification(
-                int(user["id"]), email, "register"
-            )
-            session["verify_email"] = email
-            notifications.notify_new_user(user, first_admin=first_admin)
-            if sent:
-                flash(
-                    "Аккаунт создан. Мы отправили письмо для подтверждения e-mail.",
-                    "success",
-                )
-            else:
-                flash(
-                    "Аккаунт создан, но письмо не удалось отправить. "
-                    "Запросите письмо повторно или обратитесь в поддержку.",
-                    "warning",
-                )
-            return redirect(url_for("auth.verify_email"))
 
         auth.login_user(user)
         notifications.notify_new_user(user, first_admin=first_admin)
@@ -190,6 +216,15 @@ def login():
         if not user and valid_email(login_value):
             user = db.get_user_by_email(login_value)
         if not user:
+            pending = db.get_pending_registration_by_login(login_value)
+            if pending and auth.verify_password(pending["password_hash"], password):
+                session["verify_email"] = pending["email"]
+                flash(
+                    "Подтвердите e-mail. Аккаунт ещё не создан — перейдите по ссылке "
+                    "из письма или запросите письмо повторно.",
+                    "warning",
+                )
+                return redirect(url_for("auth.verify_email"))
             flash("Неверный логин или пароль", "danger")
             return render_template(
                 "auth/login.html", next_url=next_url, login=login_value,
@@ -457,13 +492,31 @@ def verify_email():
             flash("Слишком много запросов. Попробуйте позже.", "danger")
         else:
             user = db.get_user_by_email(email)
+            pending_reg = None
             sent = False
-            if user and not user.get("is_banned") and not user.get("email_verified", 1):
-                sent = email_verification.send_verification(
-                    int(user["id"]), email, "register"
-                )
+            if user:
+                if not user.get("is_banned") and not user.get("email_verified", 1):
+                    sent = email_verification.send_verification(
+                        int(user["id"]), email, "register"
+                    )
+            else:
+                pending_reg = db.get_pending_registration_by_email(email)
+                if pending_reg:
+                    token, token_hash = email_verification.new_token()
+                    if db.update_pending_registration_token(
+                        int(pending_reg["id"]), token_hash
+                    ):
+                        sent = email_verification.send_pending_registration(
+                            email, token
+                        )
+                    else:
+                        pending_reg = None
             session["verify_email"] = email
-            if user and not user.get("is_banned") and not user.get("email_verified", 1) and not sent:
+            needs_verification = bool(
+                (user and not user.get("is_banned") and not user.get("email_verified", 1))
+                or pending_reg
+            )
+            if needs_verification and not sent:
                 flash(
                     "Не удалось отправить письмо. Попробуйте ещё раз позже.",
                     "danger",
@@ -487,9 +540,67 @@ def verify_email():
     )
 
 
+def _complete_pending_registration(pending: dict):
+    """Создаёт аккаунт только после перехода по ссылке из письма."""
+    pending_id = int(pending["id"])
+    email = normalize_email(pending.get("email") or "")
+    username = (pending.get("username") or "").strip().lstrip("@")
+    if not valid_email(email) or not valid_username(username):
+        db.delete_pending_registration(pending_id)
+        flash("Данные регистрации повреждены. Зарегистрируйтесь заново.", "danger")
+        return redirect(url_for("auth.register"))
+    if db.get_user_by_email(email) or db.get_user_by_username(username):
+        db.delete_pending_registration(pending_id)
+        flash(
+            "Этот e-mail или логин уже занят. Войдите или зарегистрируйтесь заново.",
+            "danger",
+        )
+        return redirect(url_for("auth.register"))
+    user, first_admin = db.create_user(
+        email=email,
+        password_hash=str(pending.get("password_hash") or ""),
+        name=str(pending.get("name") or username),
+        referred_by_code=str(pending.get("ref_code") or ""),
+        username=username,
+        allow_username_suffix=False,
+        email_verified=1,
+    )
+    if not user:
+        db.delete_pending_registration(pending_id)
+        flash(
+            "Не удалось создать аккаунт: логин или e-mail уже занят. "
+            "Зарегистрируйтесь заново.",
+            "danger",
+        )
+        return redirect(url_for("auth.register"))
+    db.delete_pending_registration(pending_id)
+    db.cleanup_pending_registrations()
+    notifications.notify_new_user(user, first_admin=first_admin)
+    session.pop("verify_email", None)
+    current = auth.current_user()
+    if current and int(current["id"]) != int(user["id"]):
+        flash(
+            "E-mail подтверждён, аккаунт создан. Войдите в новый аккаунт.",
+            "success",
+        )
+        return redirect(url_for("auth.login"))
+    auth.login_user(user)
+    if first_admin:
+        flash(
+            "Вы зарегистрированы первым — вам выдан доступ администратора.",
+            "success",
+        )
+        return redirect(url_for("admin.dashboard"))
+    flash("E-mail подтверждён. Аккаунт создан, вы вошли.", "success")
+    return redirect(url_for("account.dashboard", email_verified=1))
+
+
 @bp.get("/verify-email/<token>")
 def verify_email_token(token: str):
     token_hash = hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+    pending = db.claim_pending_registration(token_hash)
+    if pending:
+        return _complete_pending_registration(pending)
     record = db.get_email_verification(token_hash)
     if not record:
         flash(
