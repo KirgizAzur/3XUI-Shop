@@ -26,18 +26,34 @@
     <div class="referral-layout">
       <div class="card referral-link-card">
         <div class="card-head"><h3>{{ icon('link', 18) }} Ваша ссылка</h3></div>
-        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} Ваш друг получит {{ invitee_discount_percent|round(1) }}% скидки на первую покупку.{% endif %}</p>
         <div class="copy-row big">
           <input class="input mono" readonly value="{{ referral_link }}" data-copy-value>
           <button class="btn btn-soft" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
         </div>
         <div class="referral-code">Ваш код: <code>{{ user.referral_code }}</code></div>
+        <div class="referral-mini-stats">
+          <div class="referral-mini-stat">
+            <span>Ваш уровень</span>
+            <strong>{{ referral_current_percent|round(1) }}%</strong>
+            <small>с покупок</small>
+          </div>
+          <div class="referral-mini-stat">
+            <span>Следующий уровень</span>
+            {% if referral_next_tier %}
+              <strong>{{ referral_next_tier.percent|round(1) }}%</strong>
+              <small>при {{ referral_next_tier.count }} приглашённых</small>
+            {% else %}
+              <strong>Максимум</strong>
+              <small>все уровни достигнуты</small>
+            {% endif %}
+          </div>
+        </div>
       </div>
       <div class="card">
         <div class="card-head"><h3>{{ icon('info', 18) }} Как это работает</h3></div>
         <div class="howto-steps">
           <div class="howto-step"><span class="howto-num">1</span><div><strong>Поделитесь ссылкой</strong><p>Друг регистрируется по вашему коду{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} и получает {{ invitee_discount_percent|round(1) }}% скидки на первую покупку{% endif %}.</p></div></div>
-          <div class="howto-step"><span class="howto-num">2</span><div><strong>Друг покупает подписку</strong><p>Вы получаете {{ referral_current_percent|round(1) }}% от суммы. Процент растёт вместе с числом приглашённых.</p></div></div>
+          <div class="howto-step"><span class="howto-num">2</span><div><strong>Друг покупает подписку</strong><p>Вы получаете {{ referral_current_percent|round(1) }}% от суммы покупки.</p></div></div>
           <div class="howto-step"><span class="howto-num">3</span><div><strong>Бонус на балансе</strong><p>Оплачивайте им свои подписки.</p></div></div>
         </div>
       </div>

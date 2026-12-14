@@ -887,6 +887,25 @@ def _referral_percent_for_count(count: int, settings: dict) -> float:
     return percent
 
 
+def _referral_next_tier(count: int, settings: dict) -> dict | None:
+    tiers: list[tuple[int, float]] = []
+    for index in (1, 2, 3):
+        try:
+            threshold = int(settings.get(f"referral_tier{index}_count") or 0)
+            percent = max(
+                0.0,
+                min(100.0, float(settings.get(f"referral_tier{index}_percent") or 0)),
+            )
+        except (TypeError, ValueError):
+            continue
+        if threshold > 0 and percent > 0:
+            tiers.append((threshold, percent))
+    for threshold, percent in sorted(tiers):
+        if count < threshold:
+            return {"count": threshold, "percent": percent}
+    return None
+
+
 def _invitee_percent_for_count(count: int, settings: dict) -> float:
     try:
         percent = max(
@@ -924,6 +943,7 @@ def referrals():
     settings = db.get_settings()
     referral_percent = _referral_percent_for_count(len(items), settings)
     invitee_discount_percent = _invitee_percent_for_count(len(items), settings)
+    referral_next_tier = _referral_next_tier(len(items), settings)
     referral_link = url_for("auth.register", ref=user.get("referral_code") or "", _external=True)
     return render_template(
         "account/referrals.html",
@@ -931,6 +951,7 @@ def referrals():
         user=user,
         referral_link=referral_link,
         referral_current_percent=referral_percent,
+        referral_next_tier=referral_next_tier,
         invitee_discount_percent=invitee_discount_percent,
     )
 
