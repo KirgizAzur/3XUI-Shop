@@ -184,6 +184,8 @@ def provision_purchase(order: dict) -> dict:
         return {"ok": False, "error": "Некорректный срок подписки"}
 
     plan = db.get_plan(int(order["plan_id"])) if order.get("plan_id") else None
+    if order.get("payment_method") != "trial" and not plan:
+        return {"ok": False, "error": "Тариф заказа не найден — выдача невозможна"}
     if order.get("payment_method") == "trial":
         settings = db.get_settings()
         device_limit = max(0, int(settings.get("trial_device_limit") or 0))
@@ -547,6 +549,14 @@ def _auto_renew_key(key: dict[str, Any], plan: dict[str, Any], host: dict[str, A
             raise RuntimeError(result.get("error") or "Не удалось выдать подписку")
         return {"ok": True, "order_id": int(order["id"]), "key_id": int(key["id"])}
     except Exception as exc:  # noqa: BLE001 - ошибка фонового продления
+        fresh = db.get_order(int(order["id"]))
+        if fresh and fresh.get("status") == "completed":
+            logger.warning(
+                "Автопродление подписки %s завершилось, но дало ошибку после выдачи: %s",
+                key.get("id"),
+                exc,
+            )
+            return {"ok": True, "order_id": int(order["id"]), "key_id": int(key["id"])}
         if charged:
             db.adjust_balance(int(user["id"]), price)
         try:

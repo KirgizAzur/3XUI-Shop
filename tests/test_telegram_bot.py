@@ -17,12 +17,22 @@ def test_telegram_webhook_rejects_bad_secret(client):
 
 
 def test_telegram_webhook_accepts_correct_secret(client):
+    secret = telegram_bot.webhook_secret()
+    response = client.post(
+        f"/telegram/webhook/{secret}",
+        json={},
+        headers={"X-Telegram-Bot-Api-Secret-Token": secret},
+    )
+    assert response.status_code == 200
+    assert response.get_json() == {"ok": True}
+
+
+def test_telegram_webhook_rejects_missing_secret_header(client):
     response = client.post(
         f"/telegram/webhook/{telegram_bot.webhook_secret()}",
         json={},
     )
-    assert response.status_code == 200
-    assert response.get_json() == {"ok": True}
+    assert response.status_code == 403
 
 
 def _signed_webapp_data(token: str, telegram_id: int = 777001) -> str:

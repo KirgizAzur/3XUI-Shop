@@ -90,6 +90,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "telegram_bot_username": "",
     "telegram_notifications_enabled": "1",
     "telegram_admin_user_id": "",
+    "telegram_webhook_secret": "",
     # Автоматические бэкапы
     "backup_telegram_enabled": "0",
     "backup_interval_value": "1",
@@ -372,6 +373,14 @@ CREATE TABLE IF NOT EXISTS admin_alerts (
     dedupe_key  TEXT NOT NULL UNIQUE,
     created_at  TEXT NOT NULL,
     last_sent_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS telegram_unlink_codes (
+    user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    code_hash   TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    attempts    INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -659,6 +668,56 @@ def stale_orders(cutoff_iso: str) -> list[dict[str, Any]]:
                 """,
                 (cutoff_iso,),
             )
+        )
+
+
+def set_telegram_unlink_code(
+    user_id: int, code_hash: str, expires_at: str
+) -> None:
+    now = utcnow()
+    with connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO telegram_unlink_codes
+                (user_id, code_hash, expires_at, attempts, created_at)
+            VALUES (?, ?, ?, 0, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                code_hash = excluded.code_hash,
+                expires_at = excluded.expires_at,
+                attempts = 0,
+                created_at = excluded.created_at
+            """,
+            (int(user_id), code_hash, expires_at, now),
+        )
+
+
+def get_telegram_unlink_code(user_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _one(
+            conn.execute(
+                "SELECT * FROM telegram_unlink_codes WHERE user_id = ?",
+                (int(user_id),),
+            )
+        )
+
+
+def increment_telegram_unlink_attempts(user_id: int) -> int:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE telegram_unlink_codes SET attempts = attempts + 1 WHERE user_id = ?",
+            (int(user_id),),
+        )
+        row = conn.execute(
+            "SELECT attempts FROM telegram_unlink_codes WHERE user_id = ?",
+            (int(user_id),),
+        ).fetchone()
+    return int(row["attempts"]) if row else 0
+
+
+def delete_telegram_unlink_code(user_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM telegram_unlink_codes WHERE user_id = ?", (int(user_id),)
         )
 
 

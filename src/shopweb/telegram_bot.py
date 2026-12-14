@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import html
 import json
@@ -23,7 +22,12 @@ WEBHOOK_SALT = "3xui-shop-telegram-webhook"
 
 
 def webhook_secret() -> str:
-    return hashlib.sha256((config.SECRET_KEY + WEBHOOK_SALT).encode()).hexdigest()[:32]
+    stored = (db.get_setting("telegram_webhook_secret") or "").strip()
+    if len(stored) >= 32:
+        return stored
+    secret = secrets.token_hex(32)
+    db.set_setting("telegram_webhook_secret", secret)
+    return secret
 
 
 def _settings() -> dict[str, str]:
@@ -153,6 +157,7 @@ def ensure_webhook() -> None:
             data={
                 "url": url,
                 "allowed_updates": json.dumps(["message", "callback_query"]),
+                "secret_token": webhook_secret(),
             },
             timeout=12,
         )
@@ -461,6 +466,9 @@ def _handle_message(message: dict) -> None:
     if not user:
         send_message(chat_id, "Регистрация через бота сейчас закрыта. Зарегистрируйся на сайте.")
         return
+    if user.get("is_banned"):
+        send_message(chat_id, "Аккаунт заблокирован. Обратитесь в поддержку.")
+        return
     _send_app_button(chat_id, user)
 
 
@@ -475,6 +483,9 @@ def _handle_callback(callback: dict) -> None:
     user = _site_user(tg_user)
     if not user:
         send_message(chat_id, "Аккаунт не найден.")
+        return
+    if user.get("is_banned"):
+        send_message(chat_id, "Аккаунт заблокирован. Обратитесь в поддержку.")
         return
     data = str(callback.get("data") or "")
     parts = data.split(":")
@@ -495,13 +506,13 @@ def _handle_callback(callback: dict) -> None:
             _purchase(chat_id, user, parts[1], int(parts[2]))
         except ValueError:
             _plans(chat_id)
-    elif action == "admin":
+    elif data == "admin":
         _admin_menu(chat_id, user)
-    elif action == "admin:users":
+    elif data == "admin:users":
         _admin_users(chat_id, user)
-    elif action == "admin:user" and len(parts) >= 3:
+    elif data.startswith("admin:user:") and len(parts) >= 3:
         _admin_user(chat_id, user, int(parts[2]))
-    elif action == "admin:bonus" and len(parts) >= 4:
+    elif data.startswith("admin:bonus:") and len(parts) >= 4:
         _admin_bonus(chat_id, user, int(parts[2]), float(parts[3]))
     else:
         _send_menu(chat_id, user)
@@ -521,6 +532,9 @@ def _handle_update(update: dict) -> None:
 def webhook(secret: str):
     if not hmac.compare_digest(secret, webhook_secret()):
         return jsonify(ok=False), 404
+    header_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not hmac.compare_digest(header_secret, webhook_secret()):
+        return jsonify(ok=False), 403
     update = request.get_json(silent=True) or {}
     threading.Thread(
         target=_handle_update, args=(update,), name="telegram-update", daemon=True

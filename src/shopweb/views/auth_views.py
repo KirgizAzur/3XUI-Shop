@@ -8,7 +8,7 @@ import secrets
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from .. import auth, db, email_service, notifications
+from .. import auth, config, db, email_service, notifications
 from ..auth import rate_limit
 from ..telegram_auth import TelegramAuthError, verify_telegram_login
 from ..utils import (
@@ -221,6 +221,7 @@ def telegram_callback():
 
     user = db.get_user_by_telegram_id(tg["id"])
     first_admin = False
+    created = False
     if user:
         if user.get("is_banned"):
             flash("Аккаунт заблокирован. Обратитесь в поддержку.", "danger")
@@ -256,11 +257,13 @@ def telegram_callback():
             if not user:
                 flash("Не удалось создать аккаунт через Telegram", "danger")
                 return redirect(url_for("auth.login"))
+        else:
+            created = True
 
     auth.login_user(user, remember=True)
     db.touch_login(int(user["id"]))
-    if not first_admin:
-        notifications.notify_new_user(user)
+    if created:
+        notifications.notify_new_user(user, first_admin=first_admin)
     if first_admin:
         flash("Аккаунт создан через Telegram — вы первый пользователь и администратор.", "success")
         return redirect(url_for("admin.dashboard"))
@@ -339,7 +342,11 @@ def forgot():
                     hashlib.sha256(token.encode()).hexdigest(),
                     ttl,
                 )
-                reset_url = url_for("auth.reset_password", token=token, _external=True)
+                reset_path = url_for("auth.reset_password", token=token)
+                public = (config.PUBLIC_URL or "").rstrip("/")
+                reset_url = f"{public}{reset_path}" if public else url_for(
+                    "auth.reset_password", token=token, _external=True
+                )
                 email_service.send_password_reset(email, reset_url)
             flash(
                 "Если такой e-mail зарегистрирован, мы отправили ссылку для восстановления.",

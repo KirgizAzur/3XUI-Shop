@@ -45,14 +45,19 @@
           </div>
           <div class="referral-mini-stat">
             <span>Скидка другу</span>
-            <strong>{{ invitee_discount_percent|round(1) }}%</strong>
-            <small>
-              {% if invitee_next_tier %}
-                Следующий: {{ invitee_next_tier.percent|round(1) }}% при {{ invitee_next_tier.count }} приглашённых
-              {% else %}
-                Максимальный уровень
-              {% endif %}
-            </small>
+            {% if settings.get('referral_invitee_discount_enabled') == '1' %}
+              <strong>{{ invitee_discount_percent|round(1) }}%</strong>
+              <small>
+                {% if invitee_next_tier %}
+                  Следующий: {{ invitee_next_tier.percent|round(1) }}% при {{ invitee_next_tier.count }} приглашённых
+                {% else %}
+                  Максимальный уровень
+                {% endif %}
+              </small>
+            {% else %}
+              <strong>—</strong>
+              <small>скидка выключена</small>
+            {% endif %}
           </div>
         </div>
       </div>

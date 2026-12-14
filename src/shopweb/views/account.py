@@ -9,7 +9,6 @@ import ipaddress
 import logging
 import math
 import secrets
-import time
 from datetime import datetime, timedelta, timezone
 
 import qrcode
@@ -22,7 +21,6 @@ from flask import (
     render_template,
     request,
     send_file,
-    session,
     url_for,
 )
 
@@ -45,7 +43,7 @@ MIN_TOPUP = 1.0
 MAX_TOPUP = 100000.0
 MIN_TRANSFER = 1.0
 MAX_TRANSFER = 100000.0
-PAYMENT_WINDOW = timedelta(minutes=10)
+PAYMENT_WINDOW = timedelta(hours=2)
 PAYMENT_TIMEOUT_ERROR = "Время оплаты истекло. Создайте новый заказ."
 
 
@@ -69,11 +67,7 @@ def _expire_stale_order(order: dict | None) -> dict | None:
     deadline = _payment_deadline(order)
     if not deadline or datetime.now(timezone.utc) < deadline:
         return order
-    db.update_order(
-        int(order["id"]),
-        status="cancelled",
-        error=PAYMENT_TIMEOUT_ERROR,
-    )
+    db.cancel_order(int(order["id"]))
     return db.get_order_by_public_id(order["public_id"]) or order
 
 
@@ -208,7 +202,11 @@ def dashboard():
     all_orders = db.user_orders(int(user["id"]), limit=500)
     orders = all_orders[:6]
     nearest = min(active, key=lambda k: k["expiry_at"]) if active else None
-    methods = _checkout_methods(user, db.get_settings())
+    settings = db.get_settings()
+    methods = _checkout_methods(user, settings)
+    referral_percent = _referral_percent_for_count(
+        db.count_referrals(int(user["id"])), settings
+    )
     spent = sum(
         float(o["total"]) for o in all_orders
         if o["kind"] == "purchase" and o["status"] == "completed"
@@ -222,6 +220,7 @@ def dashboard():
         orders=orders,
         methods=methods,
         spent=spent,
+        referral_percent=referral_percent,
         topup_min=MIN_TOPUP,
     )
 
@@ -265,13 +264,30 @@ def subscriptions():
     user = auth.current_user()
     keys = db.user_keys(int(user["id"]))
     hosts = {host["id"]: host for host in db.list_hosts(active_only=False, decrypt_token=False)}
+    plans = {plan["id"]: plan for plan in db.list_plans(active_only=False)}
     for key in keys:
         host = hosts.get(int(key["host_id"])) or {}
         key["link"] = build_subscription_url(host, key.get("sub_token") or "", key.get("client_uuid") or "")
+        limit_type = key.get("device_limit_type")
+        if limit_type not in {"ip", "hwid"}:
+            limit_type = (plans.get(int(key.get("plan_id") or 0)) or {}).get(
+                "device_limit_type"
+            )
+        if limit_type not in {"ip", "hwid"} and key.get("title") == "Пробный период":
+            limit_type = db.get_setting("trial_device_limit_type")
+        limit_type = limit_type if limit_type in {"ip", "hwid"} else "ip"
+        key["limit_type"] = limit_type
         if key.get("traffic_limit_gb") or key.get("device_limit"):
             panel_host = db.get_host(int(key["host_id"]))
             if panel_host:
                 key["traffic_used_gb"], key["devices_used"], _ = _key_usage(key, panel_host)
+                if limit_type == "hwid":
+                    try:
+                        loaded_hwids = xui.client_hwids(panel_host, key["email"])
+                    except xui.PanelError:
+                        loaded_hwids = None
+                    if loaded_hwids is not None:
+                        key["devices_used"] = len(loaded_hwids)
         key["time_percent"] = (
             100
             if key.get("is_unlimited")
@@ -1028,12 +1044,7 @@ def profile():
     if request.method == "POST":
         action = request.form.get("action") or "profile"
         if request.form.get("cancel_unlink") == "1":
-            for key in (
-                "telegram_unlink_hash",
-                "telegram_unlink_expires",
-                "telegram_unlink_attempts",
-            ):
-                session.pop(key, None)
+            db.delete_telegram_unlink_code(int(user["id"]))
             flash("Отвязка Telegram отменена", "info")
             return redirect(url_for("account.profile"))
         if action == "profile":
@@ -1079,7 +1090,7 @@ def profile():
                     has_password=1,
                 )
                 db.delete_user_sessions(int(user["id"]))
-                auth.login_user(db.get_user(int(user["id"])))
+                auth.login_user(db.get_user(int(user["id"])), notify=False)
                 flash("Пароль изменён. Остальные сессии завершены.", "success")
                 return redirect(url_for("account.profile"))
         elif action == "logout_session":
@@ -1101,20 +1112,18 @@ def profile():
                 flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
             else:
                 code = f"{secrets.randbelow(1000000):06d}"
-                session["telegram_unlink_hash"] = hashlib.sha256(
-                    code.encode("utf-8")
-                ).hexdigest()
-                session["telegram_unlink_expires"] = int(time.time()) + 600
-                session["telegram_unlink_attempts"] = 0
+                expires_at = (
+                    datetime.now(timezone.utc) + timedelta(minutes=10)
+                ).isoformat(timespec="seconds")
+                db.set_telegram_unlink_code(
+                    int(user["id"]),
+                    hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                    expires_at,
+                )
                 if notifications.notify_telegram_unlink_code(user, code):
                     flash("Код подтверждения отправлен в Telegram", "success")
                 else:
-                    for key in (
-                        "telegram_unlink_hash",
-                        "telegram_unlink_expires",
-                        "telegram_unlink_attempts",
-                    ):
-                        session.pop(key, None)
+                    db.delete_telegram_unlink_code(int(user["id"]))
                     flash("Не удалось отправить код в Telegram", "danger")
             return redirect(url_for("account.profile"))
         elif action == "confirm_unlink_telegram":
@@ -1123,41 +1132,35 @@ def profile():
             elif not user.get("has_password", 1):
                 flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
             else:
-                stored = str(session.get("telegram_unlink_hash") or "")
-                expires = int(session.get("telegram_unlink_expires") or 0)
-                attempts = int(session.get("telegram_unlink_attempts") or 0)
+                record = db.get_telegram_unlink_code(int(user["id"]))
                 submitted = "".join(
                     ch for ch in (request.form.get("code") or "") if ch.isdigit()
                 )
                 submitted_hash = hashlib.sha256(
                     submitted.encode("utf-8")
                 ).hexdigest()
-                if attempts >= 5:
-                    for key in (
-                        "telegram_unlink_hash",
-                        "telegram_unlink_expires",
-                        "telegram_unlink_attempts",
-                    ):
-                        session.pop(key, None)
+                try:
+                    expires = datetime.fromisoformat(
+                        str((record or {}).get("expires_at") or "").replace("Z", "+00:00")
+                    )
+                    if expires.tzinfo is None:
+                        expires = expires.replace(tzinfo=timezone.utc)
+                except (TypeError, ValueError):
+                    expires = datetime.min.replace(tzinfo=timezone.utc)
+                attempts = int((record or {}).get("attempts") or 0)
+                if not record:
+                    flash("Код не найден. Запросите новый.", "danger")
+                elif attempts >= 5:
+                    db.delete_telegram_unlink_code(int(user["id"]))
                     flash("Слишком много попыток. Запросите новый код.", "danger")
-                elif not stored or time.time() > expires:
-                    for key in (
-                        "telegram_unlink_hash",
-                        "telegram_unlink_expires",
-                        "telegram_unlink_attempts",
-                    ):
-                        session.pop(key, None)
+                elif datetime.now(timezone.utc) > expires:
+                    db.delete_telegram_unlink_code(int(user["id"]))
                     flash("Код истёк. Запросите новый.", "danger")
-                elif not hmac.compare_digest(stored, submitted_hash):
-                    session["telegram_unlink_attempts"] = attempts + 1
+                elif not hmac.compare_digest(str(record["code_hash"]), submitted_hash):
+                    db.increment_telegram_unlink_attempts(int(user["id"]))
                     flash("Неверный код подтверждения", "danger")
                 else:
-                    for key in (
-                        "telegram_unlink_hash",
-                        "telegram_unlink_expires",
-                        "telegram_unlink_attempts",
-                    ):
-                        session.pop(key, None)
+                    db.delete_telegram_unlink_code(int(user["id"]))
                     db.update_user(
                         int(user["id"]), telegram_id=None, telegram_username=""
                     )
@@ -1165,12 +1168,7 @@ def profile():
                     return redirect(url_for("account.profile"))
             return redirect(url_for("account.profile"))
         elif action == "cancel_unlink_telegram":
-            for key in (
-                "telegram_unlink_hash",
-                "telegram_unlink_expires",
-                "telegram_unlink_attempts",
-            ):
-                session.pop(key, None)
+            db.delete_telegram_unlink_code(int(user["id"]))
             flash("Отвязка Telegram отменена", "info")
             return redirect(url_for("account.profile"))
         elif action == "telegram_notify":
@@ -1185,7 +1183,7 @@ def profile():
                 return redirect(url_for("account.profile"))
         elif action == "logout_all":
             db.delete_user_sessions(int(user["id"]))
-            auth.login_user(db.get_user(int(user["id"])))
+            auth.login_user(db.get_user(int(user["id"])), notify=False)
             flash("Все другие сессии завершены", "success")
             return redirect(url_for("account.profile"))
         return redirect(url_for("account.profile"))
@@ -1198,14 +1196,23 @@ def profile():
             and db.get_setting("telegram_bot_token").strip()
         ):
             telegram_link = telegram_link_url(int(user["id"]))
+    unlink_record = db.get_telegram_unlink_code(int(user["id"]))
+    unlink_pending = False
+    if unlink_record:
+        try:
+            expires = datetime.fromisoformat(
+                str(unlink_record.get("expires_at") or "").replace("Z", "+00:00")
+            )
+            if expires.tzinfo is None:
+                expires = expires.replace(tzinfo=timezone.utc)
+            unlink_pending = expires > datetime.now(timezone.utc)
+        except (TypeError, ValueError):
+            unlink_pending = False
     return render_template(
         "account/profile.html",
         user=user,
         telegram_link=telegram_link,
-        telegram_unlink_pending=(
-            bool(session.get("telegram_unlink_hash"))
-            and int(session.get("telegram_unlink_expires") or 0) > time.time()
-        ),
+        telegram_unlink_pending=unlink_pending,
         sessions=_session_rows(int(user["id"])),
     )
 

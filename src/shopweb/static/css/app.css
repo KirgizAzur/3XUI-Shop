@@ -1834,3 +1834,7 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 
 .telegram-unlink-confirm { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .telegram-unlink-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 1080px) {
+  .dashboard-grid .chart-panel .chart-wrap { flex: none; min-height: 240px; height: 240px; }
+}

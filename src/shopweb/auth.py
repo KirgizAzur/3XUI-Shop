@@ -43,7 +43,7 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def login_user(user: dict, remember: bool = True) -> None:
+def login_user(user: dict, remember: bool = True, notify: bool = True) -> None:
     token = secrets.token_urlsafe(32)
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
     user_agent = request.headers.get("User-Agent", "")
@@ -58,7 +58,8 @@ def login_user(user: dict, remember: bool = True) -> None:
     # Значение cookie устанавливается в after_request; здесь используем g.
     g.new_session_token = token
     g.current_user = user
-    notifications.notify_login(user, ip, user_agent)
+    if notify:
+        notifications.notify_login(user, ip, user_agent)
 
 
 def set_session_cookie(response):
@@ -183,13 +184,11 @@ def rate_limit(key: str, limit: int, window_seconds: int) -> bool:
         bucket.append(now)
         if len(_hits) > 5000:
             for old_key in list(_hits)[:1000]:
-                if not _hits[old_key]:
-                    _hits.pop(old_key, None)
+                _hits.pop(old_key, None)
         return True
 
 
 def client_ip() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # request.remote_addr уже учитывает настроенный ProxyFix.
+    # X-Forwarded-For напрямую брать нельзя: первый hop подконтролен клиенту.
     return request.remote_addr or "unknown"

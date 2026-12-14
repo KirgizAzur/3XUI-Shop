@@ -417,8 +417,6 @@
         if (attempts > 120) {
           clearInterval(orderPollTimer);
           orderPollTimer = null;
-          showToast("Время оплаты истекло. Создайте новый заказ.", "warning");
-          setTimeout(() => window.location.reload(), 700);
         }
         return;
       }

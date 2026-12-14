@@ -437,7 +437,7 @@ def host_create():
 
 @bp.get("/hosts/<int:host_id>")
 def host_edit(host_id: int):
-    host = db.get_host(host_id)
+    host = db.get_host(host_id, decrypt_token=False)
     if not host:
         abort(404)
     host["keys_count"] = len(db.keys_for_host(host_id))
@@ -718,8 +718,12 @@ def plan_update(plan_id: int):
 
 @bp.post("/plans/<int:plan_id>/delete")
 def plan_delete(plan_id: int):
-    db.delete_plan(plan_id)
-    flash("Тариф удалён", "success")
+    if not db.get_plan(plan_id):
+        abort(404)
+    # Не удаляем тариф физически: на нём могут быть действующие подписки.
+    # Скрытие сохраняет продление и историю, а из продажи тариф исчезает.
+    db.update_plan(plan_id, is_active=0)
+    flash("Тариф скрыт из продажи. Существующие подписки сохранены.", "success")
     return redirect(url_for("admin.plans"))
 
 
@@ -757,13 +761,13 @@ def order_mark_paid(order_id: int):
     order = db.get_order(order_id)
     if not order:
         abort(404)
-    if order["status"] not in {"created", "awaiting_payment", "awaiting_confirmation"}:
+    if order["status"] not in {"created", "awaiting_payment", "awaiting_confirmation", "cancelled"}:
         flash("Заказ не ожидает оплаты", "warning")
         return redirect(url_for("admin.order_detail", order_id=order_id))
     result = provisioning.mark_paid_and_fulfill(
         order_id,
         payment_id=order.get("payment_id") or f"manual:{order['public_id']}",
-        method="manual",
+        method=order.get("payment_method") or "manual",
     )
     if result.get("ok"):
         flash("Платёж подтверждён, подписка выдана", "success")

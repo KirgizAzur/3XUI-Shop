@@ -27,12 +27,17 @@ def _admin_chat_ids(settings: dict[str, str]) -> list[str]:
     admin_id = (settings.get("telegram_admin_user_id") or "").strip()
     if admin_id.isdigit():
         user = db.get_user(int(admin_id))
-        if user and user.get("telegram_id"):
+        if (
+            user
+            and user.get("is_admin")
+            and not user.get("is_banned")
+            and user.get("telegram_id")
+        ):
             return [str(user["telegram_id"])]
     with db.connect() as conn:
         rows = conn.execute(
             "SELECT telegram_id FROM users "
-            "WHERE is_admin = 1 AND telegram_id IS NOT NULL"
+            "WHERE is_admin = 1 AND is_banned = 0 AND telegram_id IS NOT NULL"
         ).fetchall()
     return [str(row["telegram_id"]) for row in rows if row["telegram_id"]]
 

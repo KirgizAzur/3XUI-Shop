@@ -26,7 +26,13 @@
         <div class="card connection-card-lg">
           <div class="card-head">
             <h3>{{ icon('link', 18) }} Ссылка подписки</h3>
-            <span class="badge badge-success">Готова к использованию</span>
+            {% if key.is_pending %}
+              <span class="badge badge-warning">Ждёт подключения</span>
+            {% elif key.is_active %}
+              <span class="badge badge-success">Готова к использованию</span>
+            {% else %}
+              <span class="badge badge-muted">Истекла</span>
+            {% endif %}
           </div>
           {% if link %}
             <div class="copy-row big">

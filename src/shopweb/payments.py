@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -475,7 +476,7 @@ def _create_platega(order: dict, settings: dict[str, str], return_url: str) -> d
 # ---------------------------------------------------------------------------
 
 def refresh_order(order: dict, settings: dict[str, str]) -> dict:
-    if not order or order.get("status") in {"completed", "cancelled"}:
+    if not order or order.get("status") == "completed":
         return {"ok": True, "status": order.get("status") if order else ""}
     method = order.get("payment_method") or ""
     paid = False
@@ -512,18 +513,27 @@ def _fetch_yookassa(payment_id: str, settings: dict[str, str]) -> dict | None:
     return data or None
 
 
-def _check_cryptobot(invoice_id: str, settings: dict[str, str]) -> bool:
+def _fetch_cryptobot_invoice(
+    invoice_id: str, settings: dict[str, str]
+) -> dict[str, Any] | None:
     token = settings.get("cryptobot_token", "")
     if not token:
-        return False
+        return None
     resp = _post(
         "https://pay.crypt.bot/api/getInvoices",
-        json_body={"invoice_ids": [int(invoice_id)] if str(invoice_id).isdigit() else [invoice_id]},
+        json_body={
+            "invoice_ids": [int(invoice_id)] if str(invoice_id).isdigit() else [invoice_id]
+        },
         headers={"Crypto-Pay-API-Token": token},
     )
     data = _json(resp)
     items = (data.get("result") or {}).get("items") or []
-    return bool(items and items[0].get("status") == "paid")
+    return items[0] if items and isinstance(items[0], dict) else None
+
+
+def _check_cryptobot(invoice_id: str, settings: dict[str, str]) -> bool:
+    invoice = _fetch_cryptobot_invoice(invoice_id, settings)
+    return bool(invoice and invoice.get("status") == "paid")
 
 
 # ---------------------------------------------------------------------------
@@ -577,7 +587,7 @@ def _cryptobot_signature_valid(raw_body: bytes, header: str, token: str) -> bool
 def handle_cryptobot(payload: dict, headers: dict, raw_body: bytes, settings: dict[str, str]) -> dict:
     token = settings.get("cryptobot_token", "")
     signature = headers.get("crypto-pay-api-signature") or headers.get("Crypto-Pay-Api-Signature") or ""
-    if signature and not _cryptobot_signature_valid(raw_body, signature, token):
+    if not signature or not _cryptobot_signature_valid(raw_body, signature, token):
         return {"ok": False, "error": "invalid signature"}
     if payload.get("update_type") != "invoice_paid":
         return {"ok": True, "ignored": True}
@@ -585,14 +595,14 @@ def handle_cryptobot(payload: dict, headers: dict, raw_body: bytes, settings: di
     payment_id = str(invoice.get("invoice_id") or "")
     if not payment_id:
         return {"ok": False, "error": "no invoice id"}
-    if not _check_cryptobot(payment_id, settings):
+    verified = _fetch_cryptobot_invoice(payment_id, settings)
+    if not verified or verified.get("status") != "paid":
         return {"ok": False, "error": "invoice is not paid"}
     order = db.get_order_by_payment_id(payment_id)
     if not order:
-        # payload инвойса содержит public_id заказа
-        public_id = invoice.get("payload") or ""
+        public_id = str(verified.get("payload") or "")
         if public_id:
-            order = db.get_order_by_public_id(str(public_id))
+            order = db.get_order_by_public_id(public_id)
             if order:
                 db.update_order(int(order["id"]), payment_id=payment_id)
     if not order:
@@ -606,9 +616,26 @@ def _php_json(data: Any) -> str:
     return text.replace("/", "\\/")
 
 
-def _heleket_signatures(payload: dict, api_key: str) -> list[str]:
+def _heleket_signatures(
+    payload: dict, api_key: str, raw_body: bytes = b""
+) -> list[str]:
+    variants: list[str] = []
+    raw_variants: list[bytes] = []
+    if raw_body:
+        try:
+            text = raw_body.decode("utf-8")
+        except UnicodeDecodeError:
+            text = ""
+        if text:
+            raw_variants.extend(
+                [
+                    re.sub(r',\s*"sign"\s*:\s*"(?:\\.|[^"\\])*"', "", text).encode("utf-8"),
+                    re.sub(r'"sign"\s*:\s*"(?:\\.|[^"\\])*"\s*,?', "", text).encode("utf-8"),
+                ]
+            )
+    for raw in raw_variants:
+        variants.append(hashlib.md5(base64.b64encode(raw) + api_key.encode()).hexdigest())
     data = {k: v for k, v in payload.items() if k != "sign"}
-    variants = []
     for encoder in (
         lambda d: json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=True),
         lambda d: json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False),
@@ -629,7 +656,7 @@ def handle_heleket(payload: dict, settings: dict[str, str], raw_body: bytes = b"
     sign = str(payload.get("sign") or "")
     if not sign:
         return {"ok": False, "error": "no signature"}
-    candidates = _heleket_signatures(payload, api_key)
+    candidates = _heleket_signatures(payload, api_key, raw_body)
     if not any(hmac.compare_digest(sign, candidate) for candidate in candidates):
         logger.warning("Heleket: неверная подпись вебхука")
         return {"ok": False, "error": "invalid signature"}

@@ -111,7 +111,7 @@
           <div class="card referral-mini">
             <span class="quick-icon">{{ icon('gift', 18) }}</span>
             <h3>Приглашайте друзей</h3>
-            <p>Получайте {{ settings.get('referral_percent') or 10 }}% с каждой их покупки на баланс.</p>
+            <p>Получайте {{ referral_percent|round(1) }}% с каждой их покупки на баланс.</p>
             <div class="copy-row">
               <input class="input" readonly value="{{ url_for('auth.register', ref=user.referral_code, _external=True) }}" data-copy-value>
               <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev">{{ icon('copy', 15) }}</button>
