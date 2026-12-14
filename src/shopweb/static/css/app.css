@@ -1870,3 +1870,11 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .app-open-actions { width: 100%; flex-direction: column; }
   .app-open-actions .btn { width: 100%; }
 }
+
+@media (max-width: 760px) {
+  .subscription-layout, .subscription-main, .account-guide, .account-guide-device,
+  .connect-app, .connect-app-list { min-width: 0; }
+  .connect-app-head { flex-wrap: wrap; }
+  .connect-app-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .connect-app-actions .btn { flex: 0 1 auto; }
+}
