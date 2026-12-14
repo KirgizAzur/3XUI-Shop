@@ -93,9 +93,13 @@
         <div class="card mini-features">
           <h4>Что входит</h4>
           <ul>
-            <li>{{ icon('check', 15) }} Один ключ на все серверы</li>
             <li>{{ icon('check', 15) }}{% if plan.device_limit %}{% if plan.device_limit_type == 'hwid' %}До {{ plan.device_limit }} устройств{% else %}До {{ plan.device_limit }} IP{% endif %}{% else %}{% if plan.device_limit_type == 'hwid' %}Без лимита устройств{% else %}Без лимита IP{% endif %}{% endif %}</li>
-            <li>{{ icon('check', 15) }} Без ограничений трафика</li>
+            <li>{{ icon('check', 15) }}{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ трафика{% else %}Без ограничений трафика{% endif %}</li>
+            {% if plan.features %}
+              {% for feature in plan.features.splitlines() if feature.strip() %}
+                <li>{{ icon('check', 15) }} {{ feature|e }}</li>
+              {% endfor %}
+            {% endif %}
             <li>{{ icon('check', 15) }} Поддержка на сайте</li>
           </ul>
         </div>
