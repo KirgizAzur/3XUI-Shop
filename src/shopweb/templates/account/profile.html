@@ -105,12 +105,8 @@
               <label class="field"><span>Код из Telegram</span><input class="input" type="text" name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6 цифр" required autocomplete="one-time-code"><span class="field-hint">Код отправлен в привязанный Telegram и действует 10 минут.</span></label>
               <div class="telegram-unlink-actions">
                 <button class="btn btn-soft btn-sm" type="submit">Подтвердить отвязку</button>
+                <button class="btn btn-ghost btn-sm" type="submit" name="cancel_unlink" value="1" formnovalidate>Отмена</button>
               </div>
-            </form>
-            <form method="post" action="{{ url_for('account.profile') }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="action" value="cancel_unlink_telegram">
-              <button class="btn btn-ghost btn-sm" type="submit">Отмена</button>
             </form>
           {% endif %}
           {% if not user.has_password %}

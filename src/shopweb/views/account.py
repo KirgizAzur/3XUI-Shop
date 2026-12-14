@@ -1027,6 +1027,15 @@ def profile():
     user = auth.current_user()
     if request.method == "POST":
         action = request.form.get("action") or "profile"
+        if request.form.get("cancel_unlink") == "1":
+            for key in (
+                "telegram_unlink_hash",
+                "telegram_unlink_expires",
+                "telegram_unlink_attempts",
+            ):
+                session.pop(key, None)
+            flash("Отвязка Telegram отменена", "info")
+            return redirect(url_for("account.profile"))
         if action == "profile":
             username = normalize_username(request.form.get("username") or "")
             email = normalize_email(request.form.get("email") or "")
