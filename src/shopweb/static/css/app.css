@@ -1792,3 +1792,13 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .trial-offer form { flex: none; }
 .trial-offer-muted { opacity: .85; }
 @media (max-width: 640px) { .trial-offer { align-items: flex-start; flex-direction: column; } }
+
+.trial-fields-row { display: grid; grid-template-columns: 1.4fr 1.15fr 0.9fr 1.15fr; gap: 16px; align-items: start; }
+.trial-toggle-grid { gap: 10px; align-items: stretch; }
+.trial-toggle-grid .checkbox-card { height: 100%; }
+@media (max-width: 1100px) {
+  .trial-fields-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .trial-fields-row { grid-template-columns: 1fr; }
+}

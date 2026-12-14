@@ -287,18 +287,15 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tab" value="trial">
     <div class="panel-head"><h3>{{ icon('clock', 18) }} Пробный период</h3></div>
-    <label class="checkbox checkbox-card"><input type="checkbox" name="trial_enabled" {{ 'checked' if settings.get('trial_enabled') == '1' }}><span><strong>Включить пробный период</strong><small>Пользователь сможет один раз получить бесплатную подписку</small></span></label>
-    <label class="checkbox checkbox-card"><input type="checkbox" name="trial_require_telegram" {{ 'checked' if settings.get('trial_require_telegram') == '1' }}><span><strong>Только с привязанным Telegram</strong><small>Дополнительная защита от повторных регистраций</small></span></label>
-    <label class="field"><span>Сервер для пробного периода</span>
-      <select class="input" name="trial_host_id">
-        <option value="">— выберите сервер —</option>
-        {% for host in trial_hosts %}
-          <option value="{{ host.id }}" {{ 'selected' if settings.get('trial_host_id') == host.id|string }}>{{ host.name }}{% if not host.is_active %} (отключён){% endif %}</option>
-        {% endfor %}
-      </select>
-      <span class="field-hint">Ключ будет выдан на выбранном сервере.</span>
-    </label>
-    <div class="form-grid-2">
+    <div class="trial-fields-row">
+      <label class="field"><span>Сервер для пробного периода</span>
+        <select class="input" name="trial_host_id">
+          <option value="">— выберите сервер —</option>
+          {% for host in trial_hosts %}
+            <option value="{{ host.id }}" {{ 'selected' if settings.get('trial_host_id') == host.id|string }}>{{ host.name }}{% if not host.is_active %} (отключён){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
       <label class="field"><span>Срок</span>
         <div class="device-limit-row period-row">
           <input class="input" type="number" name="trial_duration_value" value="{{ settings.get('trial_duration_value') or 3 }}" min="1" max="3650">
@@ -310,7 +307,7 @@
           </select>
         </div>
       </label>
-      <label class="field"><span>Лимит трафика, ГБ</span><input class="input" type="number" name="trial_traffic_gb" value="{{ settings.get('trial_traffic_gb') or 10 }}" min="0"><span class="field-hint">0 — без ограничений</span></label>
+      <label class="field"><span>Лимит трафика, ГБ</span><input class="input" type="number" name="trial_traffic_gb" value="{{ settings.get('trial_traffic_gb') or 10 }}" min="0"></label>
       <label class="field"><span>Лимит устройств</span>
         <div class="device-limit-row">
           <input class="input" type="number" name="trial_device_limit" value="{{ settings.get('trial_device_limit') or 1 }}" min="0" max="1000">
@@ -320,6 +317,10 @@
           </select>
         </div>
       </label>
+    </div>
+    <div class="form-grid-3 trial-toggle-grid">
+      <label class="checkbox checkbox-card"><input type="checkbox" name="trial_enabled" {{ 'checked' if settings.get('trial_enabled') == '1' }}><span><strong>Включить пробный период</strong><small>Пользователь сможет один раз получить бесплатную подписку</small></span></label>
+      <label class="checkbox checkbox-card"><input type="checkbox" name="trial_require_telegram" {{ 'checked' if settings.get('trial_require_telegram') == '1' }}><span><strong>Только с привязанным Telegram</strong><small>Дополнительная защита от повторных регистраций</small></span></label>
     </div>
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
   </form>

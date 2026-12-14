@@ -175,7 +175,6 @@ def dashboard():
         orders=orders,
         methods=methods,
         spent=spent,
-        trial=provisioning.trial_availability(user),
         topup_min=MIN_TOPUP,
     )
 
