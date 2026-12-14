@@ -235,6 +235,7 @@ CREATE TABLE IF NOT EXISTS plans (
     device_limit INTEGER NOT NULL DEFAULT 0,
     device_limit_type TEXT NOT NULL DEFAULT 'ip',
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
+    traffic_renewal_mode TEXT NOT NULL DEFAULT 'reset',
     start_on_first_use INTEGER NOT NULL DEFAULT 0,
     is_featured INTEGER NOT NULL DEFAULT 0,
     is_active   INTEGER NOT NULL DEFAULT 1,
@@ -424,6 +425,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "device_limit_type", "TEXT NOT NULL DEFAULT 'ip'")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "plans", "traffic_renewal_mode", "TEXT NOT NULL DEFAULT 'reset'")
     _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "is_featured", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "duration_value", "INTEGER NOT NULL DEFAULT 1")
@@ -1196,6 +1198,7 @@ def create_plan(
     device_limit: int = 0,
     device_limit_type: str = "ip",
     traffic_limit_gb: int = 0,
+    traffic_renewal_mode: str = "reset",
     start_on_first_use: int = 0,
     duration_value: int | None = None,
     duration_unit: str = DEFAULT_DURATION_UNIT,
@@ -1208,6 +1211,9 @@ def create_plan(
     months_compat = max(1, round(duration_to_months(value, unit)))
     featured = 1 if is_featured else 0
     limit_type = device_limit_type if device_limit_type in {"ip", "hwid"} else "ip"
+    renewal_mode = (
+        traffic_renewal_mode if traffic_renewal_mode in {"reset", "carry"} else "reset"
+    )
     with connect() as conn:
         if featured:
             conn.execute(
@@ -1218,8 +1224,8 @@ def create_plan(
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
                                price, old_price, features, badge, is_active,
                                sort_order, device_limit, device_limit_type, traffic_limit_gb,
-                               start_on_first_use, is_featured, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               traffic_renewal_mode, start_on_first_use, is_featured, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), months_compat, value, unit,
@@ -1227,7 +1233,7 @@ def create_plan(
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), limit_type, max(0, int(traffic_limit_gb)),
-                1 if start_on_first_use else 0, featured, utcnow(),
+                renewal_mode, 1 if start_on_first_use else 0, featured, utcnow(),
             ),
         )
         return int(cur.lastrowid)
@@ -1237,7 +1243,7 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
     allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
                "price", "old_price", "features", "badge", "is_active",
                "sort_order", "device_limit", "device_limit_type", "traffic_limit_gb",
-               "start_on_first_use", "is_featured"}
+               "traffic_renewal_mode", "start_on_first_use", "is_featured"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
@@ -1269,6 +1275,12 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
         )
     if "traffic_limit_gb" in updates:
         updates["traffic_limit_gb"] = max(0, int(updates["traffic_limit_gb"]))
+    if "traffic_renewal_mode" in updates:
+        updates["traffic_renewal_mode"] = (
+            updates["traffic_renewal_mode"]
+            if updates["traffic_renewal_mode"] in {"reset", "carry"}
+            else "reset"
+        )
     if "start_on_first_use" in updates:
         updates["start_on_first_use"] = 1 if updates["start_on_first_use"] else 0
     if "is_featured" in updates:

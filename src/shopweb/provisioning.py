@@ -219,6 +219,18 @@ def provision_purchase(order: dict) -> dict:
         client_uuid = ""
         sub_token = ""
 
+    renewal_mode = "reset"
+    if existing_key and plan:
+        renewal_mode = (
+            plan.get("traffic_renewal_mode")
+            if plan.get("traffic_renewal_mode") in {"reset", "carry"}
+            else "reset"
+        )
+        if renewal_mode == "carry" and traffic_limit_gb > 0:
+            old_limit = max(0, int(existing_key.get("traffic_limit_gb") or 0))
+            if old_limit > 0:
+                traffic_limit_gb += old_limit
+
     pending_activation = 0
     pending_months = 0
     pending_duration_value = 0
@@ -268,6 +280,16 @@ def provision_purchase(order: dict) -> dict:
     except xui.PanelError as exc:
         logger.error("Ошибка панели при выдаче заказа %s: %s", order["public_id"], exc)
         return {"ok": False, "error": str(exc)}
+
+    if existing_key and renewal_mode == "reset":
+        try:
+            xui.reset_client_traffic(host, email)
+        except xui.PanelError as exc:
+            logger.warning(
+                "Не удалось сбросить счётчик трафика при продлении %s: %s",
+                existing_key.get("id"),
+                exc,
+            )
 
     expiry_iso = new_expiry.isoformat(timespec="seconds")
     if existing_key:

@@ -626,6 +626,11 @@ def plan_create():
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
+            traffic_renewal_mode=(
+                request.form.get("traffic_renewal_mode")
+                if request.form.get("traffic_renewal_mode") in {"reset", "carry"}
+                else "reset"
+            ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
         )
@@ -669,6 +674,11 @@ def plan_update(plan_id: int):
             ),
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
+            ),
+            traffic_renewal_mode=(
+                request.form.get("traffic_renewal_mode")
+                if request.form.get("traffic_renewal_mode") in {"reset", "carry"}
+                else "reset"
             ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,

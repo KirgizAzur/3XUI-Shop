@@ -220,6 +220,14 @@ def clear_client_ips(host: dict[str, Any], email: str) -> bool:
     return True
 
 
+def reset_client_traffic(host: dict[str, Any], email: str) -> bool:
+    """Обнуляет счётчики использованного трафика клиента в 3x-ui."""
+    quoted = requests.utils.quote(email, safe="")
+    resp = _request(host, "POST", f"/clients/resetTraffic/{quoted}")
+    _check(resp, "Не удалось сбросить трафик")
+    return True
+
+
 def client_hwids(host: dict[str, Any], email: str) -> list[dict[str, Any]] | None:
     """Возвращает HWID-устройства клиента из современного API 3x-ui."""
     quoted = requests.utils.quote(email, safe="")
