@@ -1,22 +1,30 @@
 {% from "macros/icons.html" import icon %}
 
-{% macro connect_app(app) %}
+{% macro connect_app(app, quick_deep_link="", quick_open_url="") %}
 <div class="connect-app">
   <div class="connect-app-head">
     <strong>{{ app.name }}</strong>
     <div class="connect-app-actions">
-      {% if app.instruction %}
+      {% if quick_deep_link %}
+        <a class="btn btn-soft btn-sm" href="{{ quick_deep_link }}" data-app-open data-app-open-url="{{ quick_open_url }}">{{ icon('external', 14) }} Открыть</a>
+      {% endif %}
+      {% if app.instruction or quick_deep_link %}
         <button class="connect-help-btn" type="button" data-guide-help aria-label="Инструкция для {{ app.name }}" title="Инструкция">?</button>
       {% endif %}
       {% if app.url %}
         <a class="btn btn-ghost btn-sm" href="{{ app.url }}" target="_blank" rel="noopener noreferrer">{{ icon('download', 14) }} Скачать</a>
-      {% elif not app.instruction %}
+      {% elif not app.instruction and not quick_deep_link %}
         <span class="field-hint">Ссылка не указана</span>
       {% endif %}
     </div>
   </div>
-  {% if app.instruction %}
-    <div class="connect-app-instruction" data-guide-text hidden>{{ app.instruction }}</div>
+  {% if app.instruction or quick_deep_link %}
+    <div class="connect-app-instruction" data-guide-text hidden>{% if quick_deep_link %}⚡ Быстрое подключение
+1. Нажмите «Открыть» в этой карточке или кнопку «{{ app.name }}» под ссылкой на подписку.
+2. Приложение откроется и предложит добавить подписку — подтвердите.
+3. Если приложение не установлено, скачайте его по кнопке «Скачать» и повторите.
+
+{% endif %}{{ app.instruction }}</div>
   {% endif %}
 </div>
 {% endmacro %}

@@ -460,6 +460,7 @@ def subscription(key_id: int):
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,
         guide_intro=(db.get_setting("connect_intro") or "").strip(),
+        guide_links={app["name"]: app for app in app_buttons},
         app_buttons=app_buttons,
         auto_renew_plan=auto_renew_plan,
         device_limit_type=limit_type,
