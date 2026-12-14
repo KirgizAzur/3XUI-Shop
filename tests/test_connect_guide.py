@@ -130,7 +130,7 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     assert 'href="incy://import/https://sub.test/sub/buttons-token"' in page
     assert "karing://install-config?url=https%3A%2F%2Fsub.test%2Fsub%2Fbuttons-token" in page
     assert "> Happ</a>" in page or "Happ</a>" in page
-    assert page.count('class="btn btn-soft btn-sm subscription-app-button"') == 3
+    assert page.count('class="btn btn-ghost subscription-app-button"') == 3
 
 
 def test_admin_can_save_global_apps(app, client):

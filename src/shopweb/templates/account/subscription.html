@@ -41,15 +41,13 @@
             </div>
             {% if app_buttons %}
               <div class="subscription-app-buttons">
-                <span class="subscription-app-buttons-label">Открыть в приложении:</span>
                 <div class="subscription-app-buttons-row">
                   {% for app in app_buttons %}
-                    <a class="btn btn-soft btn-sm subscription-app-button" href="{{ app.deep_link }}" rel="noopener">{{ icon('external', 14) }} {{ app.name }}</a>
+                    <a class="btn btn-ghost subscription-app-button" href="{{ app.deep_link }}" rel="noopener">{{ icon('external', 14) }} {{ app.name }}</a>
                   {% endfor %}
                 </div>
               </div>
             {% endif %}
-            <p class="field-hint">Вставьте ссылку в приложение или отсканируйте QR-код. Обновление серверов происходит автоматически.</p>
           {% else %}
             <div class="callout callout-warning">
               {{ icon('alert', 18) }}

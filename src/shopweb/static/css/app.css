@@ -1843,9 +1843,8 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .attention-icon.success { background: rgba(52, 211, 153, .12); color: var(--success); }
 
 .subscription-app-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-.subscription-app-buttons-label { font-size: 12px; color: var(--muted); }
 .subscription-app-buttons-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.subscription-app-button { min-width: 92px; justify-content: center; }
+.subscription-app-button { min-width: 104px; justify-content: center; }
 .connect-global-apps { margin-bottom: 10px; }
 .connect-global-apps .connect-device-editor-body > .field-hint { margin: 0; }
 .connect-global-apps .connect-app-editor { grid-template-columns: 24px minmax(0, .75fr) minmax(0, 1.25fr); }
