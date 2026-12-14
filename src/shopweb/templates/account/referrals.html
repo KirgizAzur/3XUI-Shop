@@ -31,18 +31,18 @@
           <button class="btn btn-soft" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
         </div>
         <div class="referral-code">Ваш код: <code>{{ user.referral_code }}</code></div>
-        {% if referral_tiers %}
-          <div class="referral-levels">
-            <span class="referral-levels-title">Уровни реферальной программы</span>
-            {% for tier in referral_tiers %}
-              <div class="referral-level-row {{ 'is-achieved' if tier.achieved }}">
-                <span>Уровень {{ tier.number }}</span>
-                <span>{{ tier.count }} приглашённых</span>
-                <strong>{{ tier.percent|round(1) }}%</strong>
-              </div>
-            {% endfor %}
+        <div class="referral-mini-stats">
+          <div class="referral-mini-stat">
+            <span>Ваш процент</span>
+            <strong>{{ referral_current_percent|round(1) }}%</strong>
+            <small>с покупок</small>
           </div>
-        {% endif %}
+          <div class="referral-mini-stat">
+            <span>Скидка другу</span>
+            <strong>{{ invitee_discount_percent|round(1) }}%</strong>
+            <small>на первую покупку</small>
+          </div>
+        </div>
       </div>
       <div class="card">
         <div class="card-head"><h3>{{ icon('info', 18) }} Как это работает</h3></div>
