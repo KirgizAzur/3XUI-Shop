@@ -220,6 +220,93 @@ def clear_client_ips(host: dict[str, Any], email: str) -> bool:
     return True
 
 
+def client_hwids(host: dict[str, Any], email: str) -> list[dict[str, Any]] | None:
+    """Возвращает HWID-устройства клиента из современного API 3x-ui."""
+    quoted = requests.utils.quote(email, safe="")
+    for method, path in (
+        ("POST", f"/clients/hwids/{quoted}"),
+        ("GET", f"/clients/hwids/{quoted}"),
+    ):
+        try:
+            resp = _request(host, method, path)
+        except PanelError:
+            continue
+        if resp.status_code != 200:
+            continue
+        try:
+            data = resp.json()
+        except ValueError:
+            continue
+        if not data.get("success"):
+            continue
+        items = data.get("obj") or []
+        if not isinstance(items, list):
+            return []
+        result: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            try:
+                device_id = int(item.get("id"))
+            except (TypeError, ValueError):
+                continue
+            hwid = str(item.get("hwid") or item.get("HWID") or "").strip()
+            label = str(
+                item.get("deviceModel")
+                or item.get("platform")
+                or item.get("os")
+                or item.get("userAgent")
+                or ""
+            ).strip()
+            raw_ts = (
+                item.get("lastSeen")
+                if item.get("lastSeen") is not None
+                else item.get("last_seen") or item.get("timestamp")
+            )
+            last_seen = ""
+            try:
+                timestamp = int(raw_ts) if raw_ts not in (None, "") else 0
+            except (TypeError, ValueError):
+                timestamp = 0
+            if timestamp > 10**12:
+                timestamp //= 1000
+            if timestamp > 0:
+                last_seen = datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat(
+                    timespec="seconds"
+                )
+            result.append(
+                {
+                    "id": device_id,
+                    "hwid": hwid,
+                    "label": label,
+                    "last_seen": last_seen,
+                    "blocked": bool(item.get("blocked")),
+                }
+            )
+        return sorted(
+            result,
+            key=lambda entry: entry.get("last_seen") or "",
+            reverse=True,
+        )
+    return None
+
+
+def clear_client_hwids(host: dict[str, Any], email: str) -> bool:
+    """Отвязывает все HWID-устройства клиента в 3x-ui."""
+    quoted = requests.utils.quote(email, safe="")
+    resp = _request(host, "DELETE", f"/clients/hwids/{quoted}")
+    _check(resp, "Не удалось сбросить HWID-устройства")
+    return True
+
+
+def delete_client_hwid(host: dict[str, Any], email: str, device_id: int) -> bool:
+    """Отвязывает одно HWID-устройство клиента в 3x-ui."""
+    quoted = requests.utils.quote(email, safe="")
+    resp = _request(host, "DELETE", f"/clients/hwids/{quoted}/{int(device_id)}")
+    _check(resp, "Не удалось отвязать устройство")
+    return True
+
+
 def device_count(host: dict[str, Any], email: str) -> int | None:
     """Количество IP, с которых клиент подключался (современный API 3x-ui)."""
     ips = client_ips(host, email)

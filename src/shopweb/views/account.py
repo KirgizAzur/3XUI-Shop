@@ -304,6 +304,24 @@ def subscription(key_id: int):
         )
     guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
     auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+    limit_type = (
+        (auto_renew_plan or {}).get("device_limit_type")
+        if (auto_renew_plan or {}).get("device_limit_type") in {"ip", "hwid"}
+        else None
+    )
+    if limit_type is None and key.get("title") == "Пробный период":
+        trial_type = db.get_setting("trial_device_limit_type")
+        limit_type = trial_type if trial_type in {"ip", "hwid"} else "ip"
+    limit_type = limit_type or "ip"
+    hwids: list[dict] = []
+    if limit_type == "hwid" and host:
+        try:
+            loaded_hwids = xui.client_hwids(host, key["email"])
+        except xui.PanelError:
+            loaded_hwids = None
+        if loaded_hwids is not None:
+            hwids = loaded_hwids
+            devices_used = len(hwids)
     return render_template(
         "account/subscription.html",
         key=key,
@@ -312,17 +330,14 @@ def subscription(key_id: int):
         traffic_used_gb=traffic_used_gb,
         devices_used=devices_used,
         device_ips=device_ips,
+        hwids=hwids,
         traffic_percent=traffic_percent,
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,
         guide_intro=(db.get_setting("connect_intro") or "").strip(),
         auto_renew_plan=auto_renew_plan,
-        device_limit_type=(
-            (auto_renew_plan or {}).get("device_limit_type")
-            if (auto_renew_plan or {}).get("device_limit_type") in {"ip", "hwid"}
-            else "ip"
-        ),
+        device_limit_type=limit_type,
     )
 
 
@@ -371,6 +386,42 @@ def subscription_clear_ips(key_id: int):
         flash(f"Не удалось сбросить IP-адреса: {exc}", "danger")
     else:
         flash("Журнал IP-адресов сброшен", "success")
+    return redirect(url_for("account.subscription", key_id=key_id))
+
+
+@bp.post("/subscriptions/<int:key_id>/hwids/clear")
+@login_required
+def subscription_clear_hwids(key_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    if not host:
+        flash("Сервер подписки не найден", "danger")
+        return redirect(url_for("account.subscription", key_id=key_id))
+    try:
+        xui.clear_client_hwids(host, key["email"])
+    except xui.PanelError as exc:
+        flash(f"Не удалось отвязать HWID-устройства: {exc}", "danger")
+    else:
+        flash("Все HWID-устройства отвязаны", "success")
+    return redirect(url_for("account.subscription", key_id=key_id))
+
+
+@bp.post("/subscriptions/<int:key_id>/hwids/<int:device_id>/delete")
+@login_required
+def subscription_delete_hwid(key_id: int, device_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    if not host:
+        flash("Сервер подписки не найден", "danger")
+        return redirect(url_for("account.subscription", key_id=key_id))
+    try:
+        xui.delete_client_hwid(host, key["email"], device_id)
+    except xui.PanelError as exc:
+        flash(f"Не удалось отвязать устройство: {exc}", "danger")
+    else:
+        flash("Устройство отвязано", "success")
     return redirect(url_for("account.subscription", key_id=key_id))
 
 

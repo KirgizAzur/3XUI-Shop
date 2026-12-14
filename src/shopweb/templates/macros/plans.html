@@ -22,8 +22,15 @@
   </div>
   <div class="plan-limits">
     <span>{{ icon('users', 13) }}
-      {% if plan.device_limit %}До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}{% if plan.device_limit_type == 'hwid' %} по HWID{% endif %}
-      {% else %}Без лимита устройств{% endif %}
+      {% if plan.device_limit %}
+        {% if plan.device_limit_type == 'hwid' %}
+          До {{ plan.device_limit }} {{ 'устройства' if plan.device_limit in [2, 3, 4] else ('устройство' if plan.device_limit == 1 else 'устройств') }}
+        {% else %}
+          До {{ plan.device_limit }} {{ 'IP-адреса' if plan.device_limit in [1, 2, 3, 4] else 'IP-адресов' }}
+        {% endif %}
+      {% else %}
+        {{ 'Без лимита устройств' if plan.device_limit_type == 'hwid' else 'Без лимита IP-адресов' }}
+      {% endif %}
     </span>
     <span>{{ icon('globe', 13) }}
       {% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ трафика{% else %}Без лимита трафика{% endif %}

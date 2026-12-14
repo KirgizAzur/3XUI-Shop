@@ -136,39 +136,59 @@
           <div class="stats-divider"></div>
           <div class="stats-block">
             <div class="stats-row">
-              <span>{% if device_limit_type == 'hwid' %}Лимит устройств (HWID){% else %}Устройства{% endif %}</span>
+              <span>{% if device_limit_type == 'hwid' %}Устройства (HWID){% else %}Устройства (IP){% endif %}</span>
               <strong>
-                {% if device_limit_type == 'hwid' %}
-                  {{ key.device_limit if key.device_limit else 'Без лимита' }}
-                {% elif devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
+                {% if devices_used is not none %}{{ devices_used }}{% if key.device_limit %} / {{ key.device_limit }}{% endif %}{% else %}—{% endif %}
               </strong>
             </div>
             {% if device_limit_type == 'hwid' %}
-              <div class="stats-row">
-                <span>IP-адреса</span>
-                <strong>{{ devices_used if devices_used is not none else '—' }}</strong>
-              </div>
-            {% endif %}
-            {% if device_ips %}
-              <div class="device-list">
-                {% for item in device_ips[:8] %}
-                  <div class="device-row">
-                    <code>{{ item.ip }}</code>
-                    {% if item.last_seen %}<small>{{ item.last_seen|dt }}</small>{% endif %}
-                  </div>
-                {% endfor %}
-              </div>
-              {% if device_ips|length > 8 %}
-                <span class="field-hint">Ещё {{ device_ips|length - 8 }} устройств</span>
+              {% if hwids %}
+                <div class="device-list">
+                  {% for item in hwids %}
+                    <div class="device-row">
+                      <div class="device-row-info">
+                        <strong>{{ item.label or 'Устройство' }}</strong>
+                        <code>{{ item.hwid[:18] }}{% if item.hwid|length > 18 %}…{% endif %}</code>
+                      </div>
+                      <div class="device-row-side">
+                        {% if item.last_seen %}<small>{{ item.last_seen|dt }}</small>{% endif %}
+                        <form method="post" action="{{ url_for('account.subscription_delete_hwid', key_id=key.id, device_id=item.id) }}" data-confirm="Отвязать это устройство?" data-confirm-action="Отвязать">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button class="btn btn-ghost btn-xs" type="submit">Отвязать</button>
+                        </form>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+                <form method="post" action="{{ url_for('account.subscription_clear_hwids', key_id=key.id) }}" class="stats-reset-form" data-confirm="Отвязать все HWID-устройства?" data-confirm-action="Отвязать все">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">Отвязать все устройства</button>
+                </form>
+              {% else %}
+                <span class="field-hint">Устройств пока нет. При подключении они появятся здесь.</span>
               {% endif %}
             {% else %}
-              <span class="field-hint">Подключений пока нет</span>
-            {% endif %}
-            {% if device_ips %}
-              <form method="post" action="{{ url_for('account.subscription_clear_ips', key_id=key.id) }}" class="stats-reset-form" data-confirm="Сбросить журнал IP? Это не отключит устройства навсегда: при следующем подключении IP снова появится." data-confirm-action="Сбросить">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn btn-ghost btn-sm" type="submit">Сбросить IP</button>
-              </form>
+              {% if device_ips %}
+                <div class="device-list">
+                  {% for item in device_ips[:8] %}
+                    <div class="device-row">
+                      <code>{{ item.ip }}</code>
+                      {% if item.last_seen %}<small>{{ item.last_seen|dt }}</small>{% endif %}
+                    </div>
+                  {% endfor %}
+                </div>
+                {% if device_ips|length > 8 %}
+                  <span class="field-hint">Ещё {{ device_ips|length - 8 }} адресов</span>
+                {% endif %}
+              {% else %}
+                <span class="field-hint">Подключений пока нет</span>
+              {% endif %}
+              {% if device_ips %}
+                <form method="post" action="{{ url_for('account.subscription_clear_ips', key_id=key.id) }}" class="stats-reset-form" data-confirm="Сбросить журнал IP? Это не отключит устройства навсегда: при следующем подключении IP снова появится." data-confirm-action="Сбросить">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">Сбросить IP</button>
+                </form>
+              {% endif %}
             {% endif %}
           </div>
         </div>

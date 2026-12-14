@@ -1802,3 +1802,8 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 @media (max-width: 640px) {
   .trial-fields-row { grid-template-columns: 1fr; }
 }
+
+.device-row-info { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.device-row-info strong { font-size: 12px; }
+.device-row-side { display: flex; flex: none; align-items: center; gap: 8px; }
+.device-row-side form { margin: 0; }
