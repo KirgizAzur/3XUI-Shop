@@ -5,10 +5,10 @@ from __future__ import annotations
 import hashlib
 import secrets
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from .. import auth, config, db, email_service, notifications
+from .. import auth, config, db, email_service, email_verification, notifications
 from ..auth import rate_limit
 from ..telegram_auth import TelegramAuthError, verify_telegram_login
 from ..utils import (
@@ -109,6 +109,8 @@ def register():
                 telegram_ready=_telegram_configured(),
             ), 400
 
+        is_first_user = db.count_users() == 0
+        verify_required = not is_first_user and email_service.smtp_configured()
         user, first_admin = db.create_user(
             email=email,
             password_hash=auth.hash_password(password),
@@ -116,6 +118,7 @@ def register():
             referred_by_code=ref_code,
             username=username,
             allow_username_suffix=False,
+            email_verified=0 if verify_required else 1,
         )
         if not user:
             flash("Такой логин или e-mail уже занят", "danger")
@@ -124,6 +127,25 @@ def register():
                 form={"username": username, "email": email},
                 telegram_ready=_telegram_configured(),
             ), 409
+
+        if verify_required:
+            sent = email_verification.send_verification(
+                int(user["id"]), email, "register"
+            )
+            session["verify_email"] = email
+            notifications.notify_new_user(user, first_admin=first_admin)
+            if sent:
+                flash(
+                    "Аккаунт создан. Мы отправили письмо для подтверждения e-mail.",
+                    "success",
+                )
+            else:
+                flash(
+                    "Аккаунт создан, но письмо не удалось отправить. "
+                    "Запросите письмо повторно или обратитесь в поддержку.",
+                    "warning",
+                )
+            return redirect(url_for("auth.verify_email"))
 
         auth.login_user(user)
         notifications.notify_new_user(user, first_admin=first_admin)
@@ -191,6 +213,14 @@ def login():
                 "auth/login.html", next_url=next_url, login=login_value,
                 telegram_ready=_telegram_configured(),
             ), 403
+        if not user.get("email_verified", 1):
+            session["verify_email"] = user["email"]
+            flash(
+                "Подтвердите e-mail. Мы отправили ссылку на вашу почту — "
+                "проверьте письмо или запросите его повторно.",
+                "warning",
+            )
+            return redirect(url_for("auth.verify_email"))
 
         auth.login_user(user, remember=remember)
         db.touch_login(int(user["id"]))
@@ -226,6 +256,12 @@ def telegram_callback():
         if user.get("is_banned"):
             flash("Аккаунт заблокирован. Обратитесь в поддержку.", "danger")
             return redirect(url_for("auth.login"))
+        if not user.get("email_verified", 1):
+            session["verify_email"] = user["email"]
+            flash(
+                "Подтвердите e-mail, чтобы войти в аккаунт.", "warning"
+            )
+            return redirect(url_for("auth.verify_email"))
         db.update_user(
             int(user["id"]),
             telegram_username=tg["username"],
@@ -391,12 +427,129 @@ def reset_password(token: str):
                 password_hash=auth.hash_password(password),
                 password_changed_at=db.utcnow(),
                 has_password=1,
+                email_verified=1,
             )
             db.delete_user_sessions(int(reset["user_id"]))
+            db.delete_email_verifications(int(reset["user_id"]))
             db.consume_password_reset(int(reset["id"]))
             flash("Пароль изменён. Войдите с новым паролем.", "success")
             return redirect(url_for("auth.login"))
     return render_template("auth/reset.html", token=token)
+
+
+@bp.route("/verify-email", methods=["GET", "POST"])
+def verify_email():
+    """Страница ожидания подтверждения e-mail и повторной отправки письма."""
+    smtp_ready = email_service.smtp_configured()
+    pending = normalize_email(session.get("verify_email") or "")
+    if request.method == "POST":
+        email = normalize_email(request.form.get("email") or pending)
+        if not valid_email(email):
+            flash("Укажите корректный e-mail", "danger")
+        elif not smtp_ready:
+            flash(
+                "Отправка писем пока не настроена. Обратитесь к администратору.",
+                "danger",
+            )
+        elif not rate_limit(f"verify-resend:{auth.client_ip()}", 8, 900) or not rate_limit(
+            f"verify-resend-email:{email}", 5, 900
+        ):
+            flash("Слишком много запросов. Попробуйте позже.", "danger")
+        else:
+            user = db.get_user_by_email(email)
+            sent = False
+            if user and not user.get("is_banned") and not user.get("email_verified", 1):
+                sent = email_verification.send_verification(
+                    int(user["id"]), email, "register"
+                )
+            session["verify_email"] = email
+            if user and not user.get("is_banned") and not user.get("email_verified", 1) and not sent:
+                flash(
+                    "Не удалось отправить письмо. Попробуйте ещё раз позже.",
+                    "danger",
+                )
+            else:
+                flash(
+                    "Если аккаунт с таким e-mail существует и ещё не подтверждён, "
+                    "мы отправили письмо со ссылкой.",
+                    "success",
+                )
+            return redirect(url_for("auth.verify_email"))
+        return render_template(
+            "auth/verify_email.html",
+            email=email,
+            smtp_ready=smtp_ready,
+        )
+    return render_template(
+        "auth/verify_email.html",
+        email=pending,
+        smtp_ready=smtp_ready,
+    )
+
+
+@bp.get("/verify-email/<token>")
+def verify_email_token(token: str):
+    token_hash = hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+    record = db.get_email_verification(token_hash)
+    if not record:
+        flash(
+            "Ссылка подтверждения недействительна или истекла. "
+            "Запросите письмо повторно.",
+            "danger",
+        )
+        return redirect(url_for("auth.verify_email"))
+
+    user = db.get_user(int(record["user_id"]))
+    if not user:
+        flash("Аккаунт не найден.", "danger")
+        return redirect(url_for("auth.login"))
+    if user.get("is_banned"):
+        flash("Аккаунт заблокирован. Обратитесь в поддержку.", "danger")
+        return redirect(url_for("auth.login"))
+
+    purpose = str(record.get("purpose") or "register")
+    target = normalize_email(record.get("email") or "")
+    user_id = int(user["id"])
+    if purpose == "change":
+        if not valid_email(target):
+            flash("Некорректный e-mail в ссылке подтверждения.", "danger")
+            return redirect(url_for("auth.login"))
+        existing = db.get_user_by_email(target)
+        if existing and int(existing["id"]) != user_id:
+            db.delete_email_verifications(user_id, "change")
+            flash(
+                "Этот e-mail уже занят другим аккаунтом. Изменение отменено.",
+                "danger",
+            )
+            return redirect(url_for("auth.login"))
+        db.update_user(user_id, email=target, email_verified=1)
+        db.delete_email_verifications(user_id)
+        session.pop("verify_email", None)
+        current = auth.current_user()
+        if current and int(current["id"]) == user_id:
+            flash("E-mail изменён и подтверждён.", "success")
+            return redirect(url_for("account.profile"))
+        flash("E-mail изменён и подтверждён. Войдите с новым адресом.", "success")
+        return redirect(url_for("auth.login"))
+
+    current_email = normalize_email(user.get("email") or "")
+    if target and target != current_email:
+        db.delete_email_verifications(user_id, "register")
+        flash(
+            "E-mail аккаунта уже изменился. Запросите новое письмо подтверждения.",
+            "warning",
+        )
+        session["verify_email"] = current_email
+        return redirect(url_for("auth.verify_email"))
+    db.update_user(user_id, email_verified=1)
+    db.delete_email_verifications(user_id)
+    session.pop("verify_email", None)
+    current = auth.current_user()
+    if current and int(current["id"]) == user_id:
+        flash("E-mail подтверждён.", "success")
+        return redirect(url_for("account.dashboard"))
+    flash("E-mail подтверждён. Теперь можно войти в аккаунт.", "success")
+    return redirect(url_for("auth.login"))
 
 
 @bp.post("/logout")

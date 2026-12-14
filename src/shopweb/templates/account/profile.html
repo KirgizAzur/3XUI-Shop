@@ -29,9 +29,31 @@
           <label class="field">
             <span>E-mail для восстановления</span>
             <input class="input" type="email" name="email" value="{{ user.email }}" required autocomplete="email">
+            <span class="field-hint">{% if user.email_verified %}E-mail подтверждён.{% else %}E-mail пока не подтверждён.{% endif %} При смене адрес изменится только после перехода по ссылке из письма.</span>
           </label>
           <button type="submit" class="btn btn-soft">Сохранить изменения</button>
         </form>
+        {% if pending_email_change %}
+          <div class="callout callout-warning" style="margin-top:14px">
+            {{ icon('mail', 18) }}
+            <div>
+              <strong>Ожидает подтверждения: {{ pending_email_change.email }}</strong>
+              <span>Текущий e-mail остаётся активным. Перейдите по ссылке из письма на новый адрес, чтобы завершить изменение.</span>
+              <div class="telegram-unlink-actions" style="margin-top:10px">
+                <form method="post" action="{{ url_for('account.profile') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="resend_email_change">
+                  <button class="btn btn-soft btn-sm" type="submit">Отправить письмо ещё раз</button>
+                </form>
+                <form method="post" action="{{ url_for('account.profile') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="cancel_email_change">
+                  <button class="btn btn-ghost btn-sm" type="submit">Отменить</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        {% endif %}
       </div>
 
       <div class="card">

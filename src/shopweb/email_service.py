@@ -92,6 +92,59 @@ def send_password_reset(to_email: str, reset_url: str) -> bool:
     return _send_message(message, "Не удалось отправить письмо восстановления пароля")
 
 
+def send_email_verification(
+    to_email: str,
+    verify_url: str,
+    *,
+    purpose: str = "register",
+    ttl_minutes: int = 1440,
+) -> bool:
+    """Отправляет письмо со ссылкой подтверждения e-mail."""
+    if not smtp_configured():
+        return False
+    user = db.get_setting("smtp_user").strip()
+    sender = db.get_setting("smtp_from").strip() or user
+    sender = parseaddr(sender)[1] or sender
+    brand = db.get_setting("brand_name", "3XUI Shop")
+    is_change = purpose == "change"
+    hours = max(1, int(ttl_minutes) // 60)
+    title = "Подтверждение нового e-mail" if is_change else "Подтверждение e-mail"
+    lead = (
+        "Вы изменили e-mail в личном кабинете. Подтвердите новый адрес, "
+        "пока текущий e-mail остаётся активным."
+        if is_change
+        else "Спасибо за регистрацию! Подтвердите e-mail, чтобы завершить создание аккаунта."
+    )
+
+    message = EmailMessage()
+    message["Subject"] = f"{title} — {brand}"
+    message["From"] = formataddr((brand, sender))
+    message["To"] = to_email
+    message.set_content(
+        f"Здравствуйте!\n\n"
+        f"{lead}\n\n"
+        f"Ссылка действует {hours} ч.:\n\n{verify_url}\n\n"
+        "Если вы не совершали это действие, просто проигнорируйте письмо.\n"
+    )
+    message.add_alternative(
+        f"""<!doctype html>
+<html lang="ru"><body style="margin:0;background:#070b14;font-family:Arial,sans-serif;color:#e8eefc">
+  <div style="max-width:560px;margin:0 auto;padding:32px 20px">
+    <div style="background:#0d1424;border:1px solid #1c2942;border-radius:16px;padding:28px">
+      <h1 style="margin:0 0 12px;font-size:22px">{html.escape(brand)}</h1>
+      <p style="color:#a9b6d3;line-height:1.6">{html.escape(lead)}</p>
+      <p style="margin:24px 0">
+        <a href="{html.escape(verify_url, quote=True)}" style="display:inline-block;background:#5b8cff;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Подтвердить e-mail</a>
+      </p>
+      <p style="color:#7d8bab;font-size:12px;line-height:1.6">Ссылка действует {hours} ч. Если вы не совершали это действие, проигнорируйте письмо.</p>
+    </div>
+  </div>
+</body></html>""",
+        subtype="html",
+    )
+    return _send_message(message, "Не удалось отправить письмо подтверждения e-mail")
+
+
 def send_support_reply(
     to_email: str, ticket_subject: str, reply_body: str, ticket_url: str = ""
 ) -> bool:

@@ -67,6 +67,7 @@
       {% endif %}
 
       <p class="auth-switch">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a></p>
+      <p class="auth-note">{{ icon('mail', 14) }} Не пришло письмо подтверждения e-mail? <a href="{{ url_for('auth.verify_email') }}">Отправить повторно</a></p>
       <p class="auth-note">{{ icon('lock', 14) }} Пароль хранится только в виде необратимого хэша.</p>
     </div>
   </div>

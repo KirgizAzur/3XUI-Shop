@@ -222,6 +222,17 @@ def user_balance(user_id: int):
     return redirect(url_for("admin.user_detail", user_id=user_id))
 
 
+@bp.post("/users/<int:user_id>/verify-email")
+def user_verify_email(user_id: int):
+    user = db.get_user(user_id)
+    if not user:
+        abort(404)
+    db.update_user(user_id, email_verified=1)
+    db.delete_email_verifications(user_id, "register")
+    flash("E-mail пользователя подтверждён", "success")
+    return redirect(url_for("admin.user_detail", user_id=user_id))
+
+
 @bp.post("/users/<int:user_id>/ban")
 def user_ban(user_id: int):
     user = db.get_user(user_id)

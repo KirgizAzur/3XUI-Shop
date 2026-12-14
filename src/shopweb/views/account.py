@@ -27,7 +27,18 @@ from flask import (
 )
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
-from .. import auth, config, connect_guide, db, notifications, payments, provisioning, xui
+from .. import (
+    auth,
+    config,
+    connect_guide,
+    db,
+    email_service,
+    email_verification,
+    notifications,
+    payments,
+    provisioning,
+    xui,
+)
 from ..auth import login_required
 from ..utils import (
     build_subscription_url,
@@ -1195,7 +1206,7 @@ def profile():
             if not valid_username(username):
                 flash("Логин: 3–32 символа, латиница, цифры, точка, дефис или _", "danger")
             elif not valid_email(email):
-                flash("Некорректный e-mail для восстановления пароля", "danger")
+                flash("Некорректный e-mail", "danger")
             else:
                 existing_username = db.get_user_by_username(username)
                 existing_email = db.get_user_by_email(email)
@@ -1209,13 +1220,52 @@ def profile():
                             int(user["id"]),
                             name=username,
                             username=username,
-                            email=email,
                         )
                     except Exception:
                         flash("Не удалось сохранить профиль: логин или e-mail занят", "danger")
                     else:
-                        flash("Профиль обновлён", "success")
+                        current_email = normalize_email(user.get("email") or "")
+                        if email == current_email:
+                            flash("Профиль обновлён", "success")
+                        elif not email_service.smtp_configured():
+                            flash(
+                                "Логин сохранён, но e-mail не изменён: отправка писем не настроена.",
+                                "danger",
+                            )
+                        elif email_verification.send_verification(
+                            int(user["id"]), email, "change"
+                        ):
+                            flash(
+                                "На новый e-mail отправлено письмо для подтверждения. "
+                                "Текущий e-mail останется активным до подтверждения.",
+                                "success",
+                            )
+                        else:
+                            flash(
+                                "Логин сохранён, но письмо для подтверждения e-mail не отправлено. "
+                                "Попробуйте ещё раз.",
+                                "warning",
+                            )
                         return redirect(url_for("account.profile"))
+        elif action == "resend_email_change":
+            pending = db.pending_email_change(int(user["id"]))
+            if not pending:
+                flash("Нет ожидающего подтверждения e-mail.", "info")
+            elif not email_service.smtp_configured():
+                flash("Отправка писем не настроена.", "danger")
+            elif not auth.rate_limit(f"email-change-resend:{int(user['id'])}", 5, 900):
+                flash("Слишком часто. Попробуйте позже.", "danger")
+            elif email_verification.send_verification(
+                int(user["id"]), str(pending["email"]), "change"
+            ):
+                flash("Письмо для подтверждения отправлено повторно.", "success")
+            else:
+                flash("Не удалось отправить письмо. Попробуйте позже.", "danger")
+            return redirect(url_for("account.profile"))
+        elif action == "cancel_email_change":
+            db.delete_email_verifications(int(user["id"]), "change")
+            flash("Изменение e-mail отменено.", "info")
+            return redirect(url_for("account.profile"))
         elif action == "password":
             current = request.form.get("current_password") or ""
             new = request.form.get("new_password") or ""
@@ -1357,6 +1407,7 @@ def profile():
         user=user,
         telegram_link=telegram_link,
         telegram_unlink_pending=unlink_pending,
+        pending_email_change=db.pending_email_change(int(user["id"])),
         sessions=_session_rows(int(user["id"])),
     )
 

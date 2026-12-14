@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Подтверждение e-mail{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
+
+{% block content %}
+<section class="error-page">
+  <div class="container error-inner">
+    <span class="empty-icon">{{ icon('mail', 30) }}</span>
+    <h1>Подтвердите e-mail</h1>
+    {% if email %}
+      <p>Мы отправили письмо со ссылкой для подтверждения на <b>{{ email }}</b>. Откройте его и перейдите по ссылке — после этого вы сможете войти в аккаунт.</p>
+    {% else %}
+      <p>Введите e-mail, указанный при регистрации, и мы отправим письмо со ссылкой для подтверждения.</p>
+    {% endif %}
+    {% if smtp_ready %}
+      <div class="card" style="text-align:left;width:100%;max-width:460px">
+        <form method="post" action="{{ url_for('auth.verify_email') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field">
+            <span>E-mail</span>
+            <div class="input-icon">{{ icon('mail', 17) }}<input type="email" name="email" value="{{ email }}" required autocomplete="email" placeholder="you@example.com"></div>
+          </label>
+          <button type="submit" class="btn btn-primary btn-block">{{ icon('send', 16) }} Отправить письмо повторно</button>
+        </form>
+      </div>
+      <p class="field-hint" style="max-width:460px">Письмо может попасть в «Спам». Ссылка действует 24 часа.</p>
+    {% else %}
+      <p>Автоматическая отправка писем пока не настроена. Обратитесь к администратору сайта.</p>
+    {% endif %}
+    <a class="muted-link" href="{{ url_for('auth.login') }}">{{ icon('arrow-left', 14) }} Вернуться ко входу</a>
+  </div>
+</section>
+{% endblock %}

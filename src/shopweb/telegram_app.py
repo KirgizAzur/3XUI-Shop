@@ -64,5 +64,10 @@ def app_auth():
     user = telegram_bot._site_user(tg_user)
     if not user:
         return jsonify(ok=False, error="Аккаунт не найден или регистрация закрыта"), 403
+    if not user.get("email_verified", 1):
+        return jsonify(
+            ok=False,
+            error="Подтвердите e-mail на сайте, затем войдите снова",
+        ), 403
     auth.login_user(user, remember=True)
     return jsonify(ok=True, redirect=url_for("account.dashboard"))

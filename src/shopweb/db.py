@@ -171,6 +171,7 @@ CREATE TABLE IF NOT EXISTS users (
     trial_used_at       TEXT,
     avatar_url          TEXT,
     has_password        INTEGER NOT NULL DEFAULT 1,
+    email_verified      INTEGER NOT NULL DEFAULT 1,
     is_admin            INTEGER NOT NULL DEFAULT 0,
     is_banned           INTEGER NOT NULL DEFAULT 0,
     balance             REAL NOT NULL DEFAULT 0,
@@ -191,6 +192,18 @@ CREATE TABLE IF NOT EXISTS password_resets (
     used_at     TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+
+CREATE TABLE IF NOT EXISTS email_verifications (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email       TEXT NOT NULL,
+    purpose     TEXT NOT NULL DEFAULT 'register',
+    token_hash  TEXT NOT NULL UNIQUE,
+    created_at  TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    used_at     TEXT
+    );
+CREATE INDEX IF NOT EXISTS idx_email_verifications_user ON email_verifications(user_id);
 
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  TEXT PRIMARY KEY,
@@ -439,6 +452,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "users", "trial_used_at", "TEXT")
     _ensure_column(conn, "users", "avatar_url", "TEXT")
     _ensure_column(conn, "users", "has_password", "INTEGER NOT NULL DEFAULT 1")
+    _ensure_column(conn, "users", "email_verified", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "device_limit_type", "TEXT NOT NULL DEFAULT 'ip'")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
@@ -745,6 +759,7 @@ def create_user(
     telegram_username: str = "",
     avatar_url: str = "",
     has_password: int = 1,
+    email_verified: int = 1,
     allow_username_suffix: bool = True,
 ) -> tuple[dict[str, Any] | None, bool]:
     """Создаёт пользователя. Возвращает (user, is_first_admin).
@@ -792,9 +807,9 @@ def create_user(
                 """
                 INSERT INTO users
                     (email, username, password_hash, name, telegram_id,
-                     telegram_username, avatar_url, has_password, is_admin,
-                     referral_code, referred_by, created_at, last_login_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     telegram_username, avatar_url, has_password, email_verified,
+                     is_admin, referral_code, referred_by, created_at, last_login_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     email, login, password_hash,
@@ -803,6 +818,7 @@ def create_user(
                     (telegram_username or "").strip().lstrip("@"),
                     avatar_url or "",
                     1 if has_password else 0,
+                    1 if email_verified else 0,
                     is_admin, code, referrer, now, now,
                 ),
             )
@@ -882,7 +898,7 @@ def update_user(user_id: int, **fields: Any) -> bool:
         "name", "email", "username", "is_admin", "is_banned", "balance",
         "password_hash", "password_changed_at", "telegram_id",
         "telegram_username", "notify_expiry", "avatar_url", "has_password",
-        "trial_used_at",
+        "trial_used_at", "email_verified",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1115,6 +1131,7 @@ def delete_user_account(user_id: int) -> bool:
         conn.execute("DELETE FROM vpn_keys WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM promo_usages WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM password_resets WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM email_verifications WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
         deleted = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         return deleted.rowcount > 0
@@ -1163,6 +1180,73 @@ def consume_password_reset(reset_id: int) -> None:
         conn.execute(
             "UPDATE password_resets SET used_at = ? WHERE id = ?", (utcnow(), reset_id)
         )
+
+
+def create_email_verification(
+    user_id: int,
+    email: str,
+    purpose: str,
+    token_hash: str,
+    ttl_minutes: int = 1440,
+) -> None:
+    purpose = purpose if purpose in {"register", "change"} else "register"
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(minutes=max(10, int(ttl_minutes)))
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM email_verifications WHERE user_id = ? AND purpose = ? AND used_at IS NULL",
+            (int(user_id), purpose),
+        )
+        conn.execute(
+            "INSERT INTO email_verifications "
+            "(user_id, email, purpose, token_hash, created_at, expires_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                int(user_id),
+                email.strip().lower(),
+                purpose,
+                token_hash,
+                now.isoformat(timespec="seconds"),
+                expires.isoformat(timespec="seconds"),
+            ),
+        )
+
+
+def get_email_verification(token_hash: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT v.*, u.email AS current_email, u.username, u.is_banned
+            FROM email_verifications v JOIN users u ON u.id = v.user_id
+            WHERE v.token_hash = ? AND v.used_at IS NULL AND v.expires_at > ?
+            """,
+            (token_hash, utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def pending_email_change(user_id: int) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM email_verifications "
+            "WHERE user_id = ? AND purpose = 'change' AND used_at IS NULL AND expires_at > ? "
+            "ORDER BY id DESC LIMIT 1",
+            (int(user_id), utcnow()),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_email_verifications(user_id: int, purpose: str | None = None) -> None:
+    with connect() as conn:
+        if purpose:
+            conn.execute(
+                "DELETE FROM email_verifications WHERE user_id = ? AND purpose = ?",
+                (int(user_id), purpose),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM email_verifications WHERE user_id = ?", (int(user_id),)
+            )
 
 
 # ---------------------------------------------------------------------------
