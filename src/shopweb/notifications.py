@@ -5,6 +5,8 @@ from __future__ import annotations
 import html
 import logging
 import threading
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -179,6 +181,47 @@ def notify_trial(order: dict) -> None:
     if order.get("public_id"):
         lines.append(f"Заказ: <code>{html.escape(str(order['public_id']))}</code>")
     notify_async("\n".join(lines))
+
+
+def notify_login(user: dict, ip: str, user_agent: str) -> None:
+    """Сообщает пользователю в Telegram о новом входе в аккаунт."""
+    chat_id = str(user.get("telegram_id") or "").strip()
+    if not chat_id:
+        return
+    ua = (user_agent or "").lower()
+    if "telegram" in ua:
+        device = "Telegram"
+    elif "edg/" in ua:
+        device = "Microsoft Edge"
+    elif "chrome" in ua:
+        device = "Chrome"
+    elif "firefox" in ua:
+        device = "Firefox"
+    elif "safari" in ua:
+        device = "Safari"
+    elif "okhttp" in ua or "android" in ua:
+        device = "Мобильное приложение"
+    else:
+        device = "Неизвестное устройство"
+    try:
+        tz = ZoneInfo(db.get_setting("timezone") or "UTC")
+    except Exception:
+        tz = timezone.utc
+    moment = datetime.now(timezone.utc).astimezone(tz).strftime("%d.%m.%Y %H:%M")
+    who = user.get("username") or user.get("email") or "аккаунт"
+    text = (
+        "🔐 <b>Вход в аккаунт</b>\n"
+        f"Аккаунт: <b>{html.escape(str(who))}</b>\n"
+        f"Время: {moment}\n"
+        f"IP: <code>{html.escape(ip or '—')}</code>\n"
+        f"Устройство: {html.escape(device)}\n\n"
+        "Если это были не вы — смените пароль в профиле."
+    )
+    threading.Thread(
+        target=lambda: _post(chat_id, text),
+        name="telegram-login-notify",
+        daemon=True,
+    ).start()
 
 
 def notify_key_expiry(key: dict) -> bool:

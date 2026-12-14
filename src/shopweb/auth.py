@@ -13,7 +13,7 @@ from functools import wraps
 from flask import g, redirect, request, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import config, db
+from . import config, db, notifications
 from .utils import safe_next
 
 
@@ -58,6 +58,7 @@ def login_user(user: dict, remember: bool = True) -> None:
     # Значение cookie устанавливается в after_request; здесь используем g.
     g.new_session_token = token
     g.current_user = user
+    notifications.notify_login(user, ip, user_agent)
 
 
 def set_session_cookie(response):

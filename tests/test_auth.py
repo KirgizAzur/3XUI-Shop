@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from conftest import login, register
 
-from shopweb import db
+from shopweb import db, notifications
 
 
 def test_first_user_is_admin_second_is_not(app, client):
@@ -39,6 +39,23 @@ def test_duplicate_email_rejected(app, client):
     client.post("/logout")
     r = register(client, "dup@test.local")
     assert r.status_code == 409
+
+
+def test_login_sends_telegram_notification(app, client, monkeypatch):
+    register(client, "login-notify@test.local")
+    user = db.get_user_by_email("login-notify@test.local")
+    assert user is not None
+    db.update_user(int(user["id"]), telegram_id=123456)
+    client.post("/logout")
+    captured: list[tuple] = []
+    monkeypatch.setattr(
+        notifications,
+        "notify_login",
+        lambda user, ip, ua: captured.append((user, ip, ua)),
+    )
+    assert login(client, "login-notify@test.local").status_code == 200
+    assert captured
+    assert captured[0][0]["id"] == user["id"]
 
 
 def test_password_change_and_login(app, client):
