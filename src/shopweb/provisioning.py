@@ -615,6 +615,48 @@ def auto_renew_keys(now: datetime | None = None) -> dict[str, int]:
     return {"renewed": renewed, "skipped": skipped, "failed": failed}
 
 
+def sync_plan_device_limit_type(plan_id: int, limit_type: str) -> dict[str, Any]:
+    """Применяет тип лимита тарифа к существующим подпискам в 3x-ui.
+
+    Ключи с явно заданным device_limit_type считаются ручным исключением и не трогаются.
+    """
+    if limit_type not in {"ip", "hwid"}:
+        return {"total": 0, "updated": 0, "errors": []}
+    plan = db.get_plan(int(plan_id))
+    if not plan:
+        return {"total": 0, "updated": 0, "errors": ["Тариф не найден"]}
+    keys = db.keys_for_plan(int(plan_id))
+    updated = 0
+    errors: list[str] = []
+    hosts: dict[int, dict | None] = {}
+    for key in keys:
+        if key.get("pending_activation"):
+            continue
+        if key.get("device_limit_type") in {"ip", "hwid"}:
+            continue
+        host_id = int(key["host_id"])
+        if host_id not in hosts:
+            hosts[host_id] = db.get_host(host_id)
+        host = hosts[host_id]
+        if not host:
+            errors.append(f"Ключ #{key['id']}: сервер не найден")
+            continue
+        try:
+            xui.upsert_client(
+                host,
+                email=key["email"],
+                client_uuid=key.get("client_uuid") or "",
+                sub_token=key.get("sub_token") or "",
+                device_limit=int(key.get("device_limit") or 0),
+                device_limit_type=limit_type,
+                traffic_limit_gb=None,
+            )
+            updated += 1
+        except xui.PanelError as exc:
+            errors.append(f"Ключ #{key['id']}: {exc}")
+    return {"total": len(keys), "updated": updated, "errors": errors}
+
+
 def recover_stuck_provisioning_orders(now: datetime | None = None) -> dict[str, int]:
     """Повторно запускает заказы, зависшие в статусе provisioning."""
     current = now or _now()

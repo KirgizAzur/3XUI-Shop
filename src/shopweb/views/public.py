@@ -68,7 +68,10 @@ def connect():
     return render_template(
         "connect.html",
         intro=(settings.get("connect_intro") or "").strip(),
-        devices=connect_guide.public_devices(settings.get("connect_devices") or ""),
+        devices=connect_guide.public_devices(
+            settings.get("connect_devices") or "",
+            settings.get("connect_apps") or "",
+        ),
     )
 
 

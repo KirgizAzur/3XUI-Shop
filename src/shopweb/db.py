@@ -1676,6 +1676,16 @@ def get_key_by_email(email: str) -> dict[str, Any] | None:
         return _one(conn.execute("SELECT * FROM vpn_keys WHERE email = ?", (email,)))
 
 
+def keys_for_plan(plan_id: int) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                "SELECT * FROM vpn_keys WHERE plan_id = ? ORDER BY id",
+                (int(plan_id),),
+            )
+        )
+
+
 def user_keys(user_id: int) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = _rows(

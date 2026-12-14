@@ -39,6 +39,16 @@
               <input class="input mono" readonly value="{{ link }}" data-copy-value>
               <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
             </div>
+            {% if app_buttons %}
+              <div class="subscription-app-buttons">
+                <span class="subscription-app-buttons-label">Открыть в приложении:</span>
+                <div class="subscription-app-buttons-row">
+                  {% for app in app_buttons %}
+                    <a class="btn btn-soft btn-sm subscription-app-button" href="{{ app.deep_link }}" rel="noopener">{{ icon('external', 14) }} {{ app.name }}</a>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
             <p class="field-hint">Вставьте ссылку в приложение или отсканируйте QR-код. Обновление серверов происходит автоматически.</p>
           {% else %}
             <div class="callout callout-warning">

@@ -243,6 +243,30 @@
         <textarea class="input textarea" name="connect_intro" rows="4" maxlength="5000" placeholder="Например: после оплаты скопируйте ссылку из личного кабинета.">{{ settings.get('connect_intro') or '' }}</textarea>
         <span class="field-hint">Показывается над приложениями. Если у каждого приложения есть своя инструкция, это поле можно оставить пустым.</span>
       </label>
+      <div class="connect-global-apps">
+        <div class="panel-head"><h3>{{ icon('grid', 18) }} Приложения под ссылкой</h3></div>
+        <p class="field-hint">До 4 приложений — они одинаковые для всех устройств и показываются кнопками под ссылкой подписки. Нажатие открывает приложение и передаёт ему ссылку подписки.</p>
+        <div class="connect-app-editor-list">
+          {% for app in connect_apps %}
+            {% set app_index = loop.index %}
+            <div class="connect-app-editor">
+              <span class="connect-app-editor-num">{{ app_index }}</span>
+              <label class="field">
+                <span>Приложение</span>
+                <input class="input" type="text" name="connect_app_{{ app_index }}_name" value="{{ app.name }}" maxlength="80" placeholder="Happ">
+              </label>
+              <label class="field">
+                <span>Deep link</span>
+                <input class="input" type="text" name="connect_app_{{ app_index }}_deeplink" value="{{ app.deeplink }}" maxlength="500" placeholder="happ://add/{url}">
+              </label>
+              <label class="field connect-app-editor-instruction">
+                <span>Подсказка</span>
+                <span class="field-hint">Плейсхолдеры: <code>{url}</code> — ссылка подписки, <code>{url_encoded}</code> — URL-кодированная, <code>{name}</code> / <code>{name_encoded}</code> — название приложения. Для Happ, Incy и Karing можно оставить пустым — подставится стандартная схема.</span>
+              </label>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
       <div class="connect-editor">
         {% for device in connect_devices %}
           {% set device_index = loop.index %}
@@ -262,7 +286,7 @@
                     <span class="connect-app-editor-num">{{ loop.index }}</span>
                     <label class="field">
                       <span>Приложение</span>
-                      <input class="input" type="text" name="connect_device_{{ device_index }}_app_{{ loop.index }}_name" value="{{ app.name }}" maxlength="80" placeholder="Название приложения">
+                      <span class="connect-app-name">{{ app.name or 'Приложение ' ~ loop.index }}</span>
                     </label>
                     <label class="field">
                       <span>Ссылка на скачивание</span>

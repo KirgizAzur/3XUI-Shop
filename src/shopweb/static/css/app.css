@@ -1840,3 +1840,19 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 }
 
 .attention-icon.success { background: rgba(52, 211, 153, .12); color: var(--success); }
+
+.subscription-app-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.subscription-app-buttons-label { font-size: 12px; color: var(--muted); }
+.subscription-app-buttons-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subscription-app-button { min-width: 92px; justify-content: center; }
+.connect-global-apps { margin-bottom: 16px; }
+.connect-global-apps .connect-app-editor { grid-template-columns: 24px minmax(0, .75fr) minmax(0, 1.25fr); }
+.connect-global-apps .connect-app-editor-instruction { grid-column: 2 / -1; }
+.connect-app-name { display: block; padding-bottom: 9px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+@media (max-width: 720px) {
+  .connect-global-apps .connect-app-editor { grid-template-columns: 24px minmax(0, 1fr); }
+  .connect-global-apps .connect-app-editor label:nth-of-type(2) { grid-column: 2; }
+  .connect-global-apps .connect-app-editor-instruction { grid-column: 2; }
+  .subscription-app-buttons-row { width: 100%; }
+  .subscription-app-button { flex: 1 1 calc(50% - 8px); }
+}

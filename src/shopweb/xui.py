@@ -361,7 +361,7 @@ def _client_payload(
     email: str,
     client_uuid: str,
     sub_token: str,
-    expiry_ms: int,
+    expiry_ms: int | None,
     flow: str,
     existing: dict[str, Any] | None = None,
     device_limit: int | None = None,
@@ -386,7 +386,7 @@ def _client_payload(
         "uuid": client_uuid,
         "subId": sub_token,
         "totalGB": total_gb,
-        "expiryTime": int(expiry_ms),
+        "expiryTime": int(expiry_ms) if expiry_ms is not None else int(existing.get("expiryTime") or 0),
         "tgId": int(existing.get("tgId") or 0),
         "limitIp": max(0, limit_ip),
         "limitHwid": max(0, limit_hwid),
@@ -430,16 +430,21 @@ def upsert_client(
     host: dict[str, Any],
     *,
     email: str,
-    expiry_ms: int,
+    expiry_ms: int | None = None,
     client_uuid: str = "",
     sub_token: str = "",
     device_limit: int | None = None,
     device_limit_type: str = "ip",
     traffic_limit_gb: int | None = None,
 ) -> dict[str, Any]:
-    """Создаёт или обновляет клиента во всех inbound'ах хоста."""
+    """Создаёт или обновляет клиента во всех inbound'ах хоста.
+
+    expiry_ms=None сохраняет текущий срок клиента (нужно для точечного обновления лимитов).
+    """
     ids = _inbound_ids(host)
     existing = get_client(host, email)
+    if expiry_ms is None and existing is None:
+        raise PanelError("Клиент не найден в панели 3x-ui")
     client_uuid = client_uuid or (existing or {}).get("uuid") or str(uuid.uuid4())
     sub_token = (
         sub_token
@@ -484,7 +489,7 @@ def upsert_client(
     return {
         "uuid": client_uuid,
         "sub_token": sub_token,
-        "expiry_ms": int(expiry_ms),
+        "expiry_ms": int(expiry_ms) if expiry_ms is not None else int((existing or {}).get("expiryTime") or 0),
         "created": created,
         "email": email,
         "flow": payload.get("flow") or "",

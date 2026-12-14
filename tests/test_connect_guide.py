@@ -67,12 +67,13 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert "Скачать" in public
 
     admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
-    assert 'name="connect_device_1_app_1_name"' in admin_html
+    assert 'name="connect_app_1_name"' in admin_html
+    assert 'name="connect_app_1_deeplink"' in admin_html
     assert 'name="connect_device_1_app_1_instruction"' in admin_html
     assert 'name="connect_device_2_app_1_url"' in admin_html
     assert 'name="connect_device_6_name"' in admin_html
     assert 'value="Linux"' in admin_html
-    assert 'value="Happ Desktop"' in admin_html
+    assert 'value="Happ"' in admin_html
 
 
 def test_invalid_connect_url_is_not_saved(app, client):
@@ -93,6 +94,77 @@ def test_invalid_connect_url_is_not_saved(app, client):
     public = client.get("/connect").get_data(as_text=True)
     assert "javascript:" not in public
     assert "Bad link" in public
+
+
+def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_with_plan):
+    host_id, plan_id = host_with_plan
+    register(client, "subbuttons@test.local")
+    user = db.get_user_by_email("subbuttons@test.local")
+    assert user is not None
+    db.set_setting(
+        "connect_apps",
+        connect_guide.dump_apps(
+            [
+                {"name": "Happ", "deeplink": "happ://add/{url}"},
+                {"name": "Incy", "deeplink": "incy://import/{url}"},
+                {
+                    "name": "Karing",
+                    "deeplink": "karing://install-config?url={url_encoded}&name={name_encoded}",
+                },
+                {"name": "", "deeplink": ""},
+            ]
+        ),
+    )
+    expiry = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(timespec="seconds")
+    key_id = db.create_key(
+        user_id=int(user["id"]),
+        host_id=host_id,
+        client_uuid="buttons-uuid",
+        sub_token="buttons-token",
+        email="subbuttons@test.local",
+        expiry_at=expiry,
+        plan_id=plan_id,
+    )
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert 'href="happ://add/https://sub.test/sub/buttons-token"' in page
+    assert 'href="incy://import/https://sub.test/sub/buttons-token"' in page
+    assert "karing://install-config?url=https%3A%2F%2Fsub.test%2Fsub%2Fbuttons-token" in page
+    assert "> Happ</a>" in page or "Happ</a>" in page
+    assert page.count('class="btn btn-soft btn-sm subscription-app-button"') == 3
+
+
+def test_admin_can_save_global_apps(app, client):
+    _make_admin(client, "globalapps@test.local")
+    response = client.post(
+        "/admin/settings?tab=content",
+        data={
+            "tab": "content",
+            "connect_intro": "Инструкция",
+            "connect_app_1_name": "Happ",
+            "connect_app_1_deeplink": "happ://add/{url}",
+            "connect_app_2_name": "Incy",
+            "connect_app_2_deeplink": "incy://import/{url}",
+            "connect_device_1_name": "Android",
+            "connect_device_1_app_1_url": "https://example.com/happ",
+            "connect_device_1_app_1_instruction": "Откройте Happ.",
+            "connect_device_2_name": "Windows",
+            "connect_device_2_app_1_url": "https://example.com/happ-win",
+            "connect_device_2_app_1_instruction": "Откройте Happ для Windows.",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    apps = connect_guide.load_apps(db.get_setting("connect_apps"))
+    assert [app["name"] for app in apps[:2]] == ["Happ", "Incy"]
+    devices = connect_guide.load_devices(
+        db.get_setting("connect_devices"), apps=apps
+    )
+    assert devices[0]["apps"][0]["name"] == "Happ"
+    assert devices[1]["apps"][0]["name"] == "Happ"
+    assert devices[1]["apps"][0]["url"] == "https://example.com/happ-win"
+    page = client.get("/connect").get_data(as_text=True)
+    assert "Incy" in page
+    assert "example.com/happ-win" in page
 
 
 def test_subscription_page_uses_configured_connect_guide(app, client, host_with_plan):

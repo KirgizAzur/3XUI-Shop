@@ -683,6 +683,11 @@ def plan_update(plan_id: int):
         old_price = request.form.get("old_price", type=float)
         if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
             old_price = None
+        new_limit_type = (
+            request.form.get("device_limit_type")
+            if request.form.get("device_limit_type") in {"ip", "hwid"}
+            else "ip"
+        )
         db.update_plan(
             plan_id,
             host_id=request.form.get("host_id", type=int) or plan["host_id"],
@@ -696,11 +701,7 @@ def plan_update(plan_id: int):
             is_active=1 if request.form.get("is_active") else 0,
             sort_order=request.form.get("sort_order", type=int) or 0,
             device_limit=max(0, min(1000, request.form.get("device_limit", type=int) or 0)),
-            device_limit_type=(
-                request.form.get("device_limit_type")
-                if request.form.get("device_limit_type") in {"ip", "hwid"}
-                else "ip"
-            ),
+            device_limit_type=new_limit_type,
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
@@ -713,6 +714,19 @@ def plan_update(plan_id: int):
             is_featured=1 if request.form.get("is_featured") else 0,
         )
         flash("Тариф обновлён", "success")
+        if new_limit_type != (
+            plan.get("device_limit_type")
+            if plan.get("device_limit_type") in {"ip", "hwid"}
+            else "ip"
+        ):
+            sync = provisioning.sync_plan_device_limit_type(plan_id, new_limit_type)
+            if sync["updated"]:
+                flash(
+                    f"Тип лимита применён к существующим подпискам: {sync['updated']}",
+                    "success",
+                )
+            for error in sync["errors"]:
+                flash(f"Не удалось обновить подписку: {error}", "warning")
     return redirect(url_for("admin.plans"))
 
 
@@ -1194,9 +1208,11 @@ def settings():
             if values.get("backup_telegram_enabled") == "1" and db.get_setting("backup_telegram_enabled") != "1":
                 values["backup_last_sent_at"] = db.utcnow()
         if tab == "content":
-            devices, warnings = connect_guide.devices_from_form(request.form)
+            apps, app_warnings = connect_guide.apps_from_form(request.form)
+            devices, warnings = connect_guide.devices_from_form(request.form, apps=apps)
+            values["connect_apps"] = connect_guide.dump_apps(apps)
             values["connect_devices"] = connect_guide.dump_devices(devices)
-            for warning in warnings:
+            for warning in app_warnings + warnings:
                 flash(warning, "warning")
         db.set_settings(values)
         if tab == "telegram":
@@ -1216,14 +1232,21 @@ def settings():
         ]
     else:
         admin_users = []
+    connect_apps = connect_guide.load_apps(
+        db.get_setting("connect_apps"),
+        db.get_setting("connect_devices"),
+        pad=True,
+    )
+    connect_devices = connect_guide.load_devices(
+        db.get_setting("connect_devices"), apps=connect_apps, pad_apps=True
+    )
     return render_template(
         "admin/settings.html", tab=tab, nav=_admin_nav(), active="admin.settings",
         payment_methods=payments.available_methods(db.get_settings(), {"balance": 100}),
         admin_users=admin_users,
         trial_hosts=db.list_hosts(active_only=False) if tab == "trial" else [],
-        connect_devices=connect_guide.load_devices(
-            db.get_setting("connect_devices"), pad_apps=True
-        ),
+        connect_apps=connect_apps,
+        connect_devices=connect_devices,
     )
 
 

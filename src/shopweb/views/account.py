@@ -386,7 +386,21 @@ def subscription(key_id: int):
             100,
             max(0, round(traffic_used_gb / float(key["traffic_limit_gb"]) * 100)),
         )
-    guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
+    guide_devices = connect_guide.public_devices(
+        db.get_setting("connect_devices") or "",
+        db.get_setting("connect_apps") or "",
+    )
+    app_buttons: list[dict[str, str]] = []
+    if link:
+        for app in connect_guide.public_apps(
+            db.get_setting("connect_apps") or "",
+            db.get_setting("connect_devices") or "",
+        ):
+            deep_link = connect_guide.build_deeplink(
+                app["deeplink"], link, app["name"]
+            )
+            if deep_link:
+                app_buttons.append({"name": app["name"], "deep_link": deep_link})
     auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     limit_type = key.get("device_limit_type")
     if limit_type not in {"ip", "hwid"}:
@@ -422,6 +436,7 @@ def subscription(key_id: int):
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,
         guide_intro=(db.get_setting("connect_intro") or "").strip(),
+        app_buttons=app_buttons,
         auto_renew_plan=auto_renew_plan,
         device_limit_type=limit_type,
     )
