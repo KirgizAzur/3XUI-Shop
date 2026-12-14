@@ -92,6 +92,9 @@ def _admin_nav() -> list[dict]:
 
 
 def _limit_type_for_key(key: dict) -> str:
+    direct = key.get("device_limit_type")
+    if direct in {"ip", "hwid"}:
+        return direct
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     limit_type = (plan or {}).get("device_limit_type")
     return limit_type if limit_type in {"ip", "hwid"} else "ip"
@@ -758,11 +761,51 @@ def keys():
     q = (request.args.get("q") or "").strip()
     page = request.args.get("page", 1, type=int)
     items, total = db.all_keys(q, page)
+    for item in items:
+        item["device_limit_type"] = _limit_type_for_key(item)
     pages = max(1, (total + 29) // 30)
     return render_template(
         "admin/keys.html", keys=items, total=total, page=page, pages=pages, q=q,
         nav=_admin_nav(), active="admin.keys",
     )
+
+
+@bp.post("/keys/<int:key_id>/limit-type")
+def key_limit_type(key_id: int):
+    key = db.get_key(key_id)
+    if not key:
+        abort(404)
+    limit_type = (request.form.get("device_limit_type") or "").strip()
+    if limit_type not in {"ip", "hwid"}:
+        flash("Неверный тип лимита", "danger")
+        return redirect(url_for("admin.keys"))
+    db.update_key(key_id, device_limit_type=limit_type)
+    host = db.get_host(int(key["host_id"]))
+    if not host:
+        flash("Тип лимита сохранён в базе, но сервер подписки не найден", "warning")
+        return redirect(url_for("admin.keys"))
+    try:
+        xui.upsert_client(
+            host,
+            email=key["email"],
+            expiry_ms=xui.ms_from_iso(
+                str(key["expiry_at"]),
+                unlimited=db.is_unlimited_expiry(key.get("expiry_at")),
+            ),
+            client_uuid=key.get("client_uuid") or "",
+            sub_token=key.get("sub_token") or "",
+            device_limit=int(key.get("device_limit") or 0),
+            device_limit_type=limit_type,
+            traffic_limit_gb=int(key.get("traffic_limit_gb") or 0),
+        )
+    except xui.PanelError as exc:
+        flash(f"Тип лимита сохранён в базе, но панель вернула ошибку: {exc}", "warning")
+    else:
+        flash(
+            f"Лимит подписки переключён на {'HWID' if limit_type == 'hwid' else 'IP'}",
+            "success",
+        )
+    return redirect(url_for("admin.keys"))
 
 
 @bp.post("/keys/<int:key_id>/expiry")

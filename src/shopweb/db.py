@@ -257,6 +257,7 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     comment     TEXT,
     title       TEXT,
     device_limit INTEGER NOT NULL DEFAULT 0,
+    device_limit_type TEXT,
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     auto_renew INTEGER NOT NULL DEFAULT 0,
     auto_renew_attempted_at TEXT,
@@ -433,6 +434,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "title", "TEXT")
+    _ensure_column(conn, "vpn_keys", "device_limit_type", "TEXT")
     _ensure_column(conn, "vpn_keys", "auto_renew", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "notified_expiry_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "auto_renew_attempted_at", "TEXT")
@@ -1349,6 +1351,7 @@ def create_key(
     expiry_at: str,
     comment: str = "",
     device_limit: int = 0,
+    device_limit_type: str | None = None,
     traffic_limit_gb: int = 0,
     pending_activation: int = 0,
     pending_months: int = 0,
@@ -1362,13 +1365,15 @@ def create_key(
             """
             INSERT INTO vpn_keys (user_id, host_id, plan_id, client_uuid, sub_token,
                                   email, expiry_at, created_at, updated_at, comment,
-                                  device_limit, traffic_limit_gb, pending_activation,
-                                  pending_months, pending_duration_value,
-                                  pending_duration_unit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  device_limit, device_limit_type, traffic_limit_gb,
+                                  pending_activation, pending_months,
+                                  pending_duration_value, pending_duration_unit)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (user_id, host_id, plan_id, client_uuid, sub_token, email, expiry_at, now, now,
-             comment, max(0, int(device_limit)), max(0, int(traffic_limit_gb)),
+             comment, max(0, int(device_limit)),
+             device_limit_type if device_limit_type in {"ip", "hwid"} else None,
+             max(0, int(traffic_limit_gb)),
              1 if pending_activation else 0, max(0, int(pending_months)),
              max(0, int(pending_duration_value)), pending_duration_unit),
         )
@@ -1381,7 +1386,7 @@ def update_key(key_id: int, **fields: Any) -> bool:
         "plan_id", "title", "device_limit", "traffic_limit_gb", "pending_activation",
         "pending_months", "pending_duration_value", "pending_duration_unit",
         "started_at", "auto_renew", "auto_renew_attempted_at",
-        "notified_expiry_at",
+        "notified_expiry_at", "device_limit_type",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:

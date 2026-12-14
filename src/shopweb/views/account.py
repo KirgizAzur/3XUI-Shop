@@ -304,11 +304,13 @@ def subscription(key_id: int):
         )
     guide_devices = connect_guide.public_devices(db.get_setting("connect_devices"))
     auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
-    limit_type = (
-        (auto_renew_plan or {}).get("device_limit_type")
-        if (auto_renew_plan or {}).get("device_limit_type") in {"ip", "hwid"}
-        else None
-    )
+    limit_type = key.get("device_limit_type")
+    if limit_type not in {"ip", "hwid"}:
+        limit_type = (
+            (auto_renew_plan or {}).get("device_limit_type")
+            if (auto_renew_plan or {}).get("device_limit_type") in {"ip", "hwid"}
+            else None
+        )
     if limit_type is None and key.get("title") == "Пробный период":
         trial_type = db.get_setting("trial_device_limit_type")
         limit_type = trial_type if trial_type in {"ip", "hwid"} else "ip"

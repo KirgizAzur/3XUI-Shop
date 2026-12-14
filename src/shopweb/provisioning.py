@@ -211,6 +211,9 @@ def provision_purchase(order: dict) -> dict:
         email = existing_key["email"]
         client_uuid = existing_key.get("client_uuid") or ""
         sub_token = existing_key.get("sub_token") or ""
+        existing_limit_type = existing_key.get("device_limit_type")
+        if existing_limit_type in {"ip", "hwid"}:
+            device_limit_type = existing_limit_type
     else:
         email = _unique_email(user, host.get("name") or "shop")
         client_uuid = ""
@@ -294,6 +297,9 @@ def provision_purchase(order: dict) -> dict:
             expiry_at=expiry_iso,
             comment=f"Заказ {order['public_id']}",
             device_limit=device_limit,
+            device_limit_type=(
+                device_limit_type if order.get("payment_method") == "trial" else None
+            ),
             traffic_limit_gb=traffic_limit_gb,
             pending_activation=pending_activation,
             pending_months=pending_months,
@@ -702,7 +708,11 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
     if duration_value <= 0:
         return False
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
-    device_limit, traffic_limit_gb, _, device_limit_type = _plan_limits(plan)
+    device_limit, traffic_limit_gb, _, plan_limit_type = _plan_limits(plan)
+    key_limit_type = key.get("device_limit_type")
+    device_limit_type = (
+        key_limit_type if key_limit_type in {"ip", "hwid"} else plan_limit_type
+    )
     now = _now()
     new_expiry = add_duration(now, duration_value, duration_unit)
     try:
