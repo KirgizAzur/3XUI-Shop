@@ -1823,3 +1823,11 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .referral-mini-stat strong { font-size: 16px; }
 .referral-mini-stat small { font-size: 10px; color: var(--muted); }
 @media (max-width: 640px) { .referral-mini-stats { grid-template-columns: 1fr; } }
+
+.referral-levels { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+.referral-levels-title { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+.referral-level-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, .02); font-size: 11.5px; }
+.referral-level-row span:nth-child(2) { color: var(--muted); }
+.referral-level-row strong { font-size: 12.5px; color: var(--accent-2); }
+.referral-level-row.is-achieved { border-color: rgba(var(--accent-rgb), .35); background: rgba(var(--accent-rgb), .07); }
+.referral-level-row.is-achieved strong { color: var(--text); }
