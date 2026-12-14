@@ -2245,6 +2245,34 @@ def delete_promo(promo_id: int) -> None:
         conn.execute("DELETE FROM promo_codes WHERE id = ?", (promo_id,))
 
 
+def pending_promo_orders(promo_code: str, user_id: int | None = None) -> int:
+    """Количество ещё не завершённых заказов с этим промокодом."""
+    code = (promo_code or "").strip().lower()
+    if not code:
+        return 0
+    sql = (
+        "SELECT COUNT(*) FROM orders WHERE lower(promo_code) = ? "
+        "AND status IN ('created', 'awaiting_payment', 'awaiting_confirmation', 'paid', 'provisioning')"
+    )
+    params: list[Any] = [code]
+    if user_id is not None:
+        sql += " AND user_id = ?"
+        params.append(int(user_id))
+    with connect() as conn:
+        return int(conn.execute(sql, params).fetchone()[0])
+
+
+def has_open_purchase_order(user_id: int) -> bool:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM orders WHERE user_id = ? AND kind = 'purchase' "
+            "AND status IN ('created', 'awaiting_payment', 'awaiting_confirmation', 'paid', 'provisioning') "
+            "LIMIT 1",
+            (int(user_id),),
+        ).fetchone()
+    return row is not None
+
+
 def check_promo(code: str, user_id: int, amount: float) -> tuple[dict[str, Any] | None, float, str]:
     """Возвращает (promo, discount, error)."""
     code = (code or "").strip()
@@ -2257,7 +2285,11 @@ def check_promo(code: str, user_id: int, amount: float) -> tuple[dict[str, Any] 
         return None, 0.0, "Промокод больше не действует"
     if promo.get("valid_until") and str(promo["valid_until"]) < utcnow():
         return None, 0.0, "Срок действия промокода истёк"
-    if promo.get("max_uses") is not None and int(promo["used_count"]) >= int(promo["max_uses"]):
+    pending_total = pending_promo_orders(code)
+    if (
+        promo.get("max_uses") is not None
+        and int(promo["used_count"]) + pending_total >= int(promo["max_uses"])
+    ):
         return None, 0.0, "Лимит использований промокода исчерпан"
     with connect() as conn:
         used = int(
@@ -2266,6 +2298,7 @@ def check_promo(code: str, user_id: int, amount: float) -> tuple[dict[str, Any] 
                 (promo["id"], user_id),
             ).fetchone()[0]
         )
+    used += pending_promo_orders(code, user_id)
     if used >= int(promo.get("per_user") or 1):
         return None, 0.0, "Вы уже использовали этот промокод"
     if promo["kind"] == "percent":

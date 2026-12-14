@@ -21,6 +21,7 @@ from flask import (
     render_template,
     request,
     send_file,
+    session,
     url_for,
 )
 
@@ -101,7 +102,9 @@ def _invitee_discount(user: dict, amount: float) -> tuple[float, float]:
     referrer_id = user.get("referred_by")
     if not referrer_id:
         return 0.0, 0.0
-    if db.has_completed_purchase(int(user["id"])):
+    if db.has_completed_purchase(int(user["id"])) or db.has_open_purchase_order(
+        int(user["id"])
+    ):
         return 0.0, 0.0
     try:
         percent = max(
@@ -171,13 +174,31 @@ def _create_order_with_payment(
     if not order:
         return None, "Не удалось создать заказ"
 
+    if total <= 0:
+        db.mark_order_paid(
+            int(order["id"]),
+            payment_id=f"free:{order['public_id']}",
+            method="free",
+        )
+        result = provisioning.fulfill_order(int(order["id"]), method="free")
+        if not result.get("ok"):
+            db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи")
+            return db.get_order(int(order["id"])), result.get("error") or "Ошибка выдачи подписки"
+        return db.get_order(int(order["id"])), None
+
     if method == "balance":
         new_balance = db.adjust_balance(int(user["id"]), -total)
         if new_balance is None:
             db.cancel_order(int(order["id"]))
             return None, "На балансе недостаточно средств"
         db.mark_order_paid(int(order["id"]), payment_id=f"balance:{order['public_id']}", method="balance")
-        result = provisioning.fulfill_order(int(order["id"]), method="balance")
+        try:
+            result = provisioning.fulfill_order(int(order["id"]), method="balance")
+        except Exception as exc:  # noqa: BLE001 - возвращаем баланс при сбое выдачи
+            logger.exception("Ошибка выдачи заказа %s", order["public_id"])
+            db.adjust_balance(int(user["id"]), total)
+            db.fail_order(int(order["id"]), str(exc))
+            return db.get_order(int(order["id"])), "Ошибка выдачи подписки"
         if not result.get("ok"):
             db.adjust_balance(int(user["id"]), total)
             db.fail_order(int(order["id"]), result.get("error") or "Ошибка выдачи")
@@ -507,7 +528,6 @@ def subscription_renew(key_id: int):
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     if (
         not plan
-        or not plan.get("is_active")
         or int(plan["host_id"]) != int(key["host_id"])
         or not plan.get("host_active")
     ):
@@ -541,12 +561,20 @@ def subscription_qr(key_id: int):
 def checkout(plan_id: int):
     user = auth.current_user()
     plan = db.get_plan(plan_id)
-    if not plan or not plan.get("is_active") or not plan.get("host_active"):
-        abort(404)
     key = None
     key_id = request.args.get("key_id", type=int)
     if key_id:
         key = _owned_key(key_id, user)
+    renewal_of_plan = bool(
+        key and key.get("plan_id") and int(key["plan_id"]) == int(plan_id)
+    )
+    if (
+        not plan
+        or not plan.get("host_active")
+        or (not plan.get("is_active") and not renewal_of_plan)
+    ):
+        abort(404)
+    if key_id:
         if int(key["user_id"]) != int(user["id"]):
             flash("Продление чужой подписки доступно только через админ-панель", "danger")
             return redirect(url_for("account.subscriptions"))
@@ -561,6 +589,8 @@ def checkout(plan_id: int):
             return redirect(url_for("account.subscription", key_id=key_id))
     methods = _checkout_methods(user, db.get_settings())
     referral_percent, referral_discount = _invitee_discount(user, float(plan["price"]))
+    checkout_token = secrets.token_urlsafe(24)
+    session["checkout_token"] = checkout_token
     return render_template(
         "account/checkout.html",
         plan=plan,
@@ -571,6 +601,7 @@ def checkout(plan_id: int):
         referral_discount_percent=referral_percent,
         referral_discount_amount=referral_discount,
         checkout_total=round(max(0.0, float(plan["price"]) - referral_discount), 2),
+        checkout_token=checkout_token,
     )
 
 
@@ -578,13 +609,28 @@ def checkout(plan_id: int):
 @login_required
 def checkout_submit(plan_id: int):
     user = auth.current_user()
+    submitted_token = (request.form.get("checkout_token") or "").strip()
+    expected_token = session.pop("checkout_token", "")
+    if not submitted_token or not expected_token or not hmac.compare_digest(
+        submitted_token, expected_token
+    ):
+        flash("Форма устарела. Проверьте заказ и попробуйте снова.", "warning")
+        return redirect(url_for("account.checkout", plan_id=plan_id))
     plan = db.get_plan(plan_id)
-    if not plan or not plan.get("is_active") or not plan.get("host_active"):
-        abort(404)
     key = None
     key_id = request.form.get("key_id", type=int)
     if key_id:
         key = _owned_key(key_id, user)
+    renewal_of_plan = bool(
+        key and key.get("plan_id") and int(key["plan_id"]) == int(plan_id)
+    )
+    if (
+        not plan
+        or not plan.get("host_active")
+        or (not plan.get("is_active") and not renewal_of_plan)
+    ):
+        abort(404)
+    if key_id:
         if int(key["user_id"]) != int(user["id"]):
             flash("Продление чужой подписки доступно только через админ-панель", "danger")
             return redirect(url_for("account.subscriptions"))

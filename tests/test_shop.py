@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from conftest import register
+from conftest import checkout_token, register
 
 from shopweb import db, provisioning
 
@@ -35,7 +35,7 @@ def test_balance_purchase_creates_completed_order(user_client):
 
     r = client.post(
         f"/account/checkout/{plan_id}",
-        data={"payment_method": "balance", "email": user["email"], "promo_code": ""},
+        data={"payment_method": "balance", "email": user["email"], "promo_code": "", "checkout_token": checkout_token(client, plan_id)},
         follow_redirects=True,
     )
     assert r.status_code == 200
@@ -53,7 +53,7 @@ def test_promo_discount_applied(user_client):
 
     client.post(
         f"/account/checkout/{plan_id}",
-        data={"payment_method": "balance", "email": user["email"], "promo_code": "SAVE10"},
+        data={"payment_method": "balance", "email": user["email"], "promo_code": "SAVE10", "checkout_token": checkout_token(client, plan_id)},
         follow_redirects=True,
     )
     order = db.user_orders(user["id"])[0]
@@ -69,7 +69,7 @@ def test_manual_order_and_admin_confirmation(user_client):
     user = db.get_user_by_email("user@test.local")
     r = client.post(
         f"/account/checkout/{plan_id}",
-        data={"payment_method": "manual", "email": user["email"], "promo_code": ""},
+        data={"payment_method": "manual", "email": user["email"], "promo_code": "", "checkout_token": checkout_token(client, plan_id)},
         follow_redirects=True,
     )
     assert r.status_code == 200
@@ -88,8 +88,6 @@ def test_manual_order_and_admin_confirmation(user_client):
 
 
 def test_plan_cta_goes_to_checkout_for_logged_in_user(app, client, host_with_plan):
-    from conftest import register
-
     _host_id, plan_id = host_with_plan
     register(client, "cta@test.local")
     response = client.get("/tariffs")
@@ -111,7 +109,7 @@ def test_extend_plan_same_host_validation(user_client):
     other_plan = db.create_plan(other_host, "1 месяц", 1, 100)
     r = client.post(
         f"/account/checkout/{other_plan}",
-        data={"payment_method": "manual", "email": user["email"], "key_id": str(key_id)},
+        data={"payment_method": "manual", "email": user["email"], "key_id": str(key_id), "checkout_token": checkout_token(client, plan_id)},
         follow_redirects=True,
     )
     assert r.status_code == 200

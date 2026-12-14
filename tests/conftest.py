@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -81,3 +82,13 @@ def login(client, email="user@test.local", password="StrongPass1"):
         data={"login": email, "password": password},
         follow_redirects=True,
     )
+
+
+def checkout_token(client, plan_id: int, key_id: int | None = None) -> str:
+    url = f"/account/checkout/{plan_id}"
+    if key_id:
+        url += f"?key_id={key_id}"
+    page = client.get(url).get_data(as_text=True)
+    match = re.search(r'name="checkout_token" value="([^"]+)"', page)
+    assert match, "checkout token missing"
+    return match.group(1)
