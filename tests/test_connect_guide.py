@@ -22,6 +22,7 @@ def test_connect_page_available_without_apps(app, client):
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "Как подключиться" in html
+    assert "Быстрое подключение" in html
     assert "Приложения скоро появятся" in html
     admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
     assert 'value="iPhone | iPad | macOS"' in admin_html
