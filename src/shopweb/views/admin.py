@@ -61,9 +61,15 @@ PAYMENT_KEYS = [
 ]
 CONTENT_KEYS = ["hero_title", "hero_subtitle", "terms_text", "privacy_text", "connect_intro"]
 REFERRAL_KEYS = [
-    "referrals_enabled", "referral_percent", "referral_level2_percent",
-    "referral_level3_percent", "referral_invitee_discount_enabled",
+    "referrals_enabled", "referral_percent",
+    "referral_tier1_count", "referral_tier1_percent",
+    "referral_tier2_count", "referral_tier2_percent",
+    "referral_tier3_count", "referral_tier3_percent",
+    "referral_invitee_discount_enabled",
     "referral_invitee_discount_percent",
+    "referral_invitee_tier1_count", "referral_invitee_tier1_percent",
+    "referral_invitee_tier2_count", "referral_invitee_tier2_percent",
+    "referral_invitee_tier3_count", "referral_invitee_tier3_percent",
 ]
 TRIAL_KEYS = [
     "trial_enabled", "trial_host_id", "trial_duration_value", "trial_duration_unit",
@@ -1033,9 +1039,13 @@ def settings():
         if tab == "referral":
             for key, default in (
                 ("referral_percent", "10"),
-                ("referral_level2_percent", "0"),
-                ("referral_level3_percent", "0"),
+                ("referral_tier1_percent", "15"),
+                ("referral_tier2_percent", "20"),
+                ("referral_tier3_percent", "25"),
                 ("referral_invitee_discount_percent", "10"),
+                ("referral_invitee_tier1_percent", "15"),
+                ("referral_invitee_tier2_percent", "20"),
+                ("referral_invitee_tier3_percent", "25"),
             ):
                 try:
                     percent = float(values.get(key, default))
@@ -1045,6 +1055,19 @@ def settings():
                 except ValueError:
                     percent = float(default)
                 values[key] = f"{percent:g}"
+            for key, default in (
+                ("referral_tier1_count", "10"),
+                ("referral_tier2_count", "20"),
+                ("referral_tier3_count", "30"),
+                ("referral_invitee_tier1_count", "10"),
+                ("referral_invitee_tier2_count", "20"),
+                ("referral_invitee_tier3_count", "30"),
+            ):
+                try:
+                    count = int(values.get(key, default))
+                except ValueError:
+                    count = int(default)
+                values[key] = str(max(0, min(1000000, count)))
         if tab == "telegram":
             values["telegram_bot_username"] = (
                 values.get("telegram_bot_username") or ""

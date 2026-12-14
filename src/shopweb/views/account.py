@@ -100,7 +100,8 @@ def _invitee_discount(user: dict, amount: float) -> tuple[float, float]:
         return 0.0, 0.0
     if settings.get("referral_invitee_discount_enabled") != "1":
         return 0.0, 0.0
-    if not user.get("referred_by"):
+    referrer_id = user.get("referred_by")
+    if not referrer_id:
         return 0.0, 0.0
     if db.has_completed_purchase(int(user["id"])):
         return 0.0, 0.0
@@ -110,7 +111,26 @@ def _invitee_discount(user: dict, amount: float) -> tuple[float, float]:
             min(100.0, float(settings.get("referral_invitee_discount_percent") or 0)),
         )
     except (TypeError, ValueError):
-        return 0.0, 0.0
+        percent = 0.0
+    referral_count = db.count_referrals(int(referrer_id))
+    tiers: list[tuple[int, float]] = []
+    for index in (1, 2, 3):
+        try:
+            threshold = int(settings.get(f"referral_invitee_tier{index}_count") or 0)
+            tier_percent = max(
+                0.0,
+                min(
+                    100.0,
+                    float(settings.get(f"referral_invitee_tier{index}_percent") or 0),
+                ),
+            )
+        except (TypeError, ValueError):
+            continue
+        if threshold > 0 and tier_percent > 0:
+            tiers.append((threshold, tier_percent))
+    for threshold, tier_percent in sorted(tiers):
+        if referral_count >= threshold:
+            percent = tier_percent
     if percent <= 0 or amount <= 0:
         return 0.0, 0.0
     return percent, round(min(amount, amount * percent / 100.0), 2)
@@ -844,13 +864,44 @@ def transactions():
     return render_template("account/transactions.html", items=items, user=user)
 
 
+def _referral_percent_for_count(count: int, settings: dict) -> float:
+    try:
+        percent = max(0.0, min(100.0, float(settings.get("referral_percent") or 10)))
+    except (TypeError, ValueError):
+        percent = 10.0
+    tiers: list[tuple[int, float]] = []
+    for index in (1, 2, 3):
+        try:
+            threshold = int(settings.get(f"referral_tier{index}_count") or 0)
+            tier_percent = max(
+                0.0,
+                min(100.0, float(settings.get(f"referral_tier{index}_percent") or 0)),
+            )
+        except (TypeError, ValueError):
+            continue
+        if threshold > 0 and tier_percent > 0:
+            tiers.append((threshold, tier_percent))
+    for threshold, tier_percent in sorted(tiers):
+        if count >= threshold:
+            percent = tier_percent
+    return percent
+
+
 @bp.get("/referrals")
 @login_required
 def referrals():
     user = auth.current_user()
     items = db.referrals_for(int(user["id"]))
+    settings = db.get_settings()
+    referral_percent = _referral_percent_for_count(len(items), settings)
     referral_link = url_for("auth.register", ref=user.get("referral_code") or "", _external=True)
-    return render_template("account/referrals.html", items=items, user=user, referral_link=referral_link)
+    return render_template(
+        "account/referrals.html",
+        items=items,
+        user=user,
+        referral_link=referral_link,
+        referral_current_percent=referral_percent,
+    )
 
 
 def _browser_label(user_agent: str) -> str:

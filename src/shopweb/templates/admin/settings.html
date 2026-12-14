@@ -330,13 +330,33 @@
     <input type="hidden" name="tab" value="referral">
     <div class="panel-head"><h3>{{ icon('gift', 18) }} Реферальная программа</h3></div>
     <label class="checkbox checkbox-card"><input type="checkbox" name="referrals_enabled" {{ 'checked' if settings.get('referrals_enabled') == '1' }}><span><strong>Включить реферальную программу</strong><small>Пользователи получают ссылку и процент с покупок приглашённых</small></span></label>
-    <div class="form-grid-3">
-      <label class="field"><span>Уровень 1 — процент</span><input class="input" type="number" name="referral_percent" value="{{ settings.get('referral_percent') }}" min="0" max="100" step="0.5"><span class="field-hint">Прямой приглашённый</span></label>
-      <label class="field"><span>Уровень 2 — процент</span><input class="input" type="number" name="referral_level2_percent" value="{{ settings.get('referral_level2_percent') or 0 }}" min="0" max="100" step="0.5"><span class="field-hint">Приглашённый вашего приглашённого</span></label>
-      <label class="field"><span>Уровень 3 — процент</span><input class="input" type="number" name="referral_level3_percent" value="{{ settings.get('referral_level3_percent') or 0 }}" min="0" max="100" step="0.5"><span class="field-hint">Третий уровень в цепочке</span></label>
+    <label class="field"><span>Базовый процент</span><input class="input" type="number" name="referral_percent" value="{{ settings.get('referral_percent') }}" min="0" max="100" step="0.5"><span class="field-hint">Процент, пока не достигнут первый уровень.</span></label>
+    <div class="referral-tier-grid">
+      {% for tier, count_default, percent_default in [(1, 10, 15), (2, 20, 20), (3, 30, 25)] %}
+        <div class="referral-tier-block">
+          <strong>Уровень {{ tier }}</strong>
+          <div class="referral-tier-fields">
+            <label class="field"><span>Приглашённых</span><input class="input" type="number" name="referral_tier{{ tier }}_count" value="{{ settings.get('referral_tier' ~ tier ~ '_count') or count_default }}" min="0" max="1000000" step="1"></label>
+            <label class="field"><span>Процент</span><input class="input" type="number" name="referral_tier{{ tier }}_percent" value="{{ settings.get('referral_tier' ~ tier ~ '_percent') or percent_default }}" min="0" max="100" step="0.5"></label>
+          </div>
+        </div>
+      {% endfor %}
     </div>
+    <span class="field-hint">При достижении количества приглашённых применяется процент соответствующего уровня.</span>
     <label class="checkbox checkbox-card"><input type="checkbox" name="referral_invitee_discount_enabled" {{ 'checked' if settings.get('referral_invitee_discount_enabled') == '1' }}><span><strong>Скидка приглашённому на первую покупку</strong><small>Применяется автоматически, если пользователь пришёл по реферальной ссылке</small></span></label>
-    <label class="field"><span>Размер скидки приглашённому, %</span><input class="input" type="number" name="referral_invitee_discount_percent" value="{{ settings.get('referral_invitee_discount_percent') or 10 }}" min="0" max="100" step="0.5"><span class="field-hint">Действует только на первую оплаченную покупку.</span></label>
+    <label class="field"><span>Базовый размер скидки приглашённому, %</span><input class="input" type="number" name="referral_invitee_discount_percent" value="{{ settings.get('referral_invitee_discount_percent') or 10 }}" min="0" max="100" step="0.5"><span class="field-hint">Действует, пока не достигнут первый уровень.</span></label>
+    <div class="referral-tier-grid">
+      {% for tier, count_default, percent_default in [(1, 10, 15), (2, 20, 20), (3, 30, 25)] %}
+        <div class="referral-tier-block">
+          <strong>Уровень {{ tier }}</strong>
+          <div class="referral-tier-fields">
+            <label class="field"><span>Приглашённых</span><input class="input" type="number" name="referral_invitee_tier{{ tier }}_count" value="{{ settings.get('referral_invitee_tier' ~ tier ~ '_count') or count_default }}" min="0" max="1000000" step="1"></label>
+            <label class="field"><span>Скидка, %</span><input class="input" type="number" name="referral_invitee_tier{{ tier }}_percent" value="{{ settings.get('referral_invitee_tier' ~ tier ~ '_percent') or percent_default }}" min="0" max="100" step="0.5"></label>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <span class="field-hint">Скидка на первую покупку зависит от количества приглашённых у пригласившего пользователя.</span>
     <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button></div>
   </form>
 {% endif %}

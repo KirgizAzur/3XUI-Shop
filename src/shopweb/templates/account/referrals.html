@@ -10,9 +10,9 @@
       <div>
         <div class="eyebrow"><span class="eyebrow-dot"></span> Партнёрам</div>
         <h1>Реферальная программа</h1>
-        <p>Приглашайте друзей: вы получаете {{ settings.get('referral_percent') or 10 }}% с их покупок, {{ settings.get('referral_level2_percent') or 0 }}% — со второго уровня и {{ settings.get('referral_level3_percent') or 0 }}% — с третьего.</p>
+        <p>Приглашайте друзей: чем больше приглашённых, тем выше процент. Базово — {{ settings.get('referral_percent') or 10 }}%, далее {{ settings.get('referral_tier1_count') }} → {{ settings.get('referral_tier1_percent') }}%, {{ settings.get('referral_tier2_count') }} → {{ settings.get('referral_tier2_percent') }}%, {{ settings.get('referral_tier3_count') }} → {{ settings.get('referral_tier3_percent') }}%.</p>
       </div>
-      <span class="status-pill status-success"><i></i> {{ settings.get('referral_percent') or 10 }}% с покупок</span>
+      <span class="status-pill status-success"><i></i> {{ referral_current_percent|round(1) }}% с покупок</span>
     </div>
 
     {% include "account/_nav.html" %}
@@ -20,13 +20,13 @@
     <div class="metric-grid metric-grid-3">
       <div class="metric-card"><span class="metric-icon">{{ icon('users', 18) }}</span><div><strong>{{ items|length }}</strong><span>приглашённых</span></div></div>
       <div class="metric-card"><span class="metric-icon">{{ icon('wallet', 18) }}</span><div><strong>{{ user.referral_balance|money }}</strong><span>заработано всего</span></div></div>
-      <div class="metric-card"><span class="metric-icon">{{ icon('gift', 18) }}</span><div><strong>{{ settings.get('referral_percent') or 10 }}%</strong><span>с каждой покупки</span></div></div>
+      <div class="metric-card"><span class="metric-icon">{{ icon('gift', 18) }}</span><div><strong>{{ referral_current_percent|round(1) }}%</strong><span>ваш процент</span></div></div>
     </div>
 
     <div class="referral-layout">
       <div class="card referral-link-card">
         <div class="card-head"><h3>{{ icon('link', 18) }} Ваша ссылка</h3></div>
-        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} Ваш друг получит скидку {{ settings.get('referral_invitee_discount_percent') or 10 }}% на первую покупку.{% endif %}</p>
+        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} Ваш друг получит скидку от {{ settings.get('referral_invitee_discount_percent') or 10 }}% на первую покупку — она растёт с числом приглашённых.{% endif %}</p>
         <div class="copy-row big">
           <input class="input mono" readonly value="{{ referral_link }}" data-copy-value>
           <button class="btn btn-soft" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
@@ -37,7 +37,7 @@
         <div class="card-head"><h3>{{ icon('info', 18) }} Как это работает</h3></div>
         <div class="howto-steps">
           <div class="howto-step"><span class="howto-num">1</span><div><strong>Поделитесь ссылкой</strong><p>Друг регистрируется по вашему коду.</p></div></div>
-          <div class="howto-step"><span class="howto-num">2</span><div><strong>Друг покупает подписку</strong><p>Вы получаете {{ settings.get('referral_percent') or 10 }}% от суммы, а также бонусы за следующие уровни приглашений.</p></div></div>
+          <div class="howto-step"><span class="howto-num">2</span><div><strong>Друг покупает подписку</strong><p>Вы получаете {{ referral_current_percent|round(1) }}% от суммы. Процент растёт вместе с числом приглашённых.</p></div></div>
           <div class="howto-step"><span class="howto-num">3</span><div><strong>Бонус на балансе</strong><p>Оплачивайте им свои подписки.</p></div></div>
         </div>
       </div>

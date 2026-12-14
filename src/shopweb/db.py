@@ -132,10 +132,20 @@ DEFAULT_SETTINGS: dict[str, str] = {
     # Рефералы
     "referrals_enabled": "1",
     "referral_percent": "10",
-    "referral_level2_percent": "0",
-    "referral_level3_percent": "0",
+    "referral_tier1_count": "10",
+    "referral_tier1_percent": "15",
+    "referral_tier2_count": "20",
+    "referral_tier2_percent": "20",
+    "referral_tier3_count": "30",
+    "referral_tier3_percent": "25",
     "referral_invitee_discount_enabled": "0",
     "referral_invitee_discount_percent": "10",
+    "referral_invitee_tier1_count": "10",
+    "referral_invitee_tier1_percent": "15",
+    "referral_invitee_tier2_count": "20",
+    "referral_invitee_tier2_percent": "20",
+    "referral_invitee_tier3_count": "30",
+    "referral_invitee_tier3_percent": "25",
     # Контент
     "hero_title": "Интернет без границ",
     "hero_subtitle": (
@@ -865,6 +875,14 @@ def referral_credit(user_id: int, amount: float) -> None:
             "UPDATE users SET balance = balance + ?, referral_balance = referral_balance + ? WHERE id = ?",
             (round(amount, 2), round(amount, 2), user_id),
         )
+
+
+def count_referrals(user_id: int) -> int:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) FROM users WHERE referred_by = ?", (int(user_id),)
+        ).fetchone()
+    return int(row[0]) if row else 0
 
 
 def referrals_for(user_id: int) -> list[dict[str, Any]]:

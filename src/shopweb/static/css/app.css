@@ -1810,3 +1810,9 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 
 .traffic-renewal-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(190px, 1.2fr); gap: 8px; align-items: center; }
 @media (max-width: 640px) { .traffic-renewal-row { grid-template-columns: 1fr; } }
+
+.referral-tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.referral-tier-block { display: flex; flex-direction: column; gap: 10px; padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .02); }
+.referral-tier-block > strong { font-size: 13px; }
+.referral-tier-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 900px) { .referral-tier-grid { grid-template-columns: 1fr; } }
