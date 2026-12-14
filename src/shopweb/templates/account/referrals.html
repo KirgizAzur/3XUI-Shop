@@ -35,12 +35,24 @@
           <div class="referral-mini-stat">
             <span>Ваш процент</span>
             <strong>{{ referral_current_percent|round(1) }}%</strong>
-            <small>с покупок</small>
+            <small>
+              {% if referral_next_tier %}
+                Следующий: {{ referral_next_tier.percent|round(1) }}% при {{ referral_next_tier.count }} приглашённых
+              {% else %}
+                Максимальный уровень
+              {% endif %}
+            </small>
           </div>
           <div class="referral-mini-stat">
             <span>Скидка другу</span>
             <strong>{{ invitee_discount_percent|round(1) }}%</strong>
-            <small>на первую покупку</small>
+            <small>
+              {% if invitee_next_tier %}
+                Следующий: {{ invitee_next_tier.percent|round(1) }}% при {{ invitee_next_tier.count }} приглашённых
+              {% else %}
+                Максимальный уровень
+              {% endif %}
+            </small>
           </div>
         </div>
       </div>
