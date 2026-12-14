@@ -18,6 +18,8 @@ def _make_admin(client, email="guideadmin@test.local"):
 
 def test_connect_page_available_without_apps(app, client):
     _make_admin(client)
+    db.set_setting("connect_devices", "[]")
+    db.set_setting("connect_apps", "[]")
     response = client.get("/connect")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
@@ -141,6 +143,19 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     external_html = external.get_data(as_text=True)
     assert "data-app-open-auto" in external_html
     assert 'data-app-deep-link="happ://add/https://sub.test/sub/buttons-token"' in external_html
+
+
+def test_default_content_is_seeded(app, client):
+    assert db.get_setting("hero_title") == "Интернет без границ"
+    assert db.get_setting("privacy_text").startswith("Мы храним только данные")
+    assert db.get_setting("connect_intro").startswith("Выберите приложение")
+    devices_raw = db.get_setting("connect_devices")
+    assert "На странице подписки нажмите кнопку" in devices_raw
+    assert "Web Import" in devices_raw
+    _make_admin(client, "contentdefaults@test.local")
+    admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
+    assert 'name="connect_app_1_name"' in admin_html
+    assert 'value="Happ"' in admin_html
 
 
 def test_admin_can_save_global_apps(app, client):
