@@ -10,12 +10,19 @@
       <div>
         <div class="eyebrow"><span class="eyebrow-dot"></span> Партнёрам</div>
         <h1>Реферальная программа</h1>
-        <p>Приглашайте друзей: чем больше приглашённых, тем выше процент. Базово — {{ settings.get('referral_percent') or 10 }}%, далее {{ settings.get('referral_tier1_count') }} → {{ settings.get('referral_tier1_percent') }}%, {{ settings.get('referral_tier2_count') }} → {{ settings.get('referral_tier2_percent') }}%, {{ settings.get('referral_tier3_count') }} → {{ settings.get('referral_tier3_percent') }}%.</p>
+        <p>Приглашайте друзей и получайте процент с их покупок на баланс.</p>
       </div>
       <span class="status-pill status-success"><i></i> {{ referral_current_percent|round(1) }}% с покупок</span>
     </div>
 
     {% include "account/_nav.html" %}
+
+    {% if settings.get('referral_invitee_discount_enabled') == '1' %}
+      <div class="callout callout-success">
+        {{ icon('gift', 20) }}
+        <div><strong>Скидка для приглашённых</strong><span>Ваш друг получит <b>{{ invitee_discount_percent|round(1) }}%</b> скидки на первую покупку подписки.</span></div>
+      </div>
+    {% endif %}
 
     <div class="metric-grid metric-grid-3">
       <div class="metric-card"><span class="metric-icon">{{ icon('users', 18) }}</span><div><strong>{{ items|length }}</strong><span>приглашённых</span></div></div>
@@ -26,7 +33,7 @@
     <div class="referral-layout">
       <div class="card referral-link-card">
         <div class="card-head"><h3>{{ icon('link', 18) }} Ваша ссылка</h3></div>
-        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} Ваш друг получит скидку от {{ settings.get('referral_invitee_discount_percent') or 10 }}% на первую покупку — она растёт с числом приглашённых.{% endif %}</p>
+        <p>Отправьте ссылку друзьям. Бонус зачислится на баланс после их первой оплаты.{% if settings.get('referrals_enabled') == '1' and settings.get('referral_invitee_discount_enabled') == '1' %} Ваш друг получит {{ invitee_discount_percent|round(1) }}% скидки на первую покупку.{% endif %}</p>
         <div class="copy-row big">
           <input class="input mono" readonly value="{{ referral_link }}" data-copy-value>
           <button class="btn btn-soft" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
