@@ -44,7 +44,7 @@
             </div>
             <div class="key-progress-labels">
               <span>Осталось <b>{{ key.time_left }}</b></span>
-              <span>Трафик <b>{% if key.traffic_remaining_gb is not none %}{{ '%.2f'|format(key.traffic_remaining_gb) }} ГБ{% else %}Без лимита{% endif %}</b></span>
+              <span>Трафик <b>{% if not key.traffic_limit_gb %}Без лимита{% elif key.traffic_remaining_gb is not none %}{{ '%.2f'|format(key.traffic_remaining_gb) }} ГБ{% else %}—{% endif %}</b></span>
               <span>Устройства <b>{% if key.device_limit %}{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}{% else %}Без лимита{% endif %}</b></span>
             </div>
             <div class="key-progress-combined" title="Осталось: {{ key.time_left }} · Трафик: {% if key.traffic_remaining_gb is not none %}{{ '%.2f'|format(key.traffic_remaining_gb) }} ГБ{% else %}без лимита{% endif %} · Устройства: {% if key.device_limit %}{{ key.devices_used if key.devices_used is not none else '—' }} / {{ key.device_limit }}{% else %}без лимита{% endif %}">

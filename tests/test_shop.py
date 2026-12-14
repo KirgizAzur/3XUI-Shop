@@ -208,6 +208,33 @@ def test_no_limits_are_shown_as_unlimited(app, client, host_with_plan):
     assert "Ограничения по трафику нет" in detail
 
 
+def test_limited_key_shows_dash_when_usage_is_unavailable(app, client, host_with_plan, monkeypatch):
+    host_id, _plan_id = host_with_plan
+    register(client, "limited@test.local")
+    user = db.get_user_by_email("limited@test.local")
+    db.create_key(
+        user_id=user["id"],
+        host_id=host_id,
+        client_uuid="limited-uuid",
+        sub_token="limited-token",
+        email="limited@test.local",
+        expiry_at="2099-01-01T00:00:00+00:00",
+        device_limit=5,
+        traffic_limit_gb=50,
+    )
+    from shopweb.views import account as account_views
+
+    monkeypatch.setattr(
+        account_views,
+        "_key_usage",
+        lambda *args, **kwargs: (None, None, []),
+    )
+    listing = client.get("/account/subscriptions").get_data(as_text=True)
+    assert "Трафик <b>—</b>" in listing
+    assert "Устройства <b>— / 5</b>" in listing
+    assert "Трафик <b>Без лимита</b>" not in listing
+
+
 def test_order_pages_poll_while_provisioning(app, client, host_with_plan):
     host_id, _plan_id = host_with_plan
     register(client, "polling@test.local")
