@@ -17,7 +17,11 @@ def test_backup_worker_sends_due_archive(app, monkeypatch, tmp_path):
         }
     )
     sent: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(backup_worker.backup, "create_archive", lambda: archive)
+    monkeypatch.setattr(
+        backup_worker.backup,
+        "create_archive",
+        lambda **kwargs: archive,
+    )
     monkeypatch.setattr(
         backup_worker.notifications,
         "send_admin_document",

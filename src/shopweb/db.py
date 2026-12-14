@@ -671,6 +671,24 @@ def stale_orders(cutoff_iso: str) -> list[dict[str, Any]]:
         )
 
 
+def reset_stuck_provisioning(cutoff_iso: str) -> list[dict[str, Any]]:
+    """Возвращает заказы, зависшие в provisioning, обратно в paid для повторной выдачи."""
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                "SELECT * FROM orders WHERE status = 'provisioning' AND updated_at < ?",
+                (cutoff_iso,),
+            )
+        )
+        for row in rows:
+            conn.execute(
+                "UPDATE orders SET status = 'paid', updated_at = ? "
+                "WHERE id = ? AND status = 'provisioning'",
+                (utcnow(), int(row["id"])),
+            )
+    return rows
+
+
 def set_telegram_unlink_code(
     user_id: int, code_hash: str, expires_at: str
 ) -> None:
@@ -1679,7 +1697,7 @@ def user_keys(user_id: int) -> list[dict[str, Any]]:
 
 
 def keys_due_auto_renew(
-    now_iso: str, cutoff_iso: str, retry_before_iso: str
+    now_iso: str, cutoff_iso: str, retry_before_iso: str, expired_since_iso: str = ""
 ) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = _rows(
@@ -1693,7 +1711,11 @@ def keys_due_auto_renew(
                   AND (auto_renew_attempted_at IS NULL OR auto_renew_attempted_at <= ?)
                 ORDER BY expiry_at, id
                 """,
-                (now_iso, cutoff_iso, retry_before_iso),
+                (
+                    expired_since_iso or now_iso,
+                    cutoff_iso,
+                    retry_before_iso,
+                ),
             )
         )
     for row in rows:

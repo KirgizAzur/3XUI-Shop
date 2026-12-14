@@ -1838,3 +1838,5 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 @media (max-width: 1080px) {
   .dashboard-grid .chart-panel .chart-wrap { flex: none; min-height: 240px; height: 240px; }
 }
+
+.attention-icon.success { background: rgba(52, 211, 153, .12); color: var(--success); }

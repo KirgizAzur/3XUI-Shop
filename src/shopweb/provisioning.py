@@ -573,7 +573,10 @@ def auto_renew_keys(now: datetime | None = None) -> dict[str, int]:
     now_iso = current.isoformat(timespec="seconds")
     cutoff_iso = (current + AUTO_RENEW_WINDOW).isoformat(timespec="seconds")
     retry_before_iso = (current - AUTO_RENEW_RETRY).isoformat(timespec="seconds")
-    keys = db.keys_due_auto_renew(now_iso, cutoff_iso, retry_before_iso)
+    expired_since_iso = (current - timedelta(days=1)).isoformat(timespec="seconds")
+    keys = db.keys_due_auto_renew(
+        now_iso, cutoff_iso, retry_before_iso, expired_since_iso
+    )
     renewed = skipped = failed = 0
     for key in keys:
         if not db.claim_auto_renew_attempt(int(key["id"]), now_iso, retry_before_iso):
@@ -598,6 +601,22 @@ def auto_renew_keys(now: datetime | None = None) -> dict[str, int]:
         else:
             failed += 1
     return {"renewed": renewed, "skipped": skipped, "failed": failed}
+
+
+def recover_stuck_provisioning_orders(now: datetime | None = None) -> dict[str, int]:
+    """Повторно запускает заказы, зависшие в статусе provisioning."""
+    current = now or _now()
+    cutoff = (current - timedelta(minutes=15)).isoformat(timespec="seconds")
+    orders = db.reset_stuck_provisioning(cutoff)
+    recovered = failed = 0
+    for order in orders:
+        result = fulfill_order(int(order["id"]))
+        if result.get("ok"):
+            recovered += 1
+            logger.warning("Зависший заказ %s восстановлен", order.get("public_id"))
+        else:
+            failed += 1
+    return {"recovered": recovered, "failed": failed}
 
 
 def notify_expiring_keys(now: datetime | None = None) -> dict[str, int]:
@@ -630,6 +649,10 @@ def _expired_cleanup_loop() -> None:
             notify_expiring_keys()
         except Exception:
             logger.exception("Ошибка уведомлений об окончании подписок")
+        try:
+            recover_stuck_provisioning_orders()
+        except Exception:
+            logger.exception("Ошибка восстановления зависших выдач")
         try:
             cleanup_expired_keys()
         except Exception:

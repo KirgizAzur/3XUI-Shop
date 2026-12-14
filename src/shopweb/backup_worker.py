@@ -53,13 +53,13 @@ def run_due() -> dict[str, int | str]:
         return {"sent": 0, "reason": "not_due"}
     path = Path()
     try:
-        path = backup.create_archive()
+        path = backup.create_archive(include_secret=False)
         stamp = now.strftime("%Y-%m-%d %H:%M UTC")
         sent = notifications.send_admin_document(
             str(path),
             f"shop-backup-{now.strftime('%Y%m%d-%H%M')}.zip",
             f"🗄 <b>Автоматический бэкап магазина</b>\n{stamp}\n\n"
-            "Архив содержит базу и ключ шифрования. Храните его как пароль.",
+            "База без ключа шифрования. Для восстановления нужен текущий SHOP_SECRET_KEY.",
         )
         db.set_setting("backup_last_sent_at", now.isoformat(timespec="seconds"))
         logger.info("Автобэкап отправлен администраторам: %s доставок", sent)

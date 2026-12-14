@@ -29,8 +29,12 @@ def _database_snapshot(destination: Path) -> None:
         target.close()
 
 
-def create_archive() -> Path:
-    """Создаёт ZIP с консистентной копией БД и ключом для расшифровки."""
+def create_archive(*, include_secret: bool = True) -> Path:
+    """Создаёт ZIP с консистентной копией БД.
+
+    Для автоматических Telegram-бэкапов ключ шифрования не кладём рядом с базой:
+    при восстановлении используется SHOP_SECRET_KEY текущей установки.
+    """
     fd, db_temp_name = tempfile.mkstemp(suffix=".db")
     os.close(fd)
     db_temp = Path(db_temp_name)
@@ -43,8 +47,11 @@ def create_archive() -> Path:
             "format": FORMAT,
             "version": VERSION,
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "secret_key": config.SECRET_KEY,
         }
+        if include_secret:
+            manifest["secret_key"] = config.SECRET_KEY
+        else:
+            manifest["secret_key_omitted"] = True
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             zf.write(db_temp, DB_NAME)
             zf.writestr(MANIFEST_NAME, json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -69,7 +76,9 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
         raise ValueError("Неизвестный формат бэкапа")
     if int(manifest.get("version") or 0) > VERSION:
         raise ValueError("Бэкап создан более новой версией сайта")
-    if not str(manifest.get("secret_key") or "").strip():
+    if not str(manifest.get("secret_key") or "").strip() and not manifest.get(
+        "secret_key_omitted"
+    ):
         raise ValueError("В бэкапе нет ключа шифрования")
     return manifest
 
@@ -133,7 +142,8 @@ def prepare_archive(archive_path: Path) -> Path:
                         break
                     target.write(chunk)
         db.validate_database_file(db_path)
-        reencrypt_database(db_path, str(manifest["secret_key"]))
+        source_secret = str(manifest.get("secret_key") or config.SECRET_KEY)
+        reencrypt_database(db_path, source_secret)
         return db_path
     except Exception:
         import shutil

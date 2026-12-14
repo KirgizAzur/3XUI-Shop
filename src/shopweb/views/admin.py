@@ -1344,6 +1344,13 @@ def restore():
     return redirect(url_for("admin.dashboard"))
 
 
+def _csv_safe(value: object) -> object:
+    """Не даёт Excel/LibreOffice исполнять пользовательские значения как формулы."""
+    if isinstance(value, str) and value[:1] in {"=", "+", "-", "@"}:
+        return "'" + value
+    return value
+
+
 @bp.get("/export/users.csv")
 def export_users():
     with db.connect() as conn:
@@ -1359,10 +1366,10 @@ def export_users():
     ])
     for user in rows:
         writer.writerow([
-            user["id"], user["email"], user["username"] or "", user["name"] or "",
-            user["telegram_username"] or "", user["balance"] or 0,
-            1 if user["is_admin"] else 0, 1 if user["is_banned"] else 0,
-            user["created_at"] or "",
+            _csv_safe(user["id"]), _csv_safe(user["email"]), _csv_safe(user["username"] or ""),
+            _csv_safe(user["name"] or ""), _csv_safe(user["telegram_username"] or ""),
+            _csv_safe(user["balance"] or 0), 1 if user["is_admin"] else 0,
+            1 if user["is_banned"] else 0, _csv_safe(user["created_at"] or ""),
         ])
     data = io.BytesIO(buffer.getvalue().encode("utf-8-sig"))
     return send_file(data, as_attachment=True, download_name="users.csv", mimetype="text/csv")

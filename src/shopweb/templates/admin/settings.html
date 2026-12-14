@@ -330,7 +330,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="tab" value="backup">
     <div class="panel-head"><h3>{{ icon('download', 18) }} Автоматические бэкапы</h3></div>
-    <label class="checkbox checkbox-card"><input type="checkbox" name="backup_telegram_enabled" {{ 'checked' if settings.get('backup_telegram_enabled') == '1' }}><span><strong>Отправлять бэкапы в Telegram</strong><small>ZIP с базой и ключом шифрования будет приходить администраторам бота</small></span></label>
+    <label class="checkbox checkbox-card"><input type="checkbox" name="backup_telegram_enabled" {{ 'checked' if settings.get('backup_telegram_enabled') == '1' }}><span><strong>Отправлять бэкапы в Telegram</strong><small>ZIP с базой без ключа шифрования; для восстановления нужен текущий SHOP_SECRET_KEY</small></span></label>
     <div class="form-grid-2">
       <label class="field"><span>Периодичность</span><input class="input" type="number" name="backup_interval_value" value="{{ settings.get('backup_interval_value') or 1 }}" min="1" max="3650"></label>
       <label class="field"><span>Единица</span>

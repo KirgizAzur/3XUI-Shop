@@ -124,6 +124,10 @@ def create_app() -> Flask:
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if request.is_secure or config.PUBLIC_URL.startswith("https://"):
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         response.headers.setdefault(
             "Content-Security-Policy",
             "default-src 'self'; img-src 'self' data: https://t.me https://yookassa.ru https://static.yoomoney.ru; "
@@ -268,6 +272,7 @@ def create_app() -> Flask:
 
     telegram_bot.ensure_webhook_async()
     provisioning.start_expired_keys_cleanup()
-    backup_worker.start()
-    alerts_worker.start()
+    if config.CLEANUP_ENABLED:
+        backup_worker.start()
+        alerts_worker.start()
     return app
