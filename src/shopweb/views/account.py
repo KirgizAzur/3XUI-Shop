@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import io
 import ipaddress
 import logging
 import math
+import secrets
+import time
 from datetime import datetime, timedelta, timezone
 
 import qrcode
@@ -19,10 +22,11 @@ from flask import (
     render_template,
     request,
     send_file,
+    session,
     url_for,
 )
 
-from .. import auth, config, connect_guide, db, payments, provisioning, xui
+from .. import auth, config, connect_guide, db, notifications, payments, provisioning, xui
 from ..auth import login_required
 from ..utils import (
     build_subscription_url,
@@ -1081,17 +1085,85 @@ def profile():
                 flash("Сессия завершена", "success")
             else:
                 flash("Сессия не найдена", "danger")
-        elif action == "unlink_telegram":
+        elif action in {"unlink_telegram", "request_unlink_telegram"}:
             if not user.get("telegram_id"):
                 flash("Telegram не привязан", "info")
             elif not user.get("has_password", 1):
                 flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
             else:
-                db.update_user(
-                    int(user["id"]), telegram_id=None, telegram_username=""
+                code = f"{secrets.randbelow(1000000):06d}"
+                session["telegram_unlink_hash"] = hashlib.sha256(
+                    code.encode("utf-8")
+                ).hexdigest()
+                session["telegram_unlink_expires"] = int(time.time()) + 600
+                session["telegram_unlink_attempts"] = 0
+                if notifications.notify_telegram_unlink_code(user, code):
+                    flash("Код подтверждения отправлен в Telegram", "success")
+                else:
+                    for key in (
+                        "telegram_unlink_hash",
+                        "telegram_unlink_expires",
+                        "telegram_unlink_attempts",
+                    ):
+                        session.pop(key, None)
+                    flash("Не удалось отправить код в Telegram", "danger")
+            return redirect(url_for("account.profile"))
+        elif action == "confirm_unlink_telegram":
+            if not user.get("telegram_id"):
+                flash("Telegram не привязан", "info")
+            elif not user.get("has_password", 1):
+                flash("Сначала задайте пароль, иначе потеряете доступ к аккаунту", "danger")
+            else:
+                stored = str(session.get("telegram_unlink_hash") or "")
+                expires = int(session.get("telegram_unlink_expires") or 0)
+                attempts = int(session.get("telegram_unlink_attempts") or 0)
+                submitted = "".join(
+                    ch for ch in (request.form.get("code") or "") if ch.isdigit()
                 )
-                flash("Telegram отвязан", "success")
-                return redirect(url_for("account.profile"))
+                submitted_hash = hashlib.sha256(
+                    submitted.encode("utf-8")
+                ).hexdigest()
+                if attempts >= 5:
+                    for key in (
+                        "telegram_unlink_hash",
+                        "telegram_unlink_expires",
+                        "telegram_unlink_attempts",
+                    ):
+                        session.pop(key, None)
+                    flash("Слишком много попыток. Запросите новый код.", "danger")
+                elif not stored or time.time() > expires:
+                    for key in (
+                        "telegram_unlink_hash",
+                        "telegram_unlink_expires",
+                        "telegram_unlink_attempts",
+                    ):
+                        session.pop(key, None)
+                    flash("Код истёк. Запросите новый.", "danger")
+                elif not hmac.compare_digest(stored, submitted_hash):
+                    session["telegram_unlink_attempts"] = attempts + 1
+                    flash("Неверный код подтверждения", "danger")
+                else:
+                    for key in (
+                        "telegram_unlink_hash",
+                        "telegram_unlink_expires",
+                        "telegram_unlink_attempts",
+                    ):
+                        session.pop(key, None)
+                    db.update_user(
+                        int(user["id"]), telegram_id=None, telegram_username=""
+                    )
+                    flash("Telegram отвязан", "success")
+                    return redirect(url_for("account.profile"))
+            return redirect(url_for("account.profile"))
+        elif action == "cancel_unlink_telegram":
+            for key in (
+                "telegram_unlink_hash",
+                "telegram_unlink_expires",
+                "telegram_unlink_attempts",
+            ):
+                session.pop(key, None)
+            flash("Отвязка Telegram отменена", "info")
+            return redirect(url_for("account.profile"))
         elif action == "telegram_notify":
             if not user.get("telegram_id"):
                 flash("Сначала привяжите Telegram", "danger")
@@ -1121,6 +1193,10 @@ def profile():
         "account/profile.html",
         user=user,
         telegram_link=telegram_link,
+        telegram_unlink_pending=(
+            bool(session.get("telegram_unlink_hash"))
+            and int(session.get("telegram_unlink_expires") or 0) > time.time()
+        ),
         sessions=_session_rows(int(user["id"])),
     )
 

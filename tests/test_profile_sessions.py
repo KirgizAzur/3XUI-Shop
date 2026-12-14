@@ -4,7 +4,7 @@ import hashlib
 
 from conftest import register
 
-from shopweb import db
+from shopweb import db, notifications
 
 
 def test_profile_shows_sessions_and_can_logout_other(client):
@@ -36,17 +36,32 @@ def test_profile_shows_sessions_and_can_logout_other(client):
     assert db.get_session(extra_hash) is None
 
 
-def test_profile_can_unlink_telegram(client):
+def test_profile_can_unlink_telegram_after_confirmation(client, monkeypatch):
     register(client, "unlink@test.local")
     owner = db.get_user_by_email("unlink@test.local")
     db.update_user(
         int(owner["id"]), telegram_id=123456789, telegram_username="unlink_me"
     )
+    captured: dict[str, str] = {}
+    monkeypatch.setattr(
+        notifications,
+        "notify_telegram_unlink_code",
+        lambda user, code: captured.setdefault("code", code) or True,
+    )
     page = client.get("/account/profile").get_data(as_text=True)
     assert "Отвязать" in page
+    request_response = client.post(
+        "/account/profile",
+        data={"action": "request_unlink_telegram"},
+        follow_redirects=True,
+    )
+    assert request_response.status_code == 200
+    assert "Код из Telegram" in request_response.get_data(as_text=True)
+    assert db.get_user(int(owner["id"]))["telegram_id"] == 123456789
+
     response = client.post(
         "/account/profile",
-        data={"action": "unlink_telegram"},
+        data={"action": "confirm_unlink_telegram", "code": captured["code"]},
         follow_redirects=True,
     )
     assert response.status_code == 200
@@ -64,6 +79,6 @@ def test_unlink_telegram_requires_password(client):
         telegram_username="tg_only",
         has_password=0,
     )
-    client.post("/account/profile", data={"action": "unlink_telegram"})
+    client.post("/account/profile", data={"action": "request_unlink_telegram"})
     updated = db.get_user(int(owner["id"]))
     assert updated["telegram_id"] == 987654321

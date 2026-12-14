@@ -92,12 +92,27 @@
               <p class="muted">Telegram привязан{% if user.telegram_username %} как <b>@{{ user.telegram_username }}</b>{% endif %}.</p>
               <span class="status-pill status-success"><i></i> Вход через Telegram доступен</span>
             </div>
-            <form method="post" action="{{ url_for('account.profile') }}" data-confirm="Отвязать Telegram от аккаунта?">
+            <form method="post" action="{{ url_for('account.profile') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <input type="hidden" name="action" value="unlink_telegram">
+              <input type="hidden" name="action" value="request_unlink_telegram">
               <button class="btn btn-ghost btn-sm" type="submit">Отвязать</button>
             </form>
           </div>
+          {% if telegram_unlink_pending %}
+            <form method="post" action="{{ url_for('account.profile') }}" class="telegram-unlink-confirm">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="confirm_unlink_telegram">
+              <label class="field"><span>Код из Telegram</span><input class="input" type="text" name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6 цифр" required autocomplete="one-time-code"><span class="field-hint">Код отправлен в привязанный Telegram и действует 10 минут.</span></label>
+              <div class="telegram-unlink-actions">
+                <button class="btn btn-soft btn-sm" type="submit">Подтвердить отвязку</button>
+              </div>
+            </form>
+            <form method="post" action="{{ url_for('account.profile') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="cancel_unlink_telegram">
+              <button class="btn btn-ghost btn-sm" type="submit">Отмена</button>
+            </form>
+          {% endif %}
           {% if not user.has_password %}
             <p class="field-hint">Сначала задайте пароль, иначе после отвязки не сможете войти в аккаунт.</p>
           {% endif %}

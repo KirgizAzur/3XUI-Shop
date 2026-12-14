@@ -213,6 +213,20 @@ def notify_admin_problem(
     return True
 
 
+def notify_telegram_unlink_code(user: dict, code: str) -> bool:
+    """Отправляет в Telegram код подтверждения отвязки аккаунта."""
+    chat_id = str(user.get("telegram_id") or "").strip()
+    if not chat_id:
+        return False
+    text = (
+        "🔐 <b>Подтверждение отвязки Telegram</b>\n"
+        f"Код: <code>{html.escape(code)}</code>\n\n"
+        "Введите его на сайте в течение 10 минут. "
+        "Если это были не вы — не сообщайте код никому."
+    )
+    return _post(chat_id, text)
+
+
 def notify_login(user: dict, ip: str, user_agent: str) -> None:
     """Сообщает пользователю в Telegram о новом входе в аккаунт."""
     chat_id = str(user.get("telegram_id") or "").strip()
