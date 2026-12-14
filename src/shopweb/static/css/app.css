@@ -1603,8 +1603,8 @@ body[data-theme="light"] .sidebar-backdrop { background: rgba(15, 23, 42, .28); 
 .device-card { margin: 0; }
 .connect-app-list { display: flex; flex-direction: column; gap: 10px; }
 .connect-app { display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .025); }
-.connect-app-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.connect-app-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex: 1 1 auto; flex-wrap: wrap; }
+.connect-app-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.connect-app-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .connect-help-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .04); color: var(--text-2); font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
 .connect-help-btn:hover { border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .1); color: var(--text); }
 .connect-app strong { min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -1869,12 +1869,4 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .app-open-card { padding: 26px 18px; }
   .app-open-actions { width: 100%; flex-direction: column; }
   .app-open-actions .btn { width: 100%; }
-}
-
-@media (max-width: 760px) {
-  .subscription-layout, .subscription-main, .account-guide, .account-guide-device,
-  .connect-app, .connect-app-list { min-width: 0; }
-  .connect-app-head { flex-wrap: wrap; }
-  .connect-app-actions { flex: 1 1 100%; justify-content: flex-start; }
-  .connect-app-actions .btn { flex: 0 1 auto; }
 }
