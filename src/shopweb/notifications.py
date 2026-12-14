@@ -183,6 +183,36 @@ def notify_trial(order: dict) -> None:
     notify_async("\n".join(lines))
 
 
+def notify_admin_problem(
+    kind: str,
+    title: str,
+    details: str,
+    *,
+    dedupe_key: str = "",
+    cooldown_seconds: int = 1800,
+    link_path: str = "",
+) -> bool:
+    """Отправляет администраторам уведомление о проблеме с защитой от спама."""
+    settings = db.get_settings()
+    if settings.get("telegram_notifications_enabled") != "1":
+        return False
+    if not (settings.get("telegram_bot_token") or "").strip():
+        return False
+    if not _admin_chat_ids(settings):
+        return False
+    key = dedupe_key or f"{kind}:{title}"
+    if not db.claim_admin_alert(
+        kind, title, details, key, cooldown_seconds=cooldown_seconds
+    ):
+        return False
+    text = f"🚨 <b>{html.escape(title)}</b>\n{html.escape(details)}"
+    public = (config.PUBLIC_URL or "").rstrip("/")
+    if public and link_path:
+        text += f'\n\n<a href="{html.escape(public + link_path)}">Открыть в админке</a>'
+    notify_async(text)
+    return True
+
+
 def notify_login(user: dict, ip: str, user_agent: str) -> None:
     """Сообщает пользователю в Telegram о новом входе в аккаунт."""
     chat_id = str(user.get("telegram_id") or "").strip()

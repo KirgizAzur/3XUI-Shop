@@ -691,8 +691,19 @@ def fulfill_order(order_id: int, *, method: str | None = None) -> dict:
         result = {"ok": False, "error": str(exc)}
 
     if not result.get("ok"):
-        db.fail_order(order_id, result.get("error") or "Неизвестная ошибка")
-        return {"ok": False, "error": result.get("error") or "Не удалось выдать подписку"}
+        error_text = result.get("error") or "Неизвестная ошибка"
+        db.fail_order(order_id, error_text)
+        notifications.notify_admin_problem(
+            "provision_failed",
+            "Ошибка выдачи подписки",
+            f"Заказ {order.get('public_id') or order_id}\n"
+            f"Пользователь: {order.get('user_username') or order.get('user_email') or order.get('user_id')}\n"
+            f"Сумма: {order.get('total')} ₽\nОшибка: {error_text}",
+            dedupe_key=f"provision_failed:{order_id}",
+            cooldown_seconds=1800,
+            link_path=f"/admin/orders/{order_id}",
+        )
+        return {"ok": False, "error": error_text}
 
     db.update_order(order_id, key_id=int(result["key_id"]))
     db.complete_order(order_id)

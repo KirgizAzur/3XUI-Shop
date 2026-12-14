@@ -364,6 +364,16 @@ CREATE TABLE IF NOT EXISTS promo_usages (
     UNIQUE(promo_id, order_id)
 );
 
+CREATE TABLE IF NOT EXISTS admin_alerts (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    details     TEXT,
+    dedupe_key  TEXT NOT NULL UNIQUE,
+    created_at  TEXT NOT NULL,
+    last_sent_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT
@@ -598,6 +608,58 @@ def set_settings(values: dict[str, str]) -> None:
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (key, stored),
             )
+
+
+def claim_admin_alert(
+    kind: str,
+    title: str,
+    details: str,
+    dedupe_key: str,
+    cooldown_seconds: int = 1800,
+) -> bool:
+    """Регистрирует проблему и разрешает отправку не чаще cooldown_seconds."""
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat(timespec="seconds")
+    cutoff = (now - timedelta(seconds=max(0, int(cooldown_seconds)))).isoformat(
+        timespec="seconds"
+    )
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT last_sent_at FROM admin_alerts WHERE dedupe_key = ?",
+            (dedupe_key,),
+        ).fetchone()
+        if row and str(row["last_sent_at"] or "") > cutoff:
+            return False
+        conn.execute(
+            """
+            INSERT INTO admin_alerts
+                (kind, title, details, dedupe_key, created_at, last_sent_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(dedupe_key) DO UPDATE SET
+                kind = excluded.kind,
+                title = excluded.title,
+                details = excluded.details,
+                last_sent_at = excluded.last_sent_at
+            """,
+            (kind, title, details, dedupe_key, now_iso, now_iso),
+        )
+    return True
+
+
+def stale_orders(cutoff_iso: str) -> list[dict[str, Any]]:
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT o.*, u.username AS user_username, u.email AS user_email
+                FROM orders o JOIN users u ON u.id = o.user_id
+                WHERE o.status IN ('awaiting_payment', 'awaiting_confirmation', 'paid', 'provisioning')
+                  AND o.created_at < ?
+                ORDER BY o.created_at, o.id
+                """,
+                (cutoff_iso,),
+            )
+        )
 
 
 def setting_bool(key: str, default: bool = False) -> bool:

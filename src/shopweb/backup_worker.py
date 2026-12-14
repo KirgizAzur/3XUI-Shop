@@ -64,8 +64,15 @@ def run_due() -> dict[str, int | str]:
         db.set_setting("backup_last_sent_at", now.isoformat(timespec="seconds"))
         logger.info("Автобэкап отправлен администраторам: %s доставок", sent)
         return {"sent": sent, "reason": "ok"}
-    except Exception:
+    except Exception as exc:
         logger.exception("Не удалось отправить автоматический бэкап")
+        notifications.notify_admin_problem(
+            "backup_failed",
+            "Ошибка автоматического бэкапа",
+            f"Бэкап не создан или не отправлен: {exc}",
+            dedupe_key="backup_failed",
+            cooldown_seconds=21600,
+        )
         db.set_setting("backup_last_sent_at", now.isoformat(timespec="seconds"))
         return {"sent": 0, "reason": "error"}
     finally:
