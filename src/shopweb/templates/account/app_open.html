@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Открыть {{ app.name if app else 'приложение' }}{% if brand_name %} — {{ brand_name }}{% endif %}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<section class="account-page app-open-page">
+  <div class="container">
+    <div class="card app-open-card"{% if deep_link %} data-app-open-auto data-app-deep-link="{{ deep_link }}"{% endif %}>
+      {% if error %}
+        <span class="app-open-icon">{{ icon('alert', 28) }}</span>
+        <h1>Не удалось открыть приложение</h1>
+        <p>{{ error }}</p>
+        <div class="app-open-actions">
+          <a class="btn btn-primary" href="{{ url_for('public.index') }}">На главную</a>
+          <a class="btn btn-ghost" href="{{ url_for('public.connect') }}">Как подключиться</a>
+        </div>
+      {% else %}
+        <span class="app-open-icon">{{ icon('external', 28) }}</span>
+        <h1>Открываем {{ app.name }}…</h1>
+        <p>Если приложение не открылось автоматически, нажмите кнопку ниже.</p>
+        <div class="app-open-actions">
+          <a class="btn btn-primary" data-app-open-button href="{{ deep_link }}">Открыть {{ app.name }}</a>
+          <a class="btn btn-ghost" href="{{ url_for('public.connect') }}">Как подключиться</a>
+        </div>
+        <p class="field-hint">Если приложение не установлено, скачайте его по инструкции на странице «Как подключиться».</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

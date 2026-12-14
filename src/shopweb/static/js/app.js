@@ -789,6 +789,64 @@
     });
   }
 
+  let appOpenClickBound = false;
+
+  function isTelegramMiniApp() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (!tg) return false;
+    if (tg.initData || (tg.initDataUnsafe && tg.initDataUnsafe.user)) return true;
+    if (tg.platform && tg.platform !== "unknown") return true;
+    try {
+      if (window.sessionStorage.getItem("shopweb-telegram-mini-app") === "1") {
+        return true;
+      }
+    } catch (error) { /* приватный режим */ }
+    return Boolean(window.TelegramWebviewProxy);
+  }
+
+  function initAppOpen() {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const inTelegram = isTelegramMiniApp();
+
+    if (!appOpenClickBound) {
+      appOpenClickBound = true;
+      document.addEventListener("click", (event) => {
+        const link = event.target.closest("[data-app-open]");
+        if (!link || !inTelegram) return;
+        const openUrl = link.dataset.appOpenUrl || "";
+        if (!openUrl) return;
+        event.preventDefault();
+        try {
+          if (tg && typeof tg.openLink === "function") {
+            tg.openLink(openUrl, { try_instant_view: false });
+          } else {
+            window.location.href = openUrl;
+          }
+        } catch (error) {
+          window.location.href = openUrl;
+        }
+      });
+    }
+
+    $$("[data-app-open-auto]").forEach((holder) => {
+      if (holder.dataset.appOpenAutoBound === "1") return;
+      holder.dataset.appOpenAutoBound = "1";
+      const deepLink = holder.dataset.appDeepLink || "";
+      if (!deepLink) return;
+      const open = () => {
+        window.location.href = deepLink;
+      };
+      const button = $("[data-app-open-button]", holder);
+      if (button) {
+        button.addEventListener("click", (event) => {
+          event.preventDefault();
+          open();
+        });
+      }
+      setTimeout(open, 350);
+    });
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -799,6 +857,7 @@
     initAdminSidebar();
     initAccountDelete();
     initGuideHelp();
+    initAppOpen();
     initYooKassaWidgets();
     initHostFilter();
     initAmountPresets();

@@ -15,6 +15,7 @@ import qrcode
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     jsonify,
     redirect,
@@ -24,6 +25,7 @@ from flask import (
     session,
     url_for,
 )
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from .. import auth, config, connect_guide, db, notifications, payments, provisioning, xui
 from ..auth import login_required
@@ -44,6 +46,19 @@ MIN_TOPUP = 1.0
 MAX_TOPUP = 100000.0
 MIN_TRANSFER = 1.0
 MAX_TRANSFER = 100000.0
+APP_OPEN_SALT = "shopweb-app-open"
+APP_OPEN_MAX_AGE = 3600
+
+
+def _app_open_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(current_app.secret_key, salt=APP_OPEN_SALT)
+
+
+def _app_open_url(key_id: int, app_index: int) -> str:
+    token = _app_open_serializer().dumps(
+        {"key": int(key_id), "app": int(app_index)}
+    )
+    return f"{_base_url()}{url_for('account.app_open', token=token)}"
 PAYMENT_WINDOW = timedelta(hours=2)
 PAYMENT_TIMEOUT_ERROR = "Время оплаты истекло. Создайте новый заказ."
 
@@ -392,15 +407,24 @@ def subscription(key_id: int):
     )
     app_buttons: list[dict[str, str]] = []
     if link:
-        for app in connect_guide.public_apps(
-            db.get_setting("connect_apps") or "",
-            db.get_setting("connect_devices") or "",
+        for index, app in enumerate(
+            connect_guide.public_apps(
+                db.get_setting("connect_apps") or "",
+                db.get_setting("connect_devices") or "",
+            ),
+            start=1,
         ):
             deep_link = connect_guide.build_deeplink(
                 app["deeplink"], link, app["name"]
             )
             if deep_link:
-                app_buttons.append({"name": app["name"], "deep_link": deep_link})
+                app_buttons.append(
+                    {
+                        "name": app["name"],
+                        "deep_link": deep_link,
+                        "open_url": _app_open_url(int(key["id"]), index),
+                    }
+                )
     auto_renew_plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     limit_type = key.get("device_limit_type")
     if limit_type not in {"ip", "hwid"}:
@@ -439,6 +463,63 @@ def subscription(key_id: int):
         app_buttons=app_buttons,
         auto_renew_plan=auto_renew_plan,
         device_limit_type=limit_type,
+    )
+
+
+@bp.get("/app/open/<token>")
+def app_open(token: str):
+    """Открывает нативное приложение по deep link через внешний браузер.
+
+    Нужен для Telegram Mini App: iOS/Android WebView не всегда передают
+    custom scheme напрямую, поэтому Mini App сначала открывает этот HTTPS-адрес
+    во внешнем браузере, а уже он передаёт ссылку приложению.
+    """
+    error = None
+    app = None
+    deep_link = ""
+    key = None
+    try:
+        payload = _app_open_serializer().loads(token, max_age=APP_OPEN_MAX_AGE)
+        if not isinstance(payload, dict):
+            raise BadSignature("bad payload")
+        key = db.get_key(int(payload.get("key") or 0))
+        if not key:
+            abort(404)
+        apps = connect_guide.public_apps(
+            db.get_setting("connect_apps") or "",
+            db.get_setting("connect_devices") or "",
+        )
+        app_index = int(payload.get("app") or 0) - 1
+        if app_index < 0 or app_index >= len(apps):
+            error = "Приложение больше не настроено."
+        else:
+            app = apps[app_index]
+            host = db.get_host(int(key["host_id"]))
+            if not host:
+                error = "Сервер подписки не найден."
+            else:
+                link = build_subscription_url(
+                    host,
+                    key.get("sub_token") or "",
+                    key.get("client_uuid") or "",
+                )
+                deep_link = connect_guide.build_deeplink(
+                    app["deeplink"], link, app["name"]
+                )
+                if not deep_link:
+                    error = "Не удалось собрать ссылку для приложения."
+    except SignatureExpired:
+        error = "Ссылка устарела. Вернитесь в кабинет и нажмите кнопку ещё раз."
+    except BadSignature:
+        abort(404)
+    except (TypeError, ValueError):
+        abort(404)
+    if error:
+        return render_template(
+            "account/app_open.html", key=key, app=app, deep_link="", error=error
+        ), 410
+    return render_template(
+        "account/app_open.html", key=key, app=app, deep_link=deep_link, error=None
     )
 
 

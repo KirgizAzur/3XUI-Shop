@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 
 from conftest import register
@@ -131,6 +132,14 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     assert "karing://install-config?url=https%3A%2F%2Fsub.test%2Fsub%2Fbuttons-token" in page
     assert "> Happ</a>" in page or "Happ</a>" in page
     assert page.count('class="btn btn-ghost subscription-app-button"') == 3
+    open_urls = re.findall(r'data-app-open-url="([^"]+)"', page)
+    assert len(open_urls) == 3
+    assert all(url.startswith("https://shop.test/account/app/open/") for url in open_urls)
+    external = client.get(open_urls[0].replace("https://shop.test", ""))
+    assert external.status_code == 200
+    external_html = external.get_data(as_text=True)
+    assert "data-app-open-auto" in external_html
+    assert 'data-app-deep-link="happ://add/https://sub.test/sub/buttons-token"' in external_html
 
 
 def test_admin_can_save_global_apps(app, client):

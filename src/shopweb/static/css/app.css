@@ -1857,3 +1857,16 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .subscription-app-buttons-row { width: 100%; }
   .subscription-app-button { flex: 1 1 calc(50% - 8px); }
 }
+
+.app-open-page { padding: 40px 0 56px; }
+.app-open-card { max-width: 560px; margin: 0 auto; padding: 34px 28px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.app-open-icon { display: inline-flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 18px; background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+.app-open-card h1 { font-size: 24px; }
+.app-open-card p { color: var(--text-2); max-width: 440px; }
+.app-open-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+@media (max-width: 560px) {
+  .app-open-page { padding: 24px 0 36px; }
+  .app-open-card { padding: 26px 18px; }
+  .app-open-actions { width: 100%; flex-direction: column; }
+  .app-open-actions .btn { width: 100%; }
+}

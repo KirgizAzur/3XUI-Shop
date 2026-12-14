@@ -39,6 +39,9 @@
       });
     })
     .then(function (data) {
+      try {
+        window.sessionStorage.setItem("shopweb-telegram-mini-app", "1");
+      } catch (error) { /* приватный режим */ }
       window.location.replace(data.redirect || "/account/");
     })
     .catch(function (error) {
