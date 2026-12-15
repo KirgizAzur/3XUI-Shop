@@ -28,6 +28,8 @@ def test_admin_can_grant_subscription(app, client, monkeypatch, host_with_plan):
     )
     detail = client.get(f"/admin/users/{target['id']}").get_data(as_text=True)
     assert "Выдать подписку" in detail
+    assert "Пароль будет показан здесь" not in detail
+    assert "Будет создана подписка без списания денег" not in detail
     token_match = re.search(r'name="grant_token" value="([^"]+)"', detail)
     assert token_match, "grant token missing"
     grant_token = token_match.group(1)
