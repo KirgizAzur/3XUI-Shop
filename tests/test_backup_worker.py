@@ -44,8 +44,16 @@ def test_backup_worker_sends_due_archive(app, monkeypatch, tmp_path):
     assert result == {"sent": 1, "reason": "ok"}
     assert sent and sent[0][0] == str(archive)
     assert archive_kwargs == [{"include_secret": True}]
-    assert "SHOP_SECRET_KEY" in sent[0][2]
-    assert "без ключа" not in sent[0][2]
+    caption = sent[0][2]
+    assert caption.startswith("🗄 <b>Автоматический бэкап магазина</b>\n")
+    assert caption.count("\n") == 1
+    for removed in (
+        "Архив самодостаточный",
+        "SHOP_SECRET_KEY",
+        "Храните архив как пароль",
+        "без ключа",
+    ):
+        assert removed not in caption
     assert not archive.exists()
     assert db.get_setting("backup_last_sent_at")
 
