@@ -32,8 +32,9 @@ def _database_snapshot(destination: Path) -> None:
 def create_archive(*, include_secret: bool = True) -> Path:
     """Создаёт ZIP с консистентной копией БД.
 
-    Для автоматических Telegram-бэкапов ключ шифрования не кладём рядом с базой:
-    при восстановлении используется SHOP_SECRET_KEY текущей установки.
+    По умолчанию кладём в манифест и SHOP_SECRET_KEY: архив самодостаточный,
+    его можно восстановить на этой же или новой установке одним файлом.
+    include_secret=False оставлен для непубличных/диагностических сценариев.
     """
     fd, db_temp_name = tempfile.mkstemp(suffix=".db")
     os.close(fd)
