@@ -39,7 +39,7 @@ def test_update_button_is_hidden_by_default_and_admin_only(app, client, monkeypa
     page = client.get("/admin/").get_data(as_text=True)
     assert "admin-update-btn" not in page
     assert "Доступно обновление" not in page
-    assert ">User<" in page
+    assert "admin-user-role" not in page
     assert "firstadmin@test.local" in page
     # Отдельной вкладки/страницы обновления больше нет.
     assert 'href="/admin/updates"' not in page
@@ -65,7 +65,7 @@ def test_update_button_appears_on_any_admin_page_when_new_version_exists(
     assert "Доступно обновление" in page
     assert "Обновить" in page
     assert NEW_SHA[:12] in page
-    assert ">User<" in page
+    assert "admin-user-role" not in page
     assert "upadmin@test.local" in page
     assert "data-update-poll" not in page
 
@@ -127,7 +127,7 @@ def test_update_button_queues_request_and_returns_to_same_page(
     done = client.get("/admin/users?updated=1").get_data(as_text=True)
     assert "admin-update-btn" not in done
     assert "Обновление установлено — панель перезапущена и доступна." in done
-    assert ">User<" in done
+    assert "admin-user-role" not in done
 
 
 def test_update_run_does_nothing_when_already_latest(app, client, monkeypatch, tmp_path):

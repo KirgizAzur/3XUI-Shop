@@ -78,7 +78,6 @@
       <a class="admin-user" href="{{ url_for('account.dashboard') }}" title="Открыть личный кабинет">
         <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
         <div>
-          <small class="admin-user-role">User</small>
           <strong>{{ current_user.username or current_user.name or 'Администратор' }}</strong>
           <span>{{ current_user.email }}</span>
         </div>
