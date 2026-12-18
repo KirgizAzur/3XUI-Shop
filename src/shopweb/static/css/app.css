@@ -996,9 +996,9 @@ a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .server-row .badge { margin-left: auto; }
 .onboarding { border: 1px solid rgba(var(--accent-rgb), .25); border-radius: var(--radius); background: linear-gradient(120deg, rgba(var(--accent-rgb), .07), rgba(var(--accent-2-rgb), .04)); padding: 18px 20px; }
 .onboarding-head { display: flex; gap: 11px; align-items: center; margin-bottom: 14px; }
-.onboarding-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(var(--accent-2-rgb), .15); color: var(--accent-2); }
+.onboarding-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: rgba(var(--accent-2-rgb), .15); color: var(--accent-2); }
 .onboarding-head strong { display: block; font-size: 13.5px; }
-.onboarding-head span { display: block; font-size: 11.5px; color: var(--muted); }
+.onboarding-head > div > span { display: block; font-size: 11.5px; color: var(--muted); }
 .onboarding-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .onboarding-step { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, .02); color: var(--text-2); }
 .onboarding-step:hover { border-color: rgba(var(--accent-rgb), .35); color: #fff; }
