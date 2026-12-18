@@ -1,0 +1,190 @@
+{% extends "admin/base.html" %}
+{% from "macros/icons.html" import icon %}
+
+{% block title %}Обновление{% endblock %}
+{% block page_title %}Обновление{% endblock %}
+{% block page_subtitle %}Версия панели и установка обновлений{% endblock %}
+
+{% block page_actions %}
+  <a class="btn btn-soft btn-sm" href="{{ url_for('admin.updates', check=1) }}">{{ icon('refresh', 15) }} Проверить обновления</a>
+{% endblock %}
+
+{% block content %}
+<div class="update-page"{% if update_pending %} data-update-poll="1" data-status-url="{{ url_for('admin.updates_status') }}" data-request-id="{{ requested_id }}"{% endif %}>
+
+  {% if update_pending %}
+    <div class="callout callout-warning" data-update-live>
+      <span class="update-spinner" aria-hidden="true"></span>
+      <div>
+        <strong>Обновление запускается…</strong>
+        <span data-update-live-text>Передаём задачу на хост. Панель перезапустится — страница обновится сама. Это может занять до 1–2 минут.</span>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="update-grid">
+    <div class="panel update-hero">
+      <div class="update-hero-head">
+        <div>
+          <span class="update-eyebrow">Текущая версия</span>
+          <div class="update-version-line">
+            <strong>3XUI Shop {{ app_version }}</strong>
+            {% if update.current_short %}
+              <code class="update-build" title="Коммит, из которого собран контейнер">{{ update.current_short }}</code>
+            {% else %}
+              <span class="badge badge-muted">сборка не указана</span>
+            {% endif %}
+          </div>
+        </div>
+        {% if update.ok %}
+          {% if update.available %}
+            <span class="badge badge-warning">Доступно обновление</span>
+          {% else %}
+            <span class="badge badge-success">Последняя версия</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge-muted">Не удалось проверить</span>
+        {% endif %}
+      </div>
+
+      {% if update.ok and update.latest %}
+        {% if update.available %}
+          <div class="update-latest">
+            <div class="update-latest-head">
+              <span class="update-eyebrow">Доступно в ветке {{ update.branch }}</span>
+              <a class="muted-link" href="{{ update.latest.url }}" target="_blank" rel="noopener noreferrer">{{ update.latest.short }} {{ icon('external', 12) }}</a>
+            </div>
+            <div class="update-commit-title">{{ update.latest.message or 'Новый коммит' }}</div>
+            {% if update.latest.date %}<div class="update-commit-date">{{ update.latest.date[:16]|replace('T', ' ') }} UTC</div>{% endif %}
+            <div class="update-actions">
+              {% if updater_configured %}
+                <form method="post" action="{{ url_for('admin.updates_run') }}" data-busy-text="Запускаем обновление…">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-primary" type="submit"{% if update_pending %} disabled{% endif %}>
+                    {{ icon('refresh', 16) }} Обновить
+                  </button>
+                </form>
+              {% else %}
+                <button class="btn btn-primary" type="button" disabled>{{ icon('refresh', 16) }} Обновить</button>
+              {% endif %}
+              <span class="field-hint">Панель сама подтянет последний коммит и пересоберёт контейнер. Настройки и база сохранятся.</span>
+            </div>
+          </div>
+        {% else %}
+          <div class="callout callout-success update-ok-callout">
+            {{ icon('check', 18) }}
+            <div>
+              <strong>Установлена последняя версия</strong>
+              <span>Текущая сборка совпадает с последним коммитом ветки {{ update.branch }} ({{ update.latest.short }}).</span>
+            </div>
+          </div>
+          {% if update.latest %}
+            <div class="update-latest update-latest-current">
+              <div class="update-latest-head">
+                <span class="update-eyebrow">Последний коммит</span>
+                <a class="muted-link" href="{{ update.latest.url }}" target="_blank" rel="noopener noreferrer">{{ update.latest.short }} {{ icon('external', 12) }}</a>
+              </div>
+              <div class="update-commit-title">{{ update.latest.message or 'Без описания' }}</div>
+              {% if update.latest.date %}<div class="update-commit-date">{{ update.latest.date[:16]|replace('T', ' ') }} UTC</div>{% endif %}
+            </div>
+          {% endif %}
+        {% endif %}
+      {% elif not update.ok %}
+        <div class="callout callout-warning update-ok-callout">
+          {{ icon('alert', 18) }}
+          <div>
+            <strong>Не удалось проверить обновления</strong>
+            <span>{{ update.error or 'GitHub сейчас недоступен. Попробуйте проверить ещё раз чуть позже.' }}</span>
+          </div>
+        </div>
+        <a class="btn btn-soft btn-sm" href="{{ url_for('admin.updates', check=1) }}">{{ icon('refresh', 15) }} Повторить проверку</a>
+      {% endif %}
+
+      {% if not updater_configured %}
+        <div class="callout callout-warning update-config-callout">
+          {{ icon('info', 18) }}
+          <div>
+            <strong>Автообновление не подключено на хосте</strong>
+            <span>Кнопка «Обновить» пока недоступна. Установите хостовый обработчик <code>shop-updater</code> — инструкция в README, раздел «Автообновление».</span>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <aside class="panel update-side">
+      <div class="panel-head"><h3>{{ icon('info', 16) }} Как это работает</h3></div>
+      <ul class="update-help">
+        <li>Кнопка доступна только администраторам. Обычные пользователи не могут обновлять код панели.</li>
+        <li>Хостовый обработчик забирает последний коммит ветки <code>{{ update.branch }}</code>, пересобирает Docker-образ и перезапускает контейнер.</li>
+        <li>База данных и загрузки лежат в отдельном volume и при обновлении сохраняются.</li>
+        <li>Во время пересборки сайт может быть недоступен несколько десятков секунд.</li>
+        <li>Если обновление не удалось, текущая версия остаётся в работе; подробности — в журнале ниже и на хосте в <code>/opt/3xui-shop/updater/last-update.log</code>.</li>
+      </ul>
+      <div class="update-links">
+        <a class="muted-link" href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">Репозиторий на GitHub {{ icon('external', 12) }}</a>
+        {% if update.latest %}
+          <a class="muted-link" href="{{ update.latest.url }}" target="_blank" rel="noopener noreferrer">Коммит {{ update.latest.short }} {{ icon('external', 12) }}</a>
+        {% endif %}
+      </div>
+      <div class="update-checked">Проверка: {{ update.checked_at[:16]|replace('T', ' ') }} UTC</div>
+    </aside>
+  </div>
+
+  <div class="panel update-history">
+    <div class="panel-head">
+      <h3>{{ icon('clock', 16) }} Последнее обновление через панель</h3>
+      {% if status.state != 'idle' %}
+        {% if status.state == 'success' %}
+          <span class="badge badge-success">Успешно</span>
+        {% elif status.state == 'error' %}
+          <span class="badge badge-danger">Ошибка</span>
+        {% elif status.state in ['queued', 'running'] %}
+          <span class="badge badge-warning">Выполняется</span>
+        {% else %}
+          <span class="badge badge-muted">{{ status.state }}</span>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if status.state == 'idle' %}
+      <div class="empty-inline">Через панель обновления ещё не запускались. Когда выйдет новая версия, здесь появится статус установки.</div>
+    {% else %}
+      <div class="update-status-grid" data-update-status>
+        <div class="update-status-item">
+          <span>Результат</span>
+          <strong>{{ status.message or ('Обновление установлено' if status.state == 'success' else '—') }}</strong>
+        </div>
+        {% if status.requested_by and status.requested_by.username %}
+          <div class="update-status-item">
+            <span>Кто запустил</span>
+            <strong>{{ status.requested_by.username }}</strong>
+          </div>
+        {% endif %}
+        {% if status.from_commit or status.to_commit %}
+          <div class="update-status-item">
+            <span>Версия</span>
+            <strong class="mono">{{ status.from_commit or '—' }}{% if status.to_commit and status.to_commit != status.from_commit %} → {{ status.to_commit }}{% endif %}</strong>
+          </div>
+        {% endif %}
+        {% if status.finished_at %}
+          <div class="update-status-item">
+            <span>Завершено</span>
+            <strong>{{ status.finished_at[:16]|replace('T', ' ') }} UTC</strong>
+          </div>
+        {% elif status.started_at %}
+          <div class="update-status-item">
+            <span>Начато</span>
+            <strong>{{ status.started_at[:16]|replace('T', ' ') }} UTC</strong>
+          </div>
+        {% endif %}
+      </div>
+      {% if update_log %}
+        <details class="update-log-details"{% if status.state == 'error' %} open{% endif %}>
+          <summary>Журнал обработчика</summary>
+          <pre class="update-log">{{ update_log }}</pre>
+        </details>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

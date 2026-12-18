@@ -1,0 +1,9 @@
+[Unit]
+Description=3XUI-Shop: ожидание запросов на обновление из админки
+
+[Path]
+PathExists=/opt/3xui-shop/updater/request.json
+Unit=shop-updater.service
+
+[Install]
+WantedBy=multi-user.target

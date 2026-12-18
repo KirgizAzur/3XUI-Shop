@@ -10,7 +10,8 @@ from flask import Flask, g, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import alerts_worker, auth, backup_worker, config, db, provisioning, telegram_app, telegram_bot
+from . import __version__ as APP_VERSION
+from . import alerts_worker, auth, backup_worker, config, db, provisioning, telegram_app, telegram_bot, updater
 from .durations import duration_label, duration_short
 from .utils import (
     fmt_date,
@@ -168,17 +169,24 @@ def create_app() -> Flask:
         )
         is_admin_user = bool(g.get("current_user") and g.get("current_user", {}).get("is_admin"))
         admin_nav_stats = None
+        update_state = None
         if is_admin_user and request.path.startswith("/admin"):
             try:
                 admin_nav_stats = db.admin_stats()
             except Exception:
                 logger.exception("Не удалось посчитать admin nav stats")
+            try:
+                update_state = updater.quick_state()
+            except Exception:
+                logger.exception("Не удалось получить состояние обновлений")
         return {
             "settings": settings,
             "brand_name": brand,
             "current_user": g.get("current_user"),
             "is_admin": is_admin_user,
             "admin_nav_stats": admin_nav_stats,
+            "app_version": APP_VERSION,
+            "update_state": update_state,
             "current_year": datetime.now().year,
             "asset_version": app.config.get("ASSET_VERSION", "1"),
             "theme": theme,

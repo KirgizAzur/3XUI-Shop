@@ -1,6 +1,9 @@
 services:
   shop:
-    build: .
+    build:
+      context: .
+      args:
+        SHOP_BUILD_COMMIT: ${SHOP_BUILD_COMMIT:-}
     image: 3xui-shop:latest
     container_name: 3xui-shop
     restart: unless-stopped
@@ -12,10 +15,13 @@ services:
       SHOP_DATA_DIR: /data
       SHOP_DB_PATH: /data/shop.db
       SHOP_BACKUP_DIR: /data/backups
+      SHOP_UPDATER_DIR: /run/shop-updater
+      SHOP_BUILD_COMMIT: ${SHOP_BUILD_COMMIT:-}
     ports:
       - "${SHOP_PUBLISH_HOST:-127.0.0.1}:${SHOP_PUBLISH_PORT:-1488}:1488"
     volumes:
       - shop_data:/data
+      - ./updater:/run/shop-updater
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:1488/healthz', timeout=4)"]
       interval: 30s

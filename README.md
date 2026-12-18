@@ -556,7 +556,7 @@ src/shopweb/
   views/                 public, auth, account, admin, webhooks
   templates/             Jinja-шаблоны (лендинг, кабинет, админка)
   static/                CSS, JS, изображения
-tests/                   pytest: 195 тестов, включая fake 3x-ui
+tests/                   pytest: 201 тест, включая fake 3x-ui
 install.sh               автоустановка Ubuntu/Debian
 uninstall.sh             удаление
 Dockerfile               образ приложения
@@ -590,6 +590,53 @@ sqlite3 /opt/3xui-shop/data/shop.db ".backup '/root/shop-backup.db'"
 
 Восстановление: остановите сервис, замените `shop.db`, запустите сервис.
 
+### Автообновление из админки (Docker)
+
+В админке появился раздел **«Обновление»** (и блок в левом нижнем углу рядом с
+блоком **User**). Он проверяет последний коммит ветки `main` в GitHub и, если
+он новее текущей сборки, показывает кнопку **«Обновить»**.
+
+Кнопка доступна **только администраторам**. Обычные пользователи не могут
+запускать обновление кода панели.
+
+Веб-контейнер не получает Docker-сокет. Он кладёт запрос в каталог
+`/run/shop-updater` (bind-mount `./updater`), а хостовый обработчик
+`shop-updater` (systemd path unit) проверяет запрос, делает
+`git fetch` + `git merge --ff-only origin/main`, пересобирает Docker-образ и
+перезапускает контейнер. При ошибке сборки/запуска возвращает предыдущий
+коммит. База и загрузки в volume `shop_data` сохраняются.
+
+Однократная настройка на хосте (после обновления файлов репозитория):
+
+```bash
+cd /opt/3xui-shop
+sudo bash deploy/install-shop-updater.sh
+```
+
+Скрипт создаёт каталог `updater` с владельцем `10001:10001`, устанавливает
+`/usr/local/sbin/3xui-shop-updater` и включает `shop-updater.path`.
+Для ручной пересборки в Docker передавайте коммит в build-arg:
+
+```bash
+cd /opt/3xui-shop
+SHOP_BUILD_COMMIT=$(git rev-parse HEAD) docker compose \
+  -f docker-compose.yml -f docker-compose.portainer.yml \
+  up -d --build --force-recreate
+```
+
+Если кнопка пишет «Автообновление не подключено на хосте», проверьте:
+существует ли `/opt/3xui-shop/updater`, владелец ли `10001:10001`, и активна ли
+служба:
+
+```bash
+systemctl status shop-updater.path
+journalctl -u shop-updater.service -n 50 --no-pager
+cat /opt/3xui-shop/updater/last-update.log
+```
+
+Автообновление рассчитано на Docker-установку. Для systemd-установки без
+Docker обновляйте файлы вручную (раздел выше).
+
 ---
 
 ## Тесты
@@ -601,7 +648,7 @@ pytest
 
 Тесты не обращаются к реальной панели 3x-ui: для проверки API используется
 локальный fake-сервер, а выдача подписки проверяется end-to-end с ним.
-В текущей версии — **195 тестов**; отдельно покрыты подтверждение e-mail,
+В текущей версии — **201 тест**; отдельно покрыты подтверждение e-mail,
 уведомления поддержки, синхронизация лимитов IP/HWID, платежи, рефералы,
 автопродление, бэкапы и восстановление, а также параллельные продления
 одного ключа, запрет пробного периода после платной покупки, фоновая выдача

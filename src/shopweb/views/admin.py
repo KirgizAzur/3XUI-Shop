@@ -26,7 +26,7 @@ from flask import (
 )
 
 from .. import analytics as analytics_service
-from .. import auth, connect_guide, db, media, notifications, payments, provisioning, telegram_bot, xui
+from .. import auth, connect_guide, db, media, notifications, payments, provisioning, telegram_bot, updater, xui
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
@@ -102,6 +102,7 @@ def _admin_nav() -> list[dict]:
         {"endpoint": "admin.promos", "label": "Промокоды", "icon": "gift"},
         {"endpoint": "admin.tickets", "label": "Поддержка", "icon": "chat"},
         {"endpoint": "admin.settings", "label": "Настройки", "icon": "settings"},
+        {"endpoint": "admin.updates", "label": "Обновление", "icon": "refresh"},
     ]
 
 
@@ -1433,3 +1434,74 @@ def export_users():
         ])
     data = io.BytesIO(buffer.getvalue().encode("utf-8-sig"))
     return send_file(data, as_attachment=True, download_name="users.csv", mimetype="text/csv")
+
+
+# ---------------------------------------------------------------------------
+# Обновление панели
+# ---------------------------------------------------------------------------
+
+def _updates_context(*, requested: str = "") -> dict:
+    info = updater.check_for_update(force=request.args.get("check") == "1")
+    raw_status = updater.read_status()
+    view = updater.public_status(raw_status)
+    pending = bool(
+        requested
+        or view["state"] in {"queued", "running"}
+    )
+    return {
+        "nav": _admin_nav(),
+        "active": "admin.updates",
+        "update": info,
+        "status": view,
+        "update_pending": pending,
+        "requested_id": requested,
+        "update_log": updater.read_log_tail(),
+        "updater_configured": updater.is_configured(),
+        "repo_url": updater.repo_url(),
+    }
+
+
+@bp.get("/updates")
+def updates():
+    requested = (request.args.get("requested") or "").strip()
+    if not updater.REQUEST_ID_RE.fullmatch(requested):
+        requested = ""
+    return render_template("admin/updates.html", **_updates_context(requested=requested))
+
+
+@bp.get("/updates/status")
+def updates_status():
+    response = jsonify(updater.status_payload())
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.post("/updates/run")
+def updates_run():
+    user = auth.current_user()
+    if not auth.rate_limit(f"update-run:{int(user['id'])}", 3, 300):
+        flash("Слишком частые запросы обновления. Подождите несколько минут.", "warning")
+        return redirect(url_for("admin.updates"))
+    info = updater.check_for_update(force=True)
+    if not info.get("ok"):
+        flash(info.get("error") or "Не удалось проверить обновления.", "danger")
+        return redirect(url_for("admin.updates"))
+    if not info.get("available"):
+        flash("Установлена последняя версия — обновление не требуется.", "success")
+        return redirect(url_for("admin.updates"))
+    if not updater.is_configured():
+        flash(
+            "Автообновление не подключено на хосте. Установите службу shop-updater — "
+            "подробности в README, раздел «Автообновление».",
+            "danger",
+        )
+        return redirect(url_for("admin.updates"))
+    try:
+        request_id = updater.write_request(
+            user, info["latest"]["sha"]
+        )
+    except updater.UpdateError as exc:
+        flash(str(exc), "warning")
+        return redirect(url_for("admin.updates"))
+    flash("Запрос на обновление отправлен. Панель перезапустится автоматически.", "success")
+    return redirect(url_for("admin.updates", requested=request_id))

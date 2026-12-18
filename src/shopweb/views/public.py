@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, redirect, render_template, request, send_from_directory, url_for
 
-from .. import config, connect_guide, db
+from .. import __version__, config, connect_guide, db
 from ..auth import current_user
 from ..durations import duration_to_months
 from ..utils import plan_discount_percent
@@ -91,7 +91,7 @@ def privacy():
 def health():
     try:
         db.get_settings()
-        return jsonify({"ok": True, "version": "1.0.0"})
+        return jsonify({"ok": True, "version": __version__})
     except Exception as exc:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(exc)}), 500
 

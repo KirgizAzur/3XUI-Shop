@@ -129,3 +129,9 @@ SESSION_COOKIE_SAMESITE = "Lax"
 MAX_CONTENT_LENGTH = 64 * 1024 * 1024
 
 LOG_LEVEL = (os.getenv("SHOP_LOG_LEVEL") or "INFO").upper()
+
+# Автообновление панели: общий каталог с хостовым обработчиком обновлений.
+UPDATER_DIR = Path(os.getenv("SHOP_UPDATER_DIR") or "/run/shop-updater").expanduser()
+BUILD_COMMIT = (os.getenv("SHOP_BUILD_COMMIT") or "").strip()
+UPDATE_REPO = (os.getenv("SHOP_UPDATE_REPO") or "KirgizAzur/3XUI-Shop").strip()
+UPDATE_BRANCH = (os.getenv("SHOP_UPDATE_BRANCH") or "main").strip()

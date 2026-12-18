@@ -890,6 +890,64 @@
     });
   }
 
+  function initUpdatePoll() {
+    const holder = $("[data-update-poll]");
+    if (!holder || holder.dataset.updatePollBound === "1") return;
+    holder.dataset.updatePollBound = "1";
+    const url = holder.dataset.statusUrl;
+    if (!url) return;
+    const requested = holder.dataset.requestId || "";
+    const live = $("[data-update-live-text]");
+    let attempts = 0;
+    let stopped = false;
+    let timer = null;
+    const setText = (text) => {
+      if (live && text) live.textContent = text;
+    };
+    const stop = () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+    const poll = async () => {
+      if (stopped || !document.body.contains(holder)) return;
+      attempts++;
+      try {
+        const response = await fetch(url, {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("status request failed");
+        const data = await response.json();
+        if (data.state === "queued" || data.state === "running") {
+          setText(
+            data.message ||
+              (data.state === "queued"
+                ? "Запрос передан обработчику обновления…"
+                : "Пересобираем образ и перезапускаем панель…")
+          );
+        }
+        const matches = !requested || data.request_id === requested;
+        if (matches && (data.state === "success" || data.state === "error")) {
+          stop();
+          window.location.reload();
+          return;
+        }
+      } catch (error) {
+        // Контейнер перезапускается: продолжаем ждать и опрашивать снова.
+        setText("Панель перезапускается… Ждём, пока контейнер снова станет доступен.");
+      }
+      if (attempts < 70) {
+        timer = setTimeout(poll, 2500);
+      } else {
+        setText(
+          "Обновление занимает больше времени, чем ожидалось. Проверьте статус на странице или лог обработчика на хосте."
+        );
+      }
+    };
+    timer = setTimeout(poll, 700);
+  }
+
   function initRegisterValidation() {
     const form = $("[data-register-form]");
     if (!form || form.dataset.registerBound === "1") return;
@@ -1052,6 +1110,7 @@
     initLogoPicker();
     initAdminSidebar();
     initAccountDelete();
+    initUpdatePoll();
     initGuideHelp();
     initAppOpen();
     initYooKassaWidgets();

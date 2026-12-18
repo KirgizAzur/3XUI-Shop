@@ -22,6 +22,10 @@ data/
 backups/
 *.log
 
+# Автообновление: запросы, статусы и кэш хостового обработчика
+updater/*
+!updater/.gitkeep
+
 # ОС / IDE
 .DS_Store
 Thumbs.db

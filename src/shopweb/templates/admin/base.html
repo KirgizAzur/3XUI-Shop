@@ -38,9 +38,27 @@
     </nav>
 
     <div class="admin-sidebar-bottom">
+      <a class="admin-update-link {{ 'is-active' if active == 'admin.updates' }}" href="{{ url_for('admin.updates') }}">
+        <span class="admin-update-ico">{{ icon('refresh', 16) }}</span>
+        <span class="admin-update-copy">
+          <small>Обновление</small>
+          <strong>
+            {% if update_state and update_state.running %}Устанавливается…
+            {% elif update_state and update_state.available %}Доступно обновление
+            {% else %}Проверить обновления{% endif %}
+          </strong>
+        </span>
+        {% if update_state and update_state.available and not update_state.running %}
+          <span class="nav-count">1</span>
+        {% endif %}
+      </a>
       <a class="admin-user" href="{{ url_for('account.dashboard') }}" title="Открыть личный кабинет">
         <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
-        <div><strong>{{ current_user.username or current_user.name or 'Администратор' }}</strong><span>{{ current_user.email }}</span></div>
+        <div>
+          <small class="admin-user-role">User</small>
+          <strong>{{ current_user.username or current_user.name or 'Администратор' }}</strong>
+          <span>{{ current_user.email }}</span>
+        </div>
       </a>
     </div>
   </aside>
