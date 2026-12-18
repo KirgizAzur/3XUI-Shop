@@ -78,7 +78,7 @@ def test_registration_requires_email_confirmation(app, client, monkeypatch):
     assert client.get("/account/").status_code == 200
 
 
-def test_verify_email_status_autologins_pending_client(app, client, monkeypatch):
+def test_verify_email_status_does_not_autologin_other_client(app, client, monkeypatch):
     captured = _configure_smtp(app, monkeypatch)
     register(client, "polladmin@test.local")
     client.post("/logout")
@@ -92,14 +92,32 @@ def test_verify_email_status_autologins_pending_client(app, client, monkeypatch)
     assert "E-mail подтверждён" in verified_page.get_data(as_text=True)
     assert db.get_user_by_email("polluser@test.local")["email_verified"] == 1
 
-    # Исходная вкладка/браузер ещё ждёт; опрос статуса сам входит в аккаунт.
+    # Подтверждение в другом браузере не должно создавать сессию в этой вкладке:
+    # статус только сообщает об успехе и отправляет на страницу входа.
     status = client.get("/verify-email/status")
     data = status.get_json()
     assert data["verified"] is True
-    assert data["redirect"].startswith("/account/")
-    assert "email_verified=1" in data["redirect"]
+    assert data["redirect"].startswith("/login")
     assert status.headers["Cache-Control"] == "no-store"
-    assert client.get("/account/").status_code == 200
+    assert client.get("/account/").status_code == 302
+    # В браузере, где была открыта ссылка из письма, вход остаётся.
+    assert verifier.get("/account/").status_code == 200
+
+
+def test_verify_email_status_cannot_login_as_existing_verified_user(
+    app, client, monkeypatch
+):
+    _configure_smtp(app, monkeypatch)
+    register(client, "victimadmin@test.local")
+    client.post("/logout")
+
+    attacker = app.test_client()
+    attacker.post("/verify-email", data={"email": "victimadmin@test.local"})
+    status = attacker.get("/verify-email/status")
+    assert status.status_code == 200
+    assert status.get_json()["verified"] is False
+    assert attacker.get("/admin/").status_code == 302
+    assert attacker.get("/account/").status_code == 302
 
 
 def test_failed_verification_email_does_not_create_account(app, client, monkeypatch):

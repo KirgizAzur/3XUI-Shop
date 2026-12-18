@@ -511,11 +511,14 @@ def verify_email():
                         )
                     else:
                         pending_reg = None
-            session["verify_email"] = email
             needs_verification = bool(
                 (user and not user.get("is_banned") and not user.get("email_verified", 1))
                 or pending_reg
             )
+            if needs_verification:
+                session["verify_email"] = email
+            else:
+                session.pop("verify_email", None)
             if needs_verification and not sent:
                 flash(
                     "Не удалось отправить письмо. Попробуйте ещё раз позже.",
@@ -698,10 +701,11 @@ def verify_email_status():
                 session.pop("verify_email", None)
                 return status(True, url_for("account.dashboard"))
             return status(True, url_for("auth.login"))
-        db.delete_email_verifications(int(user["id"]), "register")
-        auth.login_user(user)
         session.pop("verify_email", None)
-        return status(True, url_for("account.dashboard", email_verified=1))
+        # Подтверждение e-mail само по себе не является входом: письмо могло
+        # прийти на чужой/известный адрес. В исходной вкладке после подтверждения
+        # в другом браузере показываем страницу входа, а не создаём сессию.
+        return status(True, url_for("auth.login"))
     if current and current.get("email_verified", 1) and not current.get("is_banned"):
         return status(True, url_for("account.dashboard"))
     return status(False)
