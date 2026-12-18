@@ -31,36 +31,60 @@ def _configure(monkeypatch, tmp_path: Path, build: str = OLD_SHA) -> Path:
     return tmp_path
 
 
-def test_updates_page_is_admin_only(app, client, monkeypatch, tmp_path):
-    _configure(monkeypatch, tmp_path)
+def test_update_button_is_hidden_by_default_and_admin_only(app, client, monkeypatch, tmp_path):
+    _configure(monkeypatch, tmp_path, build=OLD_SHA)
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(OLD_SHA))
     register(client, "firstadmin@test.local")
+    updater.check_for_update()
+    page = client.get("/admin/").get_data(as_text=True)
+    assert "admin-update-btn" not in page
+    assert "Доступно обновление" not in page
+    assert ">User<" in page
+    assert "firstadmin@test.local" in page
+    # Отдельной вкладки/страницы обновления больше нет.
+    assert 'href="/admin/updates"' not in page
+    assert client.get("/admin/updates").status_code == 404
+
     client.post("/logout")
     register(client, "regular@test.local")
-    response = client.get("/admin/updates")
-    assert response.status_code == 403
+    regular = client.get("/admin/").get_data(as_text=True)
+    assert "admin-update-btn" not in regular
     assert client.post("/admin/updates/run").status_code == 403
     assert client.get("/admin/updates/status").status_code == 403
-    client.post("/logout")
-    assert client.get("/admin/updates").status_code == 302
 
 
-def test_update_page_shows_update_and_queues_request(app, client, monkeypatch, tmp_path):
-    _configure(monkeypatch, tmp_path)
-    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest())
+def test_update_button_appears_on_any_admin_page_when_new_version_exists(
+    app, client, monkeypatch, tmp_path
+):
+    _configure(monkeypatch, tmp_path, build=OLD_SHA)
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(NEW_SHA))
     register(client, "upadmin@test.local", username="upadmin", name="Админ Обновлений")
-    page = client.get("/admin/updates").get_data(as_text=True)
+    updater.check_for_update()
+    page = client.get("/admin/users").get_data(as_text=True)
+    assert "admin-update-btn" in page
     assert "Доступно обновление" in page
-    assert "Новая версия панели" in page
-    assert NEW_SHA[:12] in page
     assert "Обновить" in page
+    assert NEW_SHA[:12] in page
     assert ">User<" in page
     assert "upadmin@test.local" in page
-    assert 'href="/admin/updates"' in page
+    assert "data-update-poll" not in page
 
-    response = client.post("/admin/updates/run", follow_redirects=False)
+
+def test_update_button_queues_request_and_returns_to_same_page(
+    app, client, monkeypatch, tmp_path
+):
+    _configure(monkeypatch, tmp_path, build=OLD_SHA)
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(NEW_SHA))
+    register(client, "upadmin@test.local", username="upadmin")
+    updater.check_for_update()
+
+    response = client.post(
+        "/admin/updates/run", data={"next": "/admin/users?q=test"}, follow_redirects=False
+    )
     assert response.status_code == 302
-    assert response.headers["Location"].startswith("/admin/updates?requested=")
-    request_id = response.headers["Location"].split("requested=", 1)[1]
+    location = response.headers["Location"]
+    assert location.startswith("/admin/users?q=test&update_requested=")
+    request_id = location.split("update_requested=", 1)[1]
     assert re.fullmatch(r"[a-f0-9]{24}", request_id)
     payload = json.loads((tmp_path / "request.json").read_text(encoding="utf-8"))
     assert payload["request_id"] == request_id
@@ -68,12 +92,11 @@ def test_update_page_shows_update_and_queues_request(app, client, monkeypatch, t
     assert payload["requested_by"]["username"] == "upadmin"
     assert "password" not in json.dumps(payload).lower()
 
-    pending = client.get(response.headers["Location"]).get_data(as_text=True)
+    pending = client.get(location).get_data(as_text=True)
     assert "data-update-poll" in pending
     assert 'data-request-id="' + request_id + '"' in pending
-    assert "Обновление запускается" in pending
+    assert "Устанавливаем обновление" in pending or "Доступно обновление" in pending
 
-    # Имитируем ответ хостового обработчика.
     (tmp_path / "status.json").write_text(
         json.dumps(
             {
@@ -95,33 +118,50 @@ def test_update_page_shows_update_and_queues_request(app, client, monkeypatch, t
     assert data["state"] == "success"
     assert data["request_id"] == request_id
     assert data["running"] is False
-    history = client.get("/admin/updates").get_data(as_text=True)
-    assert "Обновление установлено" in history
-    assert "Успешно" in history
+
+    # После перезапуска контейнера сборка уже новая — кнопка исчезает, показываем уведомление.
+    monkeypatch.setattr(updater.config, "BUILD_COMMIT", NEW_SHA)
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(NEW_SHA))
+    updater.reset_cache()
+    updater.check_for_update()
+    done = client.get("/admin/users?updated=1").get_data(as_text=True)
+    assert "admin-update-btn" not in done
+    assert "Обновление установлено — панель перезапущена и доступна." in done
+    assert ">User<" in done
 
 
 def test_update_run_does_nothing_when_already_latest(app, client, monkeypatch, tmp_path):
     _configure(monkeypatch, tmp_path, build=NEW_SHA)
-    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest())
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(NEW_SHA))
     register(client, "latestadmin@test.local")
-    page = client.get("/admin/updates").get_data(as_text=True)
-    assert "Последняя версия" in page
-    assert "Установлена последняя версия" in page
-    response = client.post("/admin/updates/run", follow_redirects=True)
+    updater.check_for_update()
+    page = client.get("/admin/").get_data(as_text=True)
+    assert "admin-update-btn" not in page
+    assert "Доступно обновление" not in page
+    response = client.post(
+        "/admin/updates/run", data={"next": "/admin/"}, follow_redirects=True
+    )
     assert response.status_code == 200
     assert "Установлена последняя версия" in response.get_data(as_text=True)
     assert not (tmp_path / "request.json").exists()
 
 
 def test_update_run_requires_host_updater(app, client, monkeypatch, tmp_path):
-    _configure(monkeypatch, Path(tmp_path / "missing"))
-    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest())
+    missing = tmp_path / "missing"
+    _configure(monkeypatch, missing, build=OLD_SHA)
+    monkeypatch.setattr(updater, "_fetch_latest", lambda: _latest(NEW_SHA))
     register(client, "nohelper@test.local")
-    page = client.get("/admin/updates").get_data(as_text=True)
-    assert "Автообновление не подключено на хосте" in page
-    response = client.post("/admin/updates/run", follow_redirects=True)
+    updater.check_for_update()
+    page = client.get("/admin/").get_data(as_text=True)
+    assert "Доступно обновление" in page
+    assert "не подключено на хосте" in page
+    assert "admin-update-btn" not in page
+    response = client.post(
+        "/admin/updates/run", data={"next": "/admin/"}, follow_redirects=True
+    )
     assert response.status_code == 200
     assert "Автообновление не подключено на хосте" in response.get_data(as_text=True)
+    assert not (missing / "request.json").exists()
 
 
 def test_write_request_rejects_while_running(app, monkeypatch, tmp_path):

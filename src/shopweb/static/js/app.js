@@ -930,7 +930,13 @@
         const matches = !requested || data.request_id === requested;
         if (matches && (data.state === "success" || data.state === "error")) {
           stop();
-          window.location.reload();
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.delete("update_requested");
+          nextUrl.searchParams.set(
+            data.state === "success" ? "updated" : "update_error",
+            "1"
+          );
+          window.location.replace(nextUrl.toString());
           return;
         }
       } catch (error) {

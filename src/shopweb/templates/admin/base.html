@@ -38,20 +38,42 @@
     </nav>
 
     <div class="admin-sidebar-bottom">
-      <a class="admin-update-link {{ 'is-active' if active == 'admin.updates' }}" href="{{ url_for('admin.updates') }}">
-        <span class="admin-update-ico">{{ icon('refresh', 16) }}</span>
-        <span class="admin-update-copy">
-          <small>Обновление</small>
-          <strong>
-            {% if update_state and update_state.running %}Устанавливается…
-            {% elif update_state and update_state.available %}Доступно обновление
-            {% else %}Проверить обновления{% endif %}
-          </strong>
-        </span>
-        {% if update_state and update_state.available and not update_state.running %}
-          <span class="nav-count">1</span>
-        {% endif %}
-      </a>
+      {% set requested_update = request.args.get('update_requested', '') %}
+      {% set update_pending = update_state and (update_state.running or requested_update) %}
+      {% if update_state and (update_state.available or update_state.running) %}
+        <div class="admin-update-box{{ ' is-running' if update_state.running else '' }}"{% if update_pending %} data-update-poll="1" data-status-url="{{ url_for('admin.updates_status') }}" data-request-id="{{ requested_update }}"{% endif %}>
+          <div class="admin-update-head">
+            <span class="admin-update-ico">{{ icon('refresh', 16) }}</span>
+            <span class="admin-update-copy">
+              <small>Обновление</small>
+              {% if update_state.running %}
+                <strong>Устанавливаем обновление…</strong>
+              {% else %}
+                <strong>Доступно обновление</strong>
+              {% endif %}
+            </span>
+            {% if update_state.available and not update_state.running %}<span class="nav-count">1</span>{% endif %}
+          </div>
+          {% if update_state.running %}
+            <div class="admin-update-note" data-update-live-text>Пересобираем панель и перезапускаем контейнер. Страница обновится сама.</div>
+          {% else %}
+            <div class="admin-update-meta">Сейчас {{ update_state.version }}{% if update_state.build_short %} · {{ update_state.build_short }}{% endif %}{% if update_state.latest %} → {{ update_state.latest.short }}{% endif %}</div>
+            {% if update_state.status == 'error' and update_state.status_message %}
+              <div class="admin-update-error">{{ update_state.status_message }}</div>
+            {% endif %}
+            {% if update_state.configured %}
+              <form method="post" action="{{ url_for('admin.updates_run') }}" class="admin-update-form" data-busy-text="Запускаем обновление…">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                <button class="btn btn-primary btn-sm admin-update-btn" type="submit"{% if update_pending %} disabled{% endif %}>{{ icon('refresh', 14) }} Обновить</button>
+              </form>
+              <div class="admin-update-hint">Вышла новая версия панели — можно обновить в один клик.</div>
+            {% else %}
+              <div class="admin-update-error">Автообновление не подключено на хосте. Установите службу shop-updater — инструкция в README.</div>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endif %}
       <a class="admin-user" href="{{ url_for('account.dashboard') }}" title="Открыть личный кабинет">
         <span class="avatar">{{ (current_user.username or current_user.name or current_user.email)[0]|upper }}</span>
         <div>
@@ -90,6 +112,16 @@
         </div>
       {% endif %}
     {% endwith %}
+
+    {% if request.args.get('updated') == '1' %}
+      <div class="toast-stack admin-toasts" data-toasts>
+        <div class="toast toast-success" role="status"><span class="toast-icon">{{ icon('check', 17) }}</span><span>Обновление установлено — панель перезапущена и доступна.</span></div>
+      </div>
+    {% elif request.args.get('update_error') == '1' and update_state and update_state.status_message %}
+      <div class="toast-stack admin-toasts" data-toasts>
+        <div class="toast toast-danger" role="status"><span class="toast-icon">{{ icon('alert', 17) }}</span><span>{{ update_state.status_message }}</span></div>
+      </div>
+    {% endif %}
 
     <div class="admin-content">
       {% block content %}{% endblock %}

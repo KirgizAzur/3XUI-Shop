@@ -25,7 +25,8 @@ from . import __version__, config
 
 logger = logging.getLogger(__name__)
 
-CACHE_TTL_SECONDS = 300
+CACHE_TTL_SECONDS = 120
+ERROR_CACHE_TTL_SECONDS = 30
 STALE_RUNNING_SECONDS = 15 * 60
 REQUEST_ID_RE = re.compile(r"^[a-f0-9]{16,64}$")
 MAX_LOG_CHARS = 5000
@@ -99,7 +100,7 @@ def _fetch_latest() -> dict[str, Any]:
             "Accept": "application/vnd.github+json",
             "User-Agent": "3XUI-Shop-Updater",
         },
-        timeout=6,
+        timeout=5,
     )
     response.raise_for_status()
     payload = response.json()
@@ -155,7 +156,8 @@ def check_for_update(force: bool = False) -> dict[str, Any]:
     now = time.time()
     with _cache_lock:
         cached = dict(_memory_cache)
-    if not force and cached["at"] and now - cached["at"] < CACHE_TTL_SECONDS:
+    ttl = ERROR_CACHE_TTL_SECONDS if cached.get("error") else CACHE_TTL_SECONDS
+    if not force and cached["at"] and now - cached["at"] < ttl:
         latest = cached["latest"]
         error = cached["error"]
     else:
@@ -280,6 +282,7 @@ def quick_state() -> dict[str, Any]:
         "latest": latest,
         "running": status["state"] in {"queued", "running"},
         "status": status["state"],
+        "status_message": status["message"],
     }
 
 

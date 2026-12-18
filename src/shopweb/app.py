@@ -176,6 +176,10 @@ def create_app() -> Flask:
             except Exception:
                 logger.exception("Не удалось посчитать admin nav stats")
             try:
+                # В production проверяем обновления при заходе в админку (кэш 2 мин),
+                # чтобы кнопка «Обновить» появлялась сама, когда вышла новая версия.
+                if not app.config.get("TESTING"):
+                    updater.check_for_update()
                 update_state = updater.quick_state()
             except Exception:
                 logger.exception("Не удалось получить состояние обновлений")

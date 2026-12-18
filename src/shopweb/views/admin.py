@@ -30,7 +30,7 @@ from .. import auth, connect_guide, db, media, notifications, payments, provisio
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
-from ..utils import fmt_money
+from ..utils import fmt_money, safe_next
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 logger = logging.getLogger(__name__)
@@ -102,7 +102,6 @@ def _admin_nav() -> list[dict]:
         {"endpoint": "admin.promos", "label": "Промокоды", "icon": "gift"},
         {"endpoint": "admin.tickets", "label": "Поддержка", "icon": "chat"},
         {"endpoint": "admin.settings", "label": "Настройки", "icon": "settings"},
-        {"endpoint": "admin.updates", "label": "Обновление", "icon": "refresh"},
     ]
 
 
@@ -1440,33 +1439,8 @@ def export_users():
 # Обновление панели
 # ---------------------------------------------------------------------------
 
-def _updates_context(*, requested: str = "") -> dict:
-    info = updater.check_for_update(force=request.args.get("check") == "1")
-    raw_status = updater.read_status()
-    view = updater.public_status(raw_status)
-    pending = bool(
-        requested
-        or view["state"] in {"queued", "running"}
-    )
-    return {
-        "nav": _admin_nav(),
-        "active": "admin.updates",
-        "update": info,
-        "status": view,
-        "update_pending": pending,
-        "requested_id": requested,
-        "update_log": updater.read_log_tail(),
-        "updater_configured": updater.is_configured(),
-        "repo_url": updater.repo_url(),
-    }
-
-
-@bp.get("/updates")
-def updates():
-    requested = (request.args.get("requested") or "").strip()
-    if not updater.REQUEST_ID_RE.fullmatch(requested):
-        requested = ""
-    return render_template("admin/updates.html", **_updates_context(requested=requested))
+def _update_back_target() -> str:
+    return safe_next(request.form.get("next"), url_for("admin.dashboard"))
 
 
 @bp.get("/updates/status")
@@ -1479,29 +1453,29 @@ def updates_status():
 @bp.post("/updates/run")
 def updates_run():
     user = auth.current_user()
+    target = _update_back_target()
     if not auth.rate_limit(f"update-run:{int(user['id'])}", 3, 300):
         flash("Слишком частые запросы обновления. Подождите несколько минут.", "warning")
-        return redirect(url_for("admin.updates"))
-    info = updater.check_for_update(force=True)
+        return redirect(target)
+    info = updater.check_for_update()
     if not info.get("ok"):
         flash(info.get("error") or "Не удалось проверить обновления.", "danger")
-        return redirect(url_for("admin.updates"))
+        return redirect(target)
     if not info.get("available"):
         flash("Установлена последняя версия — обновление не требуется.", "success")
-        return redirect(url_for("admin.updates"))
+        return redirect(target)
     if not updater.is_configured():
         flash(
             "Автообновление не подключено на хосте. Установите службу shop-updater — "
             "подробности в README, раздел «Автообновление».",
             "danger",
         )
-        return redirect(url_for("admin.updates"))
+        return redirect(target)
     try:
-        request_id = updater.write_request(
-            user, info["latest"]["sha"]
-        )
+        request_id = updater.write_request(user, info["latest"]["sha"])
     except updater.UpdateError as exc:
         flash(str(exc), "warning")
-        return redirect(url_for("admin.updates"))
-    flash("Запрос на обновление отправлен. Панель перезапустится автоматически.", "success")
-    return redirect(url_for("admin.updates", requested=request_id))
+        return redirect(target)
+    flash("Обновление запущено. Панель перезапустится автоматически.", "success")
+    sep = "&" if "?" in target else "?"
+    return redirect(f"{target}{sep}update_requested={request_id}")

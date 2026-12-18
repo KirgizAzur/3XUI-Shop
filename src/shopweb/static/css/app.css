@@ -1955,3 +1955,16 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .update-actions form, .update-actions .btn { width: 100%; }
   .update-actions .btn { justify-content: center; }
 }
+
+/* --- Компактный блок «Обновление» в левом нижнем углу (только когда есть новая версия) --- */
+.admin-update-box { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 10px; border: 1px solid rgba(var(--accent-rgb), .30); background: rgba(var(--accent-rgb), .075); }
+.admin-update-box.is-running { border-color: rgba(var(--accent-rgb), .22); }
+.admin-update-head { display: flex; align-items: center; gap: 9px; }
+.admin-update-head .admin-update-copy { flex: 1; min-width: 0; }
+.admin-update-head .nav-count { margin-left: 0; }
+.admin-update-meta { font-size: 10.5px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.admin-update-form { margin: 1px 0 0; }
+.admin-update-btn { width: 100%; justify-content: center; }
+.admin-update-hint { font-size: 10px; line-height: 1.4; color: var(--muted); }
+.admin-update-note { font-size: 10.5px; line-height: 1.45; color: var(--text-2); }
+.admin-update-error { font-size: 10.5px; line-height: 1.45; color: #ffb3c0; background: rgba(251, 113, 133, .08); border: 1px solid rgba(251, 113, 133, .22); border-radius: 7px; padding: 5px 7px; }
