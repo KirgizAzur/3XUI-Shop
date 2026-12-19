@@ -371,8 +371,9 @@ def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_wi
     html = response.get_data(as_text=True)
     assert "Без лимита" in html
     assert "Безлимит" in html
-    assert "Трафик" in html
-    assert "Устройства" in html
+    assert 'class="plan-spec-label"' not in html
+    assert 'class="plan-start"' in html
+    assert "Старт после покупки" in html
     assert "Срок подписки" not in html
     assert "Все популярные протоколы" not in html
 

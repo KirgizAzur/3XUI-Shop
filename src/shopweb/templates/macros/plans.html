@@ -43,25 +43,18 @@
   <div class="plan-specs">
     <div class="plan-spec">
       <span class="plan-spec-icon">{{ icon('wifi', 15) }}</span>
-      <div class="plan-spec-body">
-        <span class="plan-spec-value">{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Безлимит{% endif %}</span>
-        <span class="plan-spec-label">Трафик</span>
-      </div>
+      <span class="plan-spec-value">{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Безлимит{% endif %}</span>
     </div>
     <div class="plan-spec">
       <span class="plan-spec-icon">{{ icon('users', 15) }}</span>
-      <div class="plan-spec-body">
-        <span class="plan-spec-value">{% if plan.device_limit %}{{ plan.device_limit }} {{ 'Устройство' if plan.device_limit == 1 else ('Устройства' if plan.device_limit in [2, 3, 4] else 'Устройств') }}{% else %}Без лимита{% endif %}</span>
-        <span class="plan-spec-label">{% if plan.device_limit %}Включено в подписку{% else %}Устройства{% endif %}</span>
-      </div>
+      <span class="plan-spec-value">{% if plan.device_limit %}{{ plan.device_limit }} {{ 'Устройство' if plan.device_limit == 1 else ('Устройства' if plan.device_limit in [2, 3, 4] else 'Устройств') }}{% else %}Без лимита{% endif %}</span>
     </div>
-    <div class="plan-spec">
-      <span class="plan-spec-icon">{{ icon('clock', 15) }}</span>
-      <div class="plan-spec-body">
-        <span class="plan-spec-value">После оплаты</span>
-        <span class="plan-spec-label">{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}</span>
-      </div>
-    </div>
+    <button type="button" class="plan-start"
+            aria-label="{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}"
+            title="{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}">
+      <span class="plan-start-icon">{{ icon('clock', 16) }}</span>
+      <span class="plan-start-tip" role="tooltip">{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}</span>
+    </button>
   </div>
   <a class="btn {{ 'btn-primary' if featured else 'btn-soft' }} btn-block plan-cta" data-plan-cta href="{{ primary_url }}">Выбрать тариф {{ icon('arrow-right', 16) }}</a>
 </article>

@@ -163,17 +163,18 @@ def test_tariff_card_matches_shelbynet_layout(app, client):
         ">7 дней</button>",
         ">14 дней</button>",
         "50 ГБ",
-        "Трафик",
         "1 Устройство",
-        "Включено в подписку",
         "Старт после первого использования",
-        "После оплаты",
         "Выбрать тариф",
     ):
         assert needle in html, needle
     assert 'class="btn btn-soft btn-block plan-cta"' in html
-    assert html.count('class="plan-spec-body"') == 3
-    assert '<span class="plan-spec-label">Старт после первого использования</span>' in html
+    assert html.count('class="plan-spec"') == 2
+    assert 'class="plan-spec-label"' not in html
+    assert "Трафик" not in html
+    assert "Включено в подписку" not in html
+    assert 'class="plan-start"' in html
+    assert '<span class="plan-start-tip" role="tooltip">Старт после первого использования</span>' in html
     assert "data-plan-duration-option" in html
     assert "option=1" in html
     # Весь блок длительностей на карточке — не больше четырёх кнопок.
@@ -217,6 +218,6 @@ def test_card_shows_purchase_start_when_flag_disabled(app, client):
         start_on_first_use=0, duration_value=7, duration_unit="day",
     )
     html = client.get("/tariffs").get_data(as_text=True)
-    assert "После оплаты" in html
     assert "Старт после покупки" in html
     assert "Старт после первого использования" not in html
+    assert '<span class="plan-start-tip" role="tooltip">Старт после покупки</span>' in html
