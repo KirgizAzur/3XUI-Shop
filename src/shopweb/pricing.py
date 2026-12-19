@@ -89,6 +89,7 @@ def price_option_meta(option: dict[str, Any], index: int = 0) -> dict[str, Any]:
     months = max(0.01, duration_to_months(value, unit))
     days = max(1.0, duration_to_hours(value, unit) / 24.0)
     per_day = math.floor((price / days) * 100 + 1e-9) / 100
+    old_price = option.get("old_price")
     return {
         **option,
         "index": index,
@@ -97,6 +98,8 @@ def price_option_meta(option: dict[str, Any], index: int = 0) -> dict[str, Any]:
         "per_month": round(price / months, 2),
         "per_day": per_day,
         "per_day_text": f"{per_day:.2f}".replace(".", ",") + " ₽ в день",
+        "price_input": f"{price:g}",
+        "old_price_input": f"{float(old_price):g}" if old_price else "",
         "discount_percent": plan_discount_percent(price, option.get("old_price")),
     }
 

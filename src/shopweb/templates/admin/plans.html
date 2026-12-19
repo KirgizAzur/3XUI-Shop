@@ -9,56 +9,64 @@
 <div class="panel">
   <div class="panel-head"><h3>{{ icon('plus', 18) }} Новый тариф</h3></div>
   {% if hosts %}
-    <form method="post" action="{{ url_for('admin.plan_create') }}" class="form-grid plan-create-form">
+    <form method="post" action="{{ url_for('admin.plan_create') }}" class="plan-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="field"><span>Сервер</span>
-        <select class="input" name="host_id" required>
-          {% for host in hosts %}<option value="{{ host.id }}">{{ host.name }}</option>{% endfor %}
-        </select>
-      </label>
-      <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Пример: Базовый"></label>
-      <div class="field field-wide">
-        <div class="plan-options-head"><span>Сроки и цены</span><span class="field-hint">Клиент выберет один из сроков на карточке тарифа. До 4 сроков в одном тарифе; цена — в рублях, старая цена необязательна.</span></div>
-        <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
-          <div class="plan-option-row">
-            <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Срок" placeholder="Срок">
-            <select class="input" name="option_unit" aria-label="Единица срока">
-              <option value="hour">Часы</option><option value="day">Дни</option><option value="month" selected>Месяцы</option><option value="year">Годы</option>
-            </select>
-            <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="Цена, ₽">
-            <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
-            <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+      <div class="plan-form-left">
+        <label class="field"><span>Сервер</span>
+          <select class="input" name="host_id" required>
+            {% for host in hosts %}<option value="{{ host.id }}">{{ host.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="field plan-options-field">
+          <div class="plan-options-head"><span>Сроки и цены</span></div>
+          <div class="plan-option-cols" aria-hidden="true"><span>число</span><span>месяц</span><span>цена</span><span>старая цена</span><span></span></div>
+          <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
+            <div class="plan-option-row">
+              <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Число" placeholder="7">
+              <select class="input" name="option_unit" aria-label="Месяц или другая единица срока">
+                <option value="hour">Час</option><option value="day">День</option><option value="month" selected>Месяц</option><option value="year">Год</option>
+              </select>
+              <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="₽">
+              <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="—">
+              <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+            </div>
+          </div>
+          <div class="plan-options-foot">
+            <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
+            <span class="field-hint">До 4 сроков</span>
           </div>
         </div>
-        <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
       </div>
-      <label class="field"><span>Лимит устройств</span>
-        <div class="device-limit-row">
-          <input class="input" type="number" name="device_limit" min="0" max="1000" value="0">
-          <select class="input device-limit-type" name="device_limit_type">
-            <option value="ip" selected>Limit IP</option>
-            <option value="hwid">Limit HWID</option>
-          </select>
+      <div class="plan-form-right">
+        <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Пример: Базовый"></label>
+        <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" maxlength="24" placeholder="Хит"></label>
+        <label class="field"><span>Лимит устройств</span>
+          <div class="device-limit-row">
+            <input class="input" type="number" name="device_limit" min="0" max="1000" value="0">
+            <select class="input device-limit-type" name="device_limit_type">
+              <option value="ip" selected>Limit IP</option>
+              <option value="hwid">Limit HWID</option>
+            </select>
+          </div>
+        </label>
+        <label class="field"><span>Лимит трафика, ГБ</span>
+          <div class="traffic-renewal-row">
+            <input class="input" type="number" name="traffic_limit_gb" min="0" step="1" value="0" placeholder="0 — без лимита">
+            <select class="input" name="traffic_renewal_mode">
+              <option value="reset" selected>Сброс при продлении</option>
+              <option value="carry">Перенос остатка</option>
+            </select>
+          </div>
+        </label>
+        <div class="form-grid-3 plan-toggle-grid field-wide">
+          <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use"><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
+          <label class="checkbox checkbox-card"><input type="checkbox" name="is_featured"><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
+          <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" checked><span><strong>Активен</strong><small>Показывать на сайте</small></span></label>
         </div>
-      </label>
-      <label class="field"><span>Лимит трафика, ГБ</span>
-        <div class="traffic-renewal-row">
-          <input class="input" type="number" name="traffic_limit_gb" min="0" step="1" value="0" placeholder="0 — без лимита">
-          <select class="input" name="traffic_renewal_mode">
-            <option value="reset" selected>Сброс при продлении</option>
-            <option value="carry">Перенос остатка</option>
-          </select>
-        </div>
-      </label>
-      <div class="form-grid-3 plan-toggle-grid field-wide">
-        <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use"><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
-        <label class="checkbox checkbox-card"><input type="checkbox" name="is_featured"><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
-        <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" checked><span><strong>Активен</strong><small>Показывать на сайте</small></span></label>
+        <label class="field field-wide"><span>Что входит (по одному пункту на строку)</span><textarea class="input textarea" name="features" rows="3"></textarea></label>
+        <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="0" min="0" max="999"></label>
+        <button class="btn btn-primary" type="submit">{{ icon('plus', 16) }} Создать</button>
       </div>
-      <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" maxlength="24" placeholder="Хит"></label>
-      <label class="field field-wide"><span>Что входит (по одному пункту на строку)</span><textarea class="input textarea" name="features" rows="3"></textarea></label>
-      <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="0" min="0" max="999"></label>
-      <button class="btn btn-primary" type="submit">{{ icon('plus', 16) }} Создать</button>
     </form>
   {% else %}
     <div class="empty-inline">Сначала добавьте сервер. <a href="{{ url_for('admin.host_new') }}">Добавить сервер</a></div>
@@ -78,61 +86,69 @@
             <span class="badge badge-{{ 'success' if plan.is_active else 'muted' }}">{{ 'Активен' if plan.is_active else 'Выключен' }}</span>
             {{ icon('chevron-down', 16) }}
           </summary>
-          <form method="post" action="{{ url_for('admin.plan_update', plan_id=plan.id) }}" class="form-grid plan-create-form">
+          <form method="post" action="{{ url_for('admin.plan_update', plan_id=plan.id) }}" class="plan-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label class="field"><span>Сервер</span>
-              <select class="input" name="host_id">
-                {% for host in hosts %}<option value="{{ host.id }}" {{ 'selected' if host.id == plan.host_id }}>{{ host.name }}</option>{% endfor %}
-              </select>
-            </label>
-            <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required placeholder="Пример: Базовый"></label>
-            <div class="field field-wide">
-              <div class="plan-options-head"><span>Сроки и цены</span><span class="field-hint">Первый срок используется для автопродления и по умолчанию. До 4 сроков в одном тарифе.</span></div>
-              <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
-                {% for option in plan.price_options %}
-                  <div class="plan-option-row">
-                    <input class="input" type="number" name="option_value" min="1" max="10000" value="{{ option.value }}" required aria-label="Срок" placeholder="Срок">
-                    <select class="input" name="option_unit" aria-label="Единица срока">
-                      <option value="hour" {{ 'selected' if option.unit == 'hour' }}>Часы</option>
-                      <option value="day" {{ 'selected' if option.unit == 'day' }}>Дни</option>
-                      <option value="month" {{ 'selected' if option.unit == 'month' }}>Месяцы</option>
-                      <option value="year" {{ 'selected' if option.unit == 'year' }}>Годы</option>
-                    </select>
-                    <input class="input" type="number" name="option_price" min="0" step="0.01" value="{{ option.price }}" required aria-label="Цена" placeholder="Цена, ₽">
-                    <input class="input" type="number" name="option_old_price" min="0" step="0.01" value="{{ option.old_price or '' }}" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
-                    <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
-                  </div>
-                {% endfor %}
-              </div>
-              <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
-            </div>
-            <label class="field"><span>Лимит устройств</span>
-              <div class="device-limit-row">
-                <input class="input" type="number" name="device_limit" value="{{ plan.device_limit or 0 }}" min="0" max="1000">
-                <select class="input device-limit-type" name="device_limit_type">
-                  <option value="ip" {{ 'selected' if plan.device_limit_type != 'hwid' }}>Limit IP</option>
-                  <option value="hwid" {{ 'selected' if plan.device_limit_type == 'hwid' }}>Limit HWID</option>
+            <div class="plan-form-left">
+              <label class="field"><span>Сервер</span>
+                <select class="input" name="host_id">
+                  {% for host in hosts %}<option value="{{ host.id }}" {{ 'selected' if host.id == plan.host_id }}>{{ host.name }}</option>{% endfor %}
                 </select>
+              </label>
+              <div class="field plan-options-field">
+                <div class="plan-options-head"><span>Сроки и цены</span></div>
+                <div class="plan-option-cols" aria-hidden="true"><span>число</span><span>месяц</span><span>цена</span><span>старая цена</span><span></span></div>
+                <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
+                  {% for option in plan.price_options %}
+                    <div class="plan-option-row">
+                      <input class="input" type="number" name="option_value" min="1" max="10000" value="{{ option.value }}" required aria-label="Число" placeholder="7">
+                      <select class="input" name="option_unit" aria-label="Месяц или другая единица срока">
+                        <option value="hour" {{ 'selected' if option.unit == 'hour' }}>Час</option>
+                        <option value="day" {{ 'selected' if option.unit == 'day' }}>День</option>
+                        <option value="month" {{ 'selected' if option.unit == 'month' }}>Месяц</option>
+                        <option value="year" {{ 'selected' if option.unit == 'year' }}>Год</option>
+                      </select>
+                      <input class="input" type="number" name="option_price" min="0" step="0.01" value="{{ option.price_input }}" required aria-label="Цена" placeholder="₽">
+                      <input class="input" type="number" name="option_old_price" min="0" step="0.01" value="{{ option.old_price_input }}" aria-label="Старая цена" placeholder="—">
+                      <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+                    </div>
+                  {% endfor %}
+                </div>
+                <div class="plan-options-foot">
+                  <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
+                  <span class="field-hint">До 4 сроков</span>
+                </div>
               </div>
-            </label>
-            <label class="field"><span>Лимит трафика, ГБ</span>
-              <div class="traffic-renewal-row">
-                <input class="input" type="number" name="traffic_limit_gb" value="{{ plan.traffic_limit_gb or 0 }}" min="0" step="1" placeholder="0 — без лимита">
-                <select class="input" name="traffic_renewal_mode">
-                  <option value="reset" {{ 'selected' if plan.traffic_renewal_mode != 'carry' }}>Сброс при продлении</option>
-                  <option value="carry" {{ 'selected' if plan.traffic_renewal_mode == 'carry' }}>Перенос остатка</option>
-                </select>
-              </div>
-            </label>
-            <div class="form-grid-3 plan-toggle-grid field-wide">
-              <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use" {{ 'checked' if plan.start_on_first_use }}><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
-              <label class="checkbox checkbox-card"><input type="checkbox" name="is_featured" {{ 'checked' if plan.is_featured }}><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
-              <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" {{ 'checked' if plan.is_active }}><span><strong>Активен</strong><small>Показывать на сайте</small></span></label>
             </div>
-            <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" value="{{ plan.badge or '' }}" maxlength="24"></label>
-            <label class="field field-wide"><span>Что входит</span><textarea class="input textarea" name="features" rows="3">{{ plan.features or '' }}</textarea></label>
-            <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="{{ plan.sort_order }}" min="0" max="999"></label>
-            <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button>
+            <div class="plan-form-right">
+              <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required placeholder="Пример: Базовый"></label>
+              <label class="field"><span>Бейдж</span><input class="input" type="text" name="badge" value="{{ plan.badge or '' }}" maxlength="24"></label>
+              <label class="field"><span>Лимит устройств</span>
+                <div class="device-limit-row">
+                  <input class="input" type="number" name="device_limit" value="{{ plan.device_limit or 0 }}" min="0" max="1000">
+                  <select class="input device-limit-type" name="device_limit_type">
+                    <option value="ip" {{ 'selected' if plan.device_limit_type != 'hwid' }}>Limit IP</option>
+                    <option value="hwid" {{ 'selected' if plan.device_limit_type == 'hwid' }}>Limit HWID</option>
+                  </select>
+                </div>
+              </label>
+              <label class="field"><span>Лимит трафика, ГБ</span>
+                <div class="traffic-renewal-row">
+                  <input class="input" type="number" name="traffic_limit_gb" value="{{ plan.traffic_limit_gb or 0 }}" min="0" step="1" placeholder="0 — без лимита">
+                  <select class="input" name="traffic_renewal_mode">
+                    <option value="reset" {{ 'selected' if plan.traffic_renewal_mode != 'carry' }}>Сброс при продлении</option>
+                    <option value="carry" {{ 'selected' if plan.traffic_renewal_mode == 'carry' }}>Перенос остатка</option>
+                  </select>
+                </div>
+              </label>
+              <div class="form-grid-3 plan-toggle-grid field-wide">
+                <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use" {{ 'checked' if plan.start_on_first_use }}><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
+                <label class="checkbox checkbox-card"><input type="checkbox" name="is_featured" {{ 'checked' if plan.is_featured }}><span><strong>Выбор клиентов</strong><small>Показывать этот тариф с бейджем «Выбор клиентов»</small></span></label>
+                <label class="checkbox checkbox-card"><input type="checkbox" name="is_active" {{ 'checked' if plan.is_active }}><span><strong>Активен</strong><small>Показывать на сайте</small></span></label>
+              </div>
+              <label class="field field-wide"><span>Что входит</span><textarea class="input textarea" name="features" rows="3">{{ plan.features or '' }}</textarea></label>
+              <label class="field"><span>Сортировка</span><input class="input" type="number" name="sort_order" value="{{ plan.sort_order }}" min="0" max="999"></label>
+              <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} Сохранить</button>
+            </div>
           </form>
           <div class="plan-delete">
             <form method="post" action="{{ url_for('admin.plan_delete', plan_id=plan.id) }}" data-confirm="Скрыть тариф из продажи? Существующие подписки продолжат работать.">
@@ -150,12 +166,12 @@
 
 <template id="plan-option-template">
   <div class="plan-option-row">
-    <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Срок" placeholder="Срок">
-    <select class="input" name="option_unit" aria-label="Единица срока">
-      <option value="hour">Часы</option><option value="day">Дни</option><option value="month" selected>Месяцы</option><option value="year">Годы</option>
+    <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Число" placeholder="7">
+    <select class="input" name="option_unit" aria-label="Месяц или другая единица срока">
+      <option value="hour">Час</option><option value="day">День</option><option value="month" selected>Месяц</option><option value="year">Год</option>
     </select>
-    <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="Цена, ₽">
-    <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
+    <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="₽">
+    <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="—">
     <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
   </div>
 </template>

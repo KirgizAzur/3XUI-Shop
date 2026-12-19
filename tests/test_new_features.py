@@ -297,7 +297,8 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Старт после первого использования" in html
     assert 'name="option_unit"' in html
     assert 'name="option_value"' in html
-    assert "Годы" in html
+    assert "Год" in html
+    assert "старая цена" in html
     assert "Выбор клиентов" in html
     assert "100 ГБ" in html
 

@@ -1056,7 +1056,8 @@ a.admin-user:hover { background: rgba(255, 255, 255, .04); }
 .plan-admin-price s { font-size: 11px; margin-left: 4px; }
 .plan-admin-item summary > .icon { color: var(--muted); transition: transform .2s; }
 .plan-admin-item[open] summary > .icon { transform: rotate(180deg); }
-.plan-admin-item .plan-create-form { padding: 15px; border-top: 1px solid var(--line); }
+.plan-admin-item .plan-create-form,
+.plan-admin-item .plan-form { padding: 15px; border-top: 1px solid var(--line); }
 .plan-create-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: end; }
 .plan-create-form .field-wide { grid-column: 1 / -1; }
 .plan-delete { padding: 0 15px 15px; }
@@ -2002,4 +2003,35 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 @media (max-width: 700px) {
   .plan-option-row { grid-template-columns: 1fr 1fr; }
   .plan-option-row .plan-option-remove { grid-column: 2; justify-self: end; }
+}
+
+/* --- Админка: компактная форма тарифа --- */
+.plan-form { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 18px; align-items: start; }
+.plan-form-left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.plan-form-right { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; min-width: 0; }
+.plan-form-right > * { min-width: 0; }
+.plan-form-right .input { min-width: 0; }
+.plan-options-field { gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .015); }
+.plan-options-field .plan-options-head { margin-bottom: 0; }
+.plan-options-field .plan-options-head > span:first-child { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.plan-option-cols, .plan-option-row { display: grid; grid-template-columns: 50px 86px minmax(0, 1fr) minmax(0, 1fr) 28px; gap: 6px; align-items: center; }
+.plan-option-cols { padding: 0 1px; color: var(--muted); font-size: 10px; line-height: 1.2; }
+.plan-option-cols span:nth-child(4) { white-space: nowrap; }
+.plan-option-row .input { width: 100%; min-width: 0; padding-left: 8px; padding-right: 6px; font-size: 12px; }
+.plan-option-row select.input { padding-right: 2px; }
+.plan-option-row .plan-option-remove { width: 28px; height: 34px; }
+.plan-options-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-options-foot .plan-option-add { margin-top: 0; }
+.plan-options-foot .field-hint { margin: 0; font-size: 10px; }
+@media (max-width: 1100px) {
+  .plan-form { grid-template-columns: 340px minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .plan-form { grid-template-columns: 1fr; }
+  .plan-form-right { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .plan-form-right { grid-template-columns: 1fr; }
+  .plan-option-cols, .plan-option-row { grid-template-columns: 44px 78px minmax(0, 1fr) minmax(0, 1fr) 26px; gap: 4px; }
+  .plan-option-row .plan-option-remove { width: 26px; }
 }
