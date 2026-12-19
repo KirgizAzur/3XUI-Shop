@@ -163,7 +163,7 @@ def test_tariff_card_matches_shelbynet_layout(app, client):
         ">7 дней</button>",
         ">14 дней</button>",
         "50 ГБ",
-        "1 Устройство",
+        "1 Устройство (IP)",
         "Старт после первого использования",
         "Выбрать тариф",
     ):

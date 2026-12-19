@@ -47,7 +47,7 @@
     </div>
     <div class="plan-spec">
       <span class="plan-spec-icon">{{ icon('users', 15) }}</span>
-      <span class="plan-spec-value">{% if plan.device_limit %}{{ plan.device_limit }} {{ 'Устройство' if plan.device_limit == 1 else ('Устройства' if plan.device_limit in [2, 3, 4] else 'Устройств') }}{% else %}Без лимита{% endif %}</span>
+      <span class="plan-spec-value">{% if plan.device_limit %}{{ plan.device_limit }} {{ 'Устройство' if plan.device_limit == 1 else ('Устройства' if plan.device_limit in [2, 3, 4] else 'Устройств') }} ({{ 'HWID' if plan.device_limit_type == 'hwid' else 'IP' }}){% else %}Без лимита{% endif %}</span>
     </div>
     <button type="button" class="plan-start"
             aria-label="{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}"
