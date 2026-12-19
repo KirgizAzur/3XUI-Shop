@@ -108,6 +108,8 @@ def test_profile_password_fields_and_mismatch(client):
     assert 'name="new_password2"' in page
     assert "Сменить пароль" in page
     assert "Изменить пароль" not in page
+    assert "При смене адрес изменится только после перехода по ссылке из письма" not in page
+    assert '<button type="submit" class="btn btn-soft">Сменить пароль</button>' in page
     # Новый пароль и повтор стоят в одном двухколоночном ряду.
     new_pos = page.index('name="new_password"')
     assert "form-grid-2" in page[max(0, new_pos - 500):new_pos]

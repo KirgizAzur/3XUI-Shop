@@ -29,7 +29,6 @@
           <label class="field">
             <span>E-mail для восстановления</span>
             <input class="input" type="email" name="email" value="{{ user.email }}" required autocomplete="email">
-            <span class="field-hint">{% if user.email_verified %}E-mail подтверждён.{% else %}E-mail пока не подтверждён.{% endif %} При смене адрес изменится только после перехода по ссылке из письма.</span>
           </label>
           <button type="submit" class="btn btn-soft">Сохранить изменения</button>
         </form>
@@ -79,7 +78,7 @@
               <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password2" required minlength="8" autocomplete="new-password"><button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button></div>
             </label>
           </div>
-          <button type="submit" class="btn btn-soft">{{ icon('check', 16) }} Сменить пароль</button>
+          <button type="submit" class="btn btn-soft">Сменить пароль</button>
         </form>
       </div>
 
