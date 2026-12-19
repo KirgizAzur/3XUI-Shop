@@ -1,0 +1,37 @@
+{% from "macros/icons.html" import icon %}
+{% macro key_actions(key, return_to='') -%}
+<div class="key-actions">
+  <details class="row-actions key-edit-actions">
+    <summary class="icon-link key-action-btn" title="Редактировать" aria-label="Редактировать">{{ icon('edit', 15) }}</summary>
+    <div class="row-actions-pop">
+      <form method="post" action="{{ url_for('admin.key_expiry', key_id=key.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ return_to }}">
+        <input class="input input-xs" type="text" name="duration" placeholder="30h / 5d / 1m / 1g / 0" required>
+        <button class="btn btn-soft btn-xs" type="submit">Задать срок</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.key_traffic', key_id=key.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ return_to }}">
+        <input class="input input-xs" type="text" name="traffic" placeholder="1gb / 0" required>
+        <button class="btn btn-soft btn-xs" type="submit">Задать трафик</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.key_limit_type', key_id=key.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ return_to }}">
+        <select class="input input-xs" name="device_limit_type">
+          <option value="ip" {{ 'selected' if key.device_limit_type != 'hwid' }}>Limit IP</option>
+          <option value="hwid" {{ 'selected' if key.device_limit_type == 'hwid' }}>Limit HWID</option>
+        </select>
+        <button class="btn btn-soft btn-xs" type="submit">Сменить лимит</button>
+      </form>
+      <form method="post" action="{{ url_for('admin.key_delete', key_id=key.id) }}" data-confirm="Удалить подписку и клиента в панели?" data-confirm-action="Удалить" class="danger-inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ return_to }}">
+        <button class="btn btn-danger btn-xs" type="submit">{{ icon('trash', 12) }} Удалить</button>
+      </form>
+    </div>
+  </details>
+  <a class="icon-link key-action-btn" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener" title="Открыть" aria-label="Открыть">{{ icon('external', 15) }}</a>
+</div>
+{%- endmacro %}

@@ -922,15 +922,16 @@ def key_limit_type(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
+    back = safe_next(request.form.get("next"), url_for("admin.keys"))
     limit_type = (request.form.get("device_limit_type") or "").strip()
     if limit_type not in {"ip", "hwid"}:
         flash("Неверный тип лимита", "danger")
-        return redirect(url_for("admin.keys"))
+        return redirect(back)
     db.update_key(key_id, device_limit_type=limit_type)
     host = db.get_host(int(key["host_id"]))
     if not host:
         flash("Тип лимита сохранён в базе, но сервер подписки не найден", "warning")
-        return redirect(url_for("admin.keys"))
+        return redirect(back)
     try:
         xui.upsert_client(
             host,
@@ -952,7 +953,7 @@ def key_limit_type(key_id: int):
             f"Лимит подписки переключён на {'HWID' if limit_type == 'hwid' else 'IP'}",
             "success",
         )
-    return redirect(url_for("admin.keys"))
+    return redirect(back)
 
 
 @bp.post("/keys/<int:key_id>/expiry")
@@ -960,6 +961,7 @@ def key_expiry(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
+    back = safe_next(request.form.get("next"), url_for("admin.keys"))
     raw = (request.form.get("duration") or "").strip().lower().replace(" ", "")
     unlimited = raw in {"0", "0h", "0d", "0m", "0g"}
     if unlimited:
@@ -977,7 +979,7 @@ def key_expiry(key_id: int):
             new_dt = add_duration(datetime.now(timezone.utc), value, unit)
         except (ValueError, KeyError, OverflowError):
             flash("Укажите срок: 30h, 5d, 1m, 1g или 0 (бессрочно)", "danger")
-            return redirect(url_for("admin.keys"))
+            return redirect(back)
         success_message = "Срок подписки обновлён в базе и в панели"
     db.update_key(
         key_id,
@@ -997,7 +999,7 @@ def key_expiry(key_id: int):
         flash(success_message, "success")
     except xui.PanelError as exc:
         flash(f"В базе срок изменён, но панель вернула ошибку: {exc}", "warning")
-    return redirect(url_for("admin.keys"))
+    return redirect(back)
 
 
 @bp.post("/keys/<int:key_id>/traffic")
@@ -1005,6 +1007,7 @@ def key_traffic(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
+    back = safe_next(request.form.get("next"), url_for("admin.keys"))
     raw = (request.form.get("traffic") or "").strip().lower().replace(" ", "")
     try:
         if raw in {"0", "0gb", "0tb"}:
@@ -1021,7 +1024,7 @@ def key_traffic(key_id: int):
             raise ValueError
     except ValueError:
         flash("Укажите трафик: 1gb, 1tb или 0 (бесконечно)", "danger")
-        return redirect(url_for("admin.keys"))
+        return redirect(back)
     db.update_key(key_id, traffic_limit_gb=limit)
     host = db.get_host(int(key["host_id"]))
     try:
@@ -1044,7 +1047,7 @@ def key_traffic(key_id: int):
         )
     except xui.PanelError as exc:
         flash(f"В базе трафик изменён, но панель вернула ошибку: {exc}", "warning")
-    return redirect(url_for("admin.keys"))
+    return redirect(back)
 
 
 @bp.post("/keys/<int:key_id>/delete")
@@ -1052,6 +1055,7 @@ def key_delete(key_id: int):
     key = db.get_key(key_id)
     if not key:
         abort(404)
+    back = safe_next(request.form.get("next"), url_for("admin.user_detail", user_id=int(key["user_id"])))
     host = db.get_host(int(key["host_id"]))
     removed = False
     try:
@@ -1063,7 +1067,7 @@ def key_delete(key_id: int):
         flash("Подписка удалена", "success")
     else:
         flash("Подписка удалена из базы, но клиент в панели 3x-ui не был удалён", "warning")
-    return redirect(url_for("admin.user_detail", user_id=int(key["user_id"])))
+    return redirect(back)
 
 
 # ---------------------------------------------------------------------------

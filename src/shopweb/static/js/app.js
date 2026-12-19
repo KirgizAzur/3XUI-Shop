@@ -523,6 +523,53 @@
     }, pollInterval);
   }
 
+  function initKeyActions() {
+    $$("details.key-edit-actions").forEach((details) => {
+      if (details.dataset.keyActionsBound === "1") return;
+      details.dataset.keyActionsBound = "1";
+      const summary = details.querySelector("summary");
+      const pop = details.querySelector(".row-actions-pop");
+      if (!summary || !pop) return;
+      const place = () => {
+        const rect = summary.getBoundingClientRect();
+        const width = pop.offsetWidth || 250;
+        const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+        pop.style.left = Math.round(left) + "px";
+        pop.style.top = Math.round(rect.bottom + 6) + "px";
+        const height = pop.offsetHeight || 220;
+        if (rect.bottom + 6 + height > window.innerHeight - 8 && rect.top - height - 6 > 8) {
+          pop.style.top = Math.round(rect.top - height - 6) + "px";
+        }
+      };
+      details.addEventListener("toggle", () => {
+        if (!details.open) {
+          pop.classList.remove("is-floating");
+          return;
+        }
+        pop.classList.add("is-floating");
+        place();
+        requestAnimationFrame(place);
+      });
+      document.addEventListener("click", (event) => {
+        if (details.open && !details.contains(event.target)) {
+          details.open = false;
+        }
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && details.open) {
+          details.open = false;
+          summary.focus();
+        }
+      });
+      window.addEventListener("resize", () => {
+        if (details.open) place();
+      });
+      window.addEventListener("scroll", () => {
+        if (details.open) place();
+      }, true);
+    });
+  }
+
   function initPlanOptions() {
     $$("[data-plan-card]").forEach((card) => {
       if (card.dataset.planOptionsBound === "1") return;
@@ -1215,6 +1262,7 @@
     initHostTests();
     initOrderPoll();
     initPlanOptions();
+    initKeyActions();
     initPlanOptionRows();
     initEmailVerifiedSignal();
     initVerifyPoll();

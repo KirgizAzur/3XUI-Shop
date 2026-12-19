@@ -1,5 +1,6 @@
 {% extends "admin/base.html" %}
 {% from "macros/icons.html" import icon, flags %}
+{% from "macros/key_actions.html" import key_actions %}
 {% from "macros/ui.html" import pager %}
 
 {% block title %}{{ target.username or target.email }}{% endblock %}
@@ -110,7 +111,7 @@
   {% if keys %}
     <div class="table-wrap">
       <table class="data-table">
-        <thead><tr><th>Сервер</th><th>Email клиента</th><th>Действует до</th><th>Осталось</th><th></th></tr></thead>
+        <thead><tr><th>Сервер</th><th>Email клиента</th><th>Действует до</th><th>Осталось</th><th>Действия</th></tr></thead>
         <tbody>
           {% for key in keys %}
             <tr>
@@ -118,7 +119,7 @@
               <td class="mono small">{{ key.email }}</td>
               <td>{% if key.is_pending %}После подключения{% else %}{{ key.expiry_at|expiry }}{% endif %}</td>
               <td>{{ key.time_left }}</td>
-              <td><a class="icon-link" href="{{ url_for('account.subscription', key_id=key.id) }}" target="_blank" rel="noopener" title="Открыть">{{ icon('external', 15) }}</a></td>
+              <td class="key-actions-cell">{{ key_actions(key, request.path) }}</td>
             </tr>
           {% endfor %}
         </tbody>
