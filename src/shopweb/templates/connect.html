@@ -23,26 +23,12 @@
 <section class="section section-tight">
   <div class="container">
     <div class="connect-layout">
-      <div class="panel connect-instruction-panel">
-        <div class="panel-head"><h3>{{ icon('manual', 18) }} Инструкция</h3></div>
-        {% if intro %}
+      {% if intro %}
+        <div class="panel connect-instruction-panel">
+          <div class="panel-head"><h3>{{ icon('manual', 18) }} Инструкция</h3></div>
           <div class="connect-instructions">{{ intro }}</div>
-        {% else %}
-          <div class="connect-instructions">Откройте личный кабинет, перейдите к подписке и нажмите кнопку приложения под ссылкой — оно откроется и добавит подписку автоматически. Если приложение ещё не установлено, скачайте его ниже.</div>
-        {% endif %}
-      </div>
-
-      <div class="panel connect-quick-hint">
-        <div>
-          <h3>{{ icon('external', 18) }} Быстрое подключение</h3>
-          <p>На странице подписки под ссылкой есть кнопки приложений. Нажмите нужную — приложение откроется и добавит подписку автоматически.</p>
         </div>
-        {% if current_user %}
-          <a class="btn btn-primary" href="{{ url_for('account.subscriptions') }}">Мои подписки</a>
-        {% else %}
-          <a class="btn btn-primary" href="{{ url_for('auth.login', next=url_for('account.subscriptions')) }}">Войти</a>
-        {% endif %}
-      </div>
+      {% endif %}
 
       {% if devices %}
         <div class="device-grid">

@@ -24,7 +24,10 @@ def test_connect_page_available_without_apps(app, client):
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "Как подключиться" in html
-    assert "Быстрое подключение" in html
+    assert "Быстрое подключение" not in html
+    assert "На странице подписки под ссылкой есть кнопки приложений" not in html
+    assert 'class="panel connect-instruction-panel"' not in html
+    assert "Откройте личный кабинет, перейдите к подписке" not in html
     assert "Приложения скоро появятся" in html
     admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
     assert 'value="iPhone | iPad | macOS"' in admin_html
@@ -59,6 +62,8 @@ def test_admin_can_save_connect_guides_for_devices(app, client):
     assert "example.com/happ" in db.get_setting("connect_devices")
 
     public = client.get("/connect").get_data(as_text=True)
+    assert 'class="panel connect-instruction-panel"' in public
+    assert "1. Скопируйте ссылку." in public
     assert "Android" in public
     assert "Happ" in public
     assert "v2rayTun" in public
@@ -148,7 +153,7 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
 def test_default_content_is_seeded(app, client):
     assert db.get_setting("hero_title") == "Интернет без границ"
     assert db.get_setting("privacy_text").startswith("Мы храним только данные")
-    assert db.get_setting("connect_intro").startswith("Выберите приложение")
+    assert db.get_setting("connect_intro") == ""
     devices_raw = db.get_setting("connect_devices")
     assert "На странице подписки нажмите кнопку" in devices_raw
     assert "Web Import" in devices_raw
@@ -156,6 +161,19 @@ def test_default_content_is_seeded(app, client):
     admin_html = client.get("/admin/settings?tab=content").get_data(as_text=True)
     assert 'name="connect_app_1_name"' in admin_html
     assert 'value="Happ"' in admin_html
+
+
+def test_legacy_default_connect_intro_is_cleared(app, client):
+    from shopweb.content_defaults import LEGACY_CONNECT_INTRO
+
+    db.set_setting("connect_intro", LEGACY_CONNECT_INTRO + "\n")
+    db.init_db()
+    assert db.get_setting("connect_intro") == ""
+    assert "connect-instruction-panel" not in client.get("/connect").get_data(as_text=True)
+
+    db.set_setting("connect_intro", "Моя инструкция")
+    db.init_db()
+    assert db.get_setting("connect_intro") == "Моя инструкция"
 
 
 def test_admin_can_save_global_apps(app, client):
