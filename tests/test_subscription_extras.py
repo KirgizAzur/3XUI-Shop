@@ -254,6 +254,13 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert 'data-copy-from="#ext-config-value-1-vless"' in page
     assert "Скопировать конфиг VLESS" in page
     assert "QR-код конфига" in page
+    assert page.count("data-copy-flash") == 4
+    assert "ext-country-code" not in page
+    assert 'class="flag-stack' in page
+    assert "Сначала выберите страну, затем протокол" not in page
+    assert "Страны и протоколы определяются по inbound" not in page
+    assert "ext-sub" not in page
+    assert "ext-foot" not in page
     assert 'class="card extended-card subscription-section" data-extended data-sub-section' in page
     assert 'data-section-toggle aria-expanded="false" aria-controls="extended-body"' in page
     assert 'id="extended-body" data-section-body aria-hidden="true" inert' in page
@@ -270,6 +277,7 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert "initExtendedProtocols();" in js
     assert "function autoSizeConfigTextareas" in js
     assert "autoSizeConfigTextareas(section)" in js
+    assert ("data-copy-flash" in js and "data-copy-icon-only" in js)
     assert "function initSubscriptionSections()" in js
     css = client.get("/static/css/app.css").get_data(as_text=True)
     assert ".ext-country-panel.is-active" in css

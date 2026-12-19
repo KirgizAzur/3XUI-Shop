@@ -167,7 +167,7 @@
         const ok = await copyText(text.trim());
         showToast(ok ? "Скопировано в буфер обмена" : "Не удалось скопировать — выделите текст вручную", ok ? "success" : "danger");
         if (ok) {
-          if (button.hasAttribute("data-copy-icon-only")) {
+          if (button.hasAttribute("data-copy-flash") || button.hasAttribute("data-copy-icon-only")) {
             button.classList.add("is-copied");
             setTimeout(() => { button.classList.remove("is-copied"); }, 1400);
           } else {

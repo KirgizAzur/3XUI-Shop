@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import BACKUP_DIR, DB_PATH
-from .content_defaults import CONTENT_DEFAULTS, LEGACY_CONNECT_INTRO
+from .content_defaults import CONTENT_DEFAULTS
 from .crypto import decrypt, encrypt
 from .durations import DEFAULT_DURATION_UNIT, duration_to_months, normalize_duration
 
@@ -559,14 +559,6 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_one_active "
         "ON tickets(user_id) WHERE status <> 'closed'"
     )
-    # Старый дефолтный текст «Общей инструкции» не должен считаться заданной инструкцией.
-    legacy_intro = conn.execute(
-        "SELECT value FROM settings WHERE key = 'connect_intro'"
-    ).fetchone()
-    if legacy_intro and legacy_intro["value"]:
-        normalized_intro = str(legacy_intro["value"]).replace("\r\n", "\n").strip()
-        if normalized_intro == LEGACY_CONNECT_INTRO.replace("\r\n", "\n").strip():
-            conn.execute("UPDATE settings SET value = '' WHERE key = 'connect_intro'")
     theme_row = conn.execute(
         "SELECT value FROM settings WHERE key = 'theme'"
     ).fetchone()

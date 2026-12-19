@@ -1,4 +1,4 @@
-{% from "macros/icons.html" import icon %}
+{% from "macros/icons.html" import icon, flags %}
 {% if extended and extended.countries %}
   <div class="card extended-card subscription-section" data-extended data-sub-section>
     <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="false" aria-controls="extended-body">
@@ -7,13 +7,11 @@
     </button>
     <div class="sub-section-body" id="extended-body" data-section-body aria-hidden="true" inert>
       <div class="sub-section-inner">
-    <p class="ext-sub">Сначала выберите страну, затем протокол — ниже появятся данные и готовая конфигурация для подключения именно этой страны.</p>
-
     <div class="ext-label">Страна</div>
     <div class="ext-countries">
       {% for country in extended.countries %}
         <button type="button" class="ext-country {{ 'is-active' if loop.first }}" data-ext-country="{{ country.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-          {% if country.code %}<span class="ext-country-code">{{ country.code }}</span>{% endif %}{{ country.name }}
+          {% if country.code %}{{ flags(country.code, 16) }} {% endif %}{{ country.name }}
         </button>
       {% endfor %}
     </div>
@@ -45,7 +43,7 @@
                 <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
                 <textarea class="input mono ext-config-text" id="ext-config-value-{{ country_index }}-{{ proto.key }}" data-ext-config-value rows="3" readonly aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">{{ proto.config }}</textarea>
                 <div class="ext-config-actions">
-                  <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                  <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
                   <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
                 </div>
                 <div class="qr-collapse ext-config-qr" id="ext-config-qr-{{ country_index }}-{{ proto.key }}" data-ext-config-qr-panel aria-hidden="true" inert>
@@ -67,10 +65,6 @@
       </div>
     {% endfor %}
 
-    <div class="ext-foot">
-      {{ icon('info', 13) }}
-      <span>Страны и протоколы определяются по inbound'ам сервера. Не нашли нужный протокол — напишите в поддержку.</span>
-    </div>
       </div>
     </div>
   </div>

@@ -337,11 +337,6 @@ CONNECT_DEVICES = [{'name': 'Android',
                            '1. Включите подключение в Karing на Apple TV.\r\n'
                            '2. Дождитесь статуса «Подключено».'}]}]
 
-LEGACY_CONNECT_INTRO = (
-    'Выберите приложение для вашего устройства ниже.\n'
-    'Инструкция по приложению откроется при нажатии на кнопку [?].'
-)
-
 CONTENT_DEFAULTS = {
     **CONTENT_SETTINGS,
     "connect_devices": json.dumps(CONNECT_DEVICES, ensure_ascii=False, separators=(",", ":")),

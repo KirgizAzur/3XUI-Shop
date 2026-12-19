@@ -163,17 +163,29 @@ def test_default_content_is_seeded(app, client):
     assert 'value="Happ"' in admin_html
 
 
-def test_legacy_default_connect_intro_is_cleared(app, client):
-    from shopweb.content_defaults import LEGACY_CONNECT_INTRO
-
-    db.set_setting("connect_intro", LEGACY_CONNECT_INTRO + "\n")
+def test_filled_connect_intro_survives_restart_and_saving(app, client):
+    intro = (
+        "Выберите приложение для вашего устройства ниже.\r\n"
+        "Инструкция по приложению откроется при нажатии на кнопку [?]."
+    )
+    db.set_setting("connect_intro", intro)
     db.init_db()
-    assert db.get_setting("connect_intro") == ""
-    assert "connect-instruction-panel" not in client.get("/connect").get_data(as_text=True)
+    assert db.get_setting("connect_intro") == intro
+    page = client.get("/connect").get_data(as_text=True)
+    assert 'class="panel connect-instruction-panel"' in page
+    assert "Инструкция по приложению откроется" in page
 
-    db.set_setting("connect_intro", "Моя инструкция")
+    _make_admin(client, "keepintro@test.local")
+    client.post(
+        "/admin/settings?tab=content",
+        data={"tab": "content", "connect_intro": intro, "hero_title": "Новый заголовок"},
+        follow_redirects=True,
+    )
+    assert db.get_setting("connect_intro") == intro
     db.init_db()
-    assert db.get_setting("connect_intro") == "Моя инструкция"
+    assert db.get_setting("connect_intro") == intro
+    page = client.get("/connect").get_data(as_text=True)
+    assert 'class="panel connect-instruction-panel"' in page
 
 
 def test_admin_can_save_global_apps(app, client):
