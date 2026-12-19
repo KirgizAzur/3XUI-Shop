@@ -644,14 +644,53 @@ def plans():
     )
 
 
+def _plan_options_from_form():
+    """Список сроков/цен из формы тарифа или None, если форма старая."""
+    if "option_value" not in request.form:
+        return None
+    from .. import pricing
+
+    values = request.form.getlist("option_value")
+    units = request.form.getlist("option_unit")
+    prices = request.form.getlist("option_price")
+    olds = request.form.getlist("option_old_price")
+    raw = []
+    for index, value in enumerate(values):
+        raw.append({
+            "value": value,
+            "unit": units[index] if index < len(units) else "month",
+            "price": prices[index] if index < len(prices) else "",
+            "old_price": olds[index] if index < len(olds) else "",
+        })
+    return pricing.parse_duration_options(raw)
+
+
 @bp.post("/plans")
 def plan_create():
     host_id = request.form.get("host_id", type=int)
     name = (request.form.get("name") or "").strip()
-    raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
-    duration_unit_raw = request.form.get("duration_unit") or "month"
-    duration_value, duration_unit = normalize_duration(raw_duration, duration_unit_raw)
-    price = request.form.get("price", type=float)
+    options = _plan_options_from_form()
+    if options is not None and not options:
+        flash("Укажите хотя бы один корректный срок и цену", "danger")
+        return redirect(url_for("admin.plans"))
+    if options and len(options) > 4:
+        flash("Можно настроить не более 4 сроков в одном тарифе", "danger")
+        return redirect(url_for("admin.plans"))
+    if options:
+        first = options[0]
+        duration_value, duration_unit = normalize_duration(first["value"], first["unit"])
+        raw_duration = duration_value
+        price = float(first["price"])
+        old_price = first["old_price"]
+    else:
+        raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
+        duration_value, duration_unit = normalize_duration(
+            raw_duration, request.form.get("duration_unit") or "month"
+        )
+        price = request.form.get("price", type=float)
+        old_price = request.form.get("old_price", type=float)
+        if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
+            old_price = None
     if not host_id or not db.get_host(host_id):
         flash("Выберите сервер", "danger")
     elif len(name) < 2:
@@ -661,9 +700,6 @@ def plan_create():
     elif price is None or not math.isfinite(price) or price < 0:
         flash("Укажите корректную цену", "danger")
     else:
-        old_price = request.form.get("old_price", type=float)
-        if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
-            old_price = None
         db.create_plan(
             host_id=host_id,
             name=name,
@@ -672,6 +708,7 @@ def plan_create():
             duration_unit=duration_unit,
             price=price,
             old_price=old_price,
+            duration_options=options if options else None,
             features=(request.form.get("features") or "").strip(),
             badge=(request.form.get("badge") or "").strip(),
             is_active=1 if request.form.get("is_active") else 0,
@@ -703,23 +740,37 @@ def plan_update(plan_id: int):
     if not plan:
         abort(404)
     name = (request.form.get("name") or "").strip()
-    raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
-    duration_unit_raw = request.form.get("duration_unit") or "month"
-    duration_value, duration_unit = normalize_duration(raw_duration, duration_unit_raw)
-    price = request.form.get("price", type=float)
-    if len(name) < 2 or raw_duration < 1 or price is None or not math.isfinite(price) or price < 0:
-        flash("Проверьте название, срок и цену", "danger")
+    options = _plan_options_from_form()
+    if options is not None and not options:
+        flash("Укажите хотя бы один корректный срок и цену", "danger")
+        return redirect(url_for("admin.plans"))
+    if options and len(options) > 4:
+        flash("Можно настроить не более 4 сроков в одном тарифе", "danger")
+        return redirect(url_for("admin.plans"))
+    if options:
+        first = options[0]
+        duration_value, duration_unit = normalize_duration(first["value"], first["unit"])
+        raw_duration = duration_value
+        price = float(first["price"])
+        old_price = first["old_price"]
     else:
+        raw_duration = request.form.get("duration_value", type=int) or request.form.get("months", type=int) or 0
+        duration_value, duration_unit = normalize_duration(
+            raw_duration, request.form.get("duration_unit") or "month"
+        )
+        price = request.form.get("price", type=float)
         old_price = request.form.get("old_price", type=float)
         if old_price is not None and (not math.isfinite(old_price) or old_price <= 0):
             old_price = None
+    if len(name) < 2 or raw_duration < 1 or price is None or not math.isfinite(price) or price < 0:
+        flash("Проверьте название, срок и цену", "danger")
+    else:
         new_limit_type = (
             request.form.get("device_limit_type")
             if request.form.get("device_limit_type") in {"ip", "hwid"}
             else "ip"
         )
-        db.update_plan(
-            plan_id,
+        fields = dict(
             host_id=request.form.get("host_id", type=int) or plan["host_id"],
             name=name,
             duration_value=duration_value,
@@ -743,6 +794,9 @@ def plan_update(plan_id: int):
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
         )
+        if options:
+            fields["duration_options"] = options
+        db.update_plan(plan_id, **fields)
         flash("Тариф обновлён", "success")
         if new_limit_type != (
             plan.get("device_limit_type")

@@ -22,7 +22,14 @@ def _landing_data() -> dict:
     groups = db.plans_by_host(active_only=True)
     plans = [plan for group in groups for plan in group["plans"]]
     hosts = db.list_hosts(active_only=True)
-    cheapest = min((float(p["price"]) for p in plans), default=0)
+    cheapest = min(
+        (
+            float(option["price"])
+            for plan in plans
+            for option in (plan.get("price_options") or [{"price": plan["price"]}])
+        ),
+        default=0,
+    )
     stats = db.admin_stats()
     for group in groups:
         for plan in group["plans"]:

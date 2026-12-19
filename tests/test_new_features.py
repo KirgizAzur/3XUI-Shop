@@ -31,7 +31,8 @@ def test_day_plan_price_is_shown_per_duration(app, client):
     host_id = db.create_host("Day price host", "https://panel.test", "token", "1")
     db.create_plan(host_id, "7 дней", 1, 20, duration_value=7, duration_unit="day")
     html = client.get("/tariffs").get_data(as_text=True)
-    assert "20 ₽ / 7 дн" in html
+    assert "2,85 ₽ в день" in html
+    assert "за 7 дней" in html
 
 
 def test_featured_plan_is_chosen_manually(app, client):
@@ -294,7 +295,8 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert "Лимит устройств" in html
     assert "Лимит трафика, ГБ" in html
     assert "Старт после первого использования" in html
-    assert 'name="duration_unit"' in html
+    assert 'name="option_unit"' in html
+    assert 'name="option_value"' in html
     assert "Годы" in html
     assert "Выбор клиентов" in html
     assert "100 ГБ" in html
@@ -367,9 +369,10 @@ def test_minimum_topup_is_one_ruble():
 def test_plan_card_shows_unlimited_and_start_after_purchase(app, client, host_with_plan):
     response = client.get("/tariffs")
     html = response.get_data(as_text=True)
-    assert "Без лимита IP" in html
-    assert "Без лимита трафика" in html
-    assert "Старт после покупки" in html
+    assert "Без лимита" in html
+    assert "Безлимитный" in html
+    assert "Трафик" in html
+    assert "Устройства" in html
     assert "Срок подписки" not in html
     assert "Все популярные протоколы" not in html
 

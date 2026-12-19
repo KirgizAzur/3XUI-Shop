@@ -1967,3 +1967,38 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .admin-update-hint { font-size: 10px; line-height: 1.4; color: var(--muted); }
 .admin-update-note { font-size: 10.5px; line-height: 1.45; color: var(--text-2); }
 .admin-update-error { font-size: 10.5px; line-height: 1.45; color: #ffb3c0; background: rgba(251, 113, 133, .08); border: 1px solid rgba(251, 113, 133, .22); border-radius: 7px; padding: 5px 7px; }
+
+/* --- Тарифы: выбор срока, как в ShelbyNET --- */
+.price-period { font-size: 12px; color: var(--muted); font-weight: 500; }
+.plan-per-day { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.plan-duration-label { margin: 16px 0 6px; font-size: 11.5px; color: var(--muted); }
+.plan-durations { display: flex; align-items: stretch; gap: 0; padding: 3px; margin-bottom: 14px; border: 1px solid rgba(148, 163, 184, .24); border-radius: 11px; background: rgba(255, 255, 255, .018); }
+.plan-duration { flex: 1 1 0; min-width: 0; appearance: none; cursor: pointer; padding: 8px 4px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color .15s, background .15s, color .15s; }
+.plan-duration:hover { color: var(--text); }
+.plan-duration.is-active { color: #fff; border-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .045); }
+.plan-specs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 13px 0 17px; border-top: 1px solid var(--line); }
+.plan-spec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.plan-spec-value { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 700; color: #fff; line-height: 1.3; }
+.plan-spec-value .icon { color: #9db4e0; flex: none; }
+.plan-spec-label { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.plan-card .plan-cta { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border: 1px solid transparent; background: #f1f4f9; color: #0b1220; font-size: 13px; font-weight: 700; box-shadow: none; }
+.plan-card .plan-cta:hover { background: #fff; color: #0b1220; transform: none; box-shadow: none; }
+.plan-card .plan-cta .icon { color: #0b1220; }
+.plan-card.is-featured .plan-cta { background: #fff; }
+.plan-option-rows { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.plan-option-row { display: grid; grid-template-columns: 90px 130px 1fr 1fr auto; gap: 8px; align-items: center; }
+.plan-option-row .input { width: 100%; min-width: 0; }
+.plan-option-remove { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.plan-option-remove:hover { color: var(--danger); border-color: rgba(251, 113, 133, .35); }
+.plan-options-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+.plan-options-head .field-hint { margin: 0; }
+.plan-option-add { margin-top: 9px; align-self: flex-start; }
+.plan-option-add[disabled] { opacity: .45; cursor: not-allowed; }
+.checkout-durations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.checkout-duration { display: inline-flex; align-items: center; justify-content: center; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, .025); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.2; }
+.checkout-duration:hover { color: var(--text); border-color: var(--line-strong); }
+.checkout-duration.is-active { color: #fff; border-color: rgba(var(--accent-rgb), .62); background: rgba(var(--accent-rgb), .15); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .16); }
+@media (max-width: 700px) {
+  .plan-option-row { grid-template-columns: 1fr 1fr; }
+  .plan-option-row .plan-option-remove { grid-column: 2; justify-self: end; }
+}

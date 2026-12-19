@@ -1,6 +1,10 @@
 {% from "macros/icons.html" import icon %}
 {% macro plan_card(plan, group, featured=false) -%}
-<article class="plan-card {{ 'is-featured' if featured else '' }}">
+{% set options = plan.price_options or [] %}
+{% set primary = options[0] %}
+{% set primary_checkout = url_for('account.checkout', plan_id=plan.id) %}
+{% set primary_url = primary_checkout if current_user else url_for('auth.register', next=primary_checkout) %}
+<article class="plan-card {{ 'is-featured' if featured else '' }}" data-plan-card>
   {% if featured %}
     <span class="plan-badge">Выбор клиентов</span>
   {% elif plan.badge %}
@@ -8,49 +12,46 @@
   {% endif %}
   <div class="plan-top">
     <div class="plan-name">{{ plan.name }}</div>
-    <div class="plan-months">{{ plan.duration_value|duration(plan.duration_unit) }}</div>
   </div>
   <div class="plan-price">
-    <span class="price-now">{{ plan.price|money }}</span>
-    {% if plan.old_price and plan.old_price > plan.price %}
-      <span class="price-old">{{ plan.old_price|money }}</span>
-    {% endif %}
+    <span class="price-now" data-plan-price>{{ primary.price|money }}</span>
+    <span class="price-old" data-plan-old{% if not (primary.old_price and primary.old_price > primary.price) %} hidden{% endif %}>{{ primary.old_price|money if primary.old_price else '' }}</span>
+    <span class="price-period" data-plan-period>за {{ primary.label }}</span>
   </div>
-  <div class="plan-per-month">
-    {% if plan.discount_percent %}<span class="save">{{ '−' ~ plan.discount_percent ~ '%' }}</span>{% endif %}
-    {% if plan.duration_unit in ['month', 'year'] %}{{ plan.per_month|money }} / мес{% else %}{{ plan.price|money }} / {{ plan.duration_value|duration_short(plan.duration_unit) }}{% endif %}
+  <div class="plan-per-day">
+    <span data-plan-per-day>{{ primary.per_day_text }}</span>
+    <span class="save" data-plan-save{% if not primary.discount_percent %} hidden{% endif %}>−{{ primary.discount_percent }}%</span>
   </div>
-  <div class="plan-limits">
-    <span>{{ icon('users', 13) }}
-      {% if plan.device_limit %}
-        {% if plan.device_limit_type == 'hwid' %}
-          До {{ plan.device_limit }} устройств
-        {% else %}
-          До {{ plan.device_limit }} IP
-        {% endif %}
-      {% else %}
-        {{ 'Без лимита устройств' if plan.device_limit_type == 'hwid' else 'Без лимита IP' }}
-      {% endif %}
-    </span>
-    <span>{{ icon('globe', 13) }}
-      {% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ трафика{% else %}Без лимита трафика{% endif %}
-    </span>
-    <span>{{ icon('clock', 13) }}
-      {% if plan.start_on_first_use %}Старт после первого подключения{% else %}Старт после покупки{% endif %}
-    </span>
+  <div class="plan-duration-label">Срок</div>
+  <div class="plan-durations" role="group" aria-label="Срок тарифа">
+    {% for option in options %}
+      {% set opt_checkout = url_for('account.checkout', plan_id=plan.id) if loop.first else url_for('account.checkout', plan_id=plan.id, option=loop.index0) %}
+      {% set opt_url = opt_checkout if current_user else url_for('auth.register', next=opt_checkout) %}
+      <button type="button"
+              class="plan-duration {{ 'is-active' if loop.first }}"
+              data-plan-duration-option
+              data-price-label="{{ option.price|money }}"
+              data-old-label="{{ option.old_price|money if option.old_price else '' }}"
+              data-old-active="{{ 1 if option.old_price and option.old_price > option.price else 0 }}"
+              data-discount="{{ option.discount_percent }}"
+              data-duration-label="{{ option.label }}"
+              data-per-day-label="{{ option.per_day_text }}"
+              data-checkout-url="{{ opt_url }}"
+              aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ option.label }}</button>
+    {% endfor %}
   </div>
-  {% set feature_list = plan.features|features %}
-  {% if feature_list %}
-    <ul class="plan-features">
-      {% for feature in feature_list[:6] %}
-        <li>{{ icon('check', 15) }} <span>{{ feature }}</span></li>
-      {% endfor %}
-    </ul>
-  {% endif %}
-  <a class="btn {{ 'btn-primary' if featured else 'btn-soft' }} btn-block plan-cta"
-     href="{% if current_user %}{{ url_for('account.checkout', plan_id=plan.id) }}{% else %}{{ url_for('auth.register', next=url_for('account.checkout', plan_id=plan.id)) }}{% endif %}">
-    Выбрать тариф {{ icon('arrow-right', 16) }}
+  <div class="plan-specs">
+    <div class="plan-spec">
+      <span class="plan-spec-value">{{ icon('wifi', 17) }} {% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Безлимитный{% endif %}</span>
+      <span class="plan-spec-label">Трафик</span>
+    </div>
+    <div class="plan-spec">
+      <span class="plan-spec-value">{{ icon('users', 17) }} {% if plan.device_limit %}{{ plan.device_limit }} {{ 'устройство' if plan.device_limit == 1 else ('устройства' if plan.device_limit in [2, 3, 4] else 'устройств') }}{% else %}Без лимита{% endif %}</span>
+      <span class="plan-spec-label">{% if plan.device_limit %}Включено в подписку{% else %}Устройства{% endif %}</span>
+    </div>
+  </div>
+  <a class="btn btn-block plan-cta" data-plan-cta href="{{ primary_url }}">
+    <span>Выбрать тариф</span>{{ icon('arrow-right', 16) }}
   </a>
-  <div class="plan-note">{{ icon('lock', 13) }} Мгновенная выдача после оплаты</div>
 </article>
 {%- endmacro %}

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import secrets
@@ -477,6 +478,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "is_featured", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "duration_value", "INTEGER NOT NULL DEFAULT 1")
     _ensure_column(conn, "plans", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
+    _ensure_column(conn, "plans", "duration_options", "TEXT NOT NULL DEFAULT ''")
     _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "orders", "idempotency_key", "TEXT")
@@ -1638,11 +1640,23 @@ def create_plan(
     duration_value: int | None = None,
     duration_unit: str = DEFAULT_DURATION_UNIT,
     is_featured: int = 0,
+    duration_options: list[dict[str, Any]] | str | None = None,
 ) -> int:
+    from .pricing import parse_duration_options
+
     value, unit = normalize_duration(
         months if duration_value is None else duration_value,
         DEFAULT_DURATION_UNIT if duration_value is None else duration_unit,
     )
+    options = parse_duration_options(
+        duration_options,
+        fallback={"duration_value": value, "duration_unit": unit, "price": price, "old_price": old_price},
+    )
+    if options:
+        first = options[0]
+        value, unit = first["value"], first["unit"]
+        price = first["price"]
+        old_price = first["old_price"]
     months_compat = max(1, round(duration_to_months(value, unit)))
     featured = 1 if is_featured else 0
     limit_type = device_limit_type if device_limit_type in {"ip", "hwid"} else "ip"
@@ -1659,8 +1673,9 @@ def create_plan(
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
                                price, old_price, features, badge, is_active,
                                sort_order, device_limit, device_limit_type, traffic_limit_gb,
-                               traffic_renewal_mode, start_on_first_use, is_featured, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               traffic_renewal_mode, start_on_first_use, is_featured,
+                               duration_options, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), months_compat, value, unit,
@@ -1668,22 +1683,55 @@ def create_plan(
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), limit_type, max(0, int(traffic_limit_gb)),
-                renewal_mode, 1 if start_on_first_use else 0, featured, utcnow(),
+                renewal_mode, 1 if start_on_first_use else 0, featured,
+                json.dumps(options, ensure_ascii=False) if options else "", utcnow(),
             ),
         )
         return int(cur.lastrowid)
 
 
 def update_plan(plan_id: int, **fields: Any) -> bool:
+    from .pricing import parse_duration_options
+
     allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
                "price", "old_price", "features", "badge", "is_active",
                "sort_order", "device_limit", "device_limit_type", "traffic_limit_gb",
-               "traffic_renewal_mode", "start_on_first_use", "is_featured"}
+               "traffic_renewal_mode", "start_on_first_use", "is_featured",
+               "duration_options"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
+    current = get_plan(plan_id) or {}
+    if "duration_options" in updates:
+        fallback = {
+            "duration_value": updates.get("duration_value", current.get("duration_value") or current.get("months") or 1),
+            "duration_unit": updates.get("duration_unit", current.get("duration_unit") or DEFAULT_DURATION_UNIT),
+            "price": updates.get("price", current.get("price") or 0),
+            "old_price": updates.get("old_price", current.get("old_price")),
+        }
+        options = parse_duration_options(updates["duration_options"], fallback=fallback)
+        if options:
+            first = options[0]
+            updates["duration_value"] = first["value"]
+            updates["duration_unit"] = first["unit"]
+            updates["price"] = first["price"]
+            updates["old_price"] = first["old_price"]
+            updates["months"] = max(1, round(duration_to_months(first["value"], first["unit"])))
+            updates["duration_options"] = json.dumps(options, ensure_ascii=False)
+        else:
+            updates.pop("duration_options", None)
+    elif any(k in updates for k in ("duration_value", "duration_unit", "months", "price", "old_price")):
+        # Изменили базовый срок/цену без списка — оставляем один вариант срока.
+        fallback = {
+            "duration_value": updates.get("duration_value", current.get("duration_value") or current.get("months") or 1),
+            "duration_unit": updates.get("duration_unit", current.get("duration_unit") or DEFAULT_DURATION_UNIT),
+            "price": updates.get("price", current.get("price") or 0),
+            "old_price": updates.get("old_price", current.get("old_price")),
+        }
+        options = parse_duration_options(None, fallback=fallback)
+        if options:
+            updates["duration_options"] = json.dumps(options, ensure_ascii=False)
     if "duration_value" in updates or "duration_unit" in updates:
-        current = get_plan(plan_id) or {}
         value, unit = normalize_duration(
             updates.get("duration_value", current.get("duration_value") or 1),
             updates.get("duration_unit", current.get("duration_unit") or DEFAULT_DURATION_UNIT),
@@ -1738,9 +1786,30 @@ def delete_plan(plan_id: int) -> None:
         conn.execute("DELETE FROM plans WHERE id = ?", (plan_id,))
 
 
+def _enrich_plan(plan: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Добавляет к тарифу список вариантов срока и подставляет базовый (первый) вариант."""
+    if not plan:
+        return None
+    from .pricing import plan_price_options
+
+    data = dict(plan)
+    options = plan_price_options(data)
+    data["price_options"] = options
+    if options:
+        first = options[0]
+        data["price"] = first["price"]
+        data["old_price"] = first["old_price"]
+        data["duration_value"] = first["value"]
+        data["duration_unit"] = first["unit"]
+        data["months"] = max(1, round(duration_to_months(first["value"], first["unit"])))
+        data["per_month"] = first["per_month"]
+        data["discount_percent"] = first["discount_percent"]
+    return data
+
+
 def get_plan(plan_id: int) -> dict[str, Any] | None:
     with connect() as conn:
-        return _one(
+        return _enrich_plan(_one(
             conn.execute(
                 """
                 SELECT p.*, h.name AS host_name, h.server_label, h.flag,
@@ -1750,7 +1819,7 @@ def get_plan(plan_id: int) -> dict[str, Any] | None:
                 """,
                 (plan_id,),
             )
-        )
+        ))
 
 
 def list_plans(active_only: bool = True) -> list[dict[str, Any]]:
@@ -1763,7 +1832,7 @@ def list_plans(active_only: bool = True) -> list[dict[str, Any]]:
         query += " WHERE p.is_active = 1 AND h.is_active = 1"
     query += " ORDER BY h.sort_order, h.id, p.sort_order, p.months, p.price"
     with connect() as conn:
-        return _rows(conn.execute(query))
+        return [_enrich_plan(row) for row in _rows(conn.execute(query))]
 
 
 def plans_by_host(active_only: bool = True) -> list[dict[str, Any]]:

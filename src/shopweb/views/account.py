@@ -37,6 +37,7 @@ from .. import (
     email_verification,
     notifications,
     payments,
+    pricing,
     provisioning,
     xui,
 )
@@ -700,19 +701,24 @@ def checkout(plan_id: int):
             flash("Продлить можно только текущий тариф подписки", "danger")
             return redirect(url_for("account.subscription", key_id=key_id))
     methods = _checkout_methods(user, db.get_settings())
-    referral_percent, referral_discount = _invitee_discount(user, float(plan["price"]))
+    selected_index, selected_option = pricing.resolve_price_option(plan, request.args.get("option"))
+    selected_price = float(selected_option["price"])
+    referral_percent, referral_discount = _invitee_discount(user, selected_price)
     checkout_token = secrets.token_urlsafe(24)
     session["checkout_token"] = checkout_token
     return render_template(
         "account/checkout.html",
         plan=plan,
         key=key,
+        price_options=plan.get("price_options") or [selected_option],
+        selected_index=selected_index,
+        selected_option=selected_option,
         methods=methods,
         user=user,
         promo=request.args.get("promo", ""),
         referral_discount_percent=referral_percent,
         referral_discount_amount=referral_discount,
-        checkout_total=round(max(0.0, float(plan["price"]) - referral_discount), 2),
+        checkout_total=round(max(0.0, selected_price - referral_discount), 2),
         checkout_token=checkout_token,
     )
 
@@ -757,15 +763,20 @@ def checkout_submit(plan_id: int):
             return redirect(url_for("account.subscription", key_id=key_id))
 
     method = (request.form.get("payment_method") or "").strip()
+    selected_index, selected_option = pricing.resolve_price_option(plan, request.form.get("option_index"))
+    selected_price = float(selected_option["price"])
+    checkout_back = url_for(
+        "account.checkout", plan_id=plan_id, key_id=key_id or "", option=selected_index
+    )
     allowed = {m["id"] for m in _checkout_methods(user, db.get_settings())}
     if method not in allowed:
         flash("Выберите способ оплаты", "danger")
-        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+        return redirect(checkout_back)
 
     email = normalize_email(request.form.get("email") or user["email"])
     if not valid_email(email):
         flash("Укажите корректный e-mail для чека", "danger")
-        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+        return redirect(checkout_back)
 
     idempotency_key = f"checkout:{int(user['id'])}:{submitted_token}"
     existing_order = db.get_order_by_idempotency_key(idempotency_key)
@@ -773,13 +784,13 @@ def checkout_submit(plan_id: int):
         flash("Заказ уже создан — открываем его.", "info")
         return redirect(url_for("account.order", public_id=existing_order["public_id"]))
 
-    amount = round(float(plan["price"]), 2)
+    amount = round(selected_price, 2)
     _, referral_discount = _invitee_discount(user, amount)
     promo_code = (request.form.get("promo_code") or "").strip()
     promo, discount, promo_error = db.check_promo(promo_code, int(user["id"]), amount)
     if promo_code and promo_error:
         flash(promo_error, "danger")
-        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+        return redirect(checkout_back)
     discount = round(min(amount, discount + referral_discount), 2)
     total = round(max(0.0, amount - discount), 2)
 
@@ -794,8 +805,8 @@ def checkout_submit(plan_id: int):
             plan=plan,
             key=key,
             months=int(plan["months"]),
-            duration_value=int(plan.get("duration_value") or plan["months"]),
-            duration_unit=plan.get("duration_unit") or "month",
+            duration_value=int(selected_option["value"]),
+            duration_unit=selected_option["unit"],
             promo_code=promo_code if promo else "",
             email=email,
             idempotency_key=idempotency_key,
@@ -808,7 +819,7 @@ def checkout_submit(plan_id: int):
         raise
     if not order:
         flash(target or "Не удалось создать заказ", "danger")
-        return redirect(url_for("account.checkout", plan_id=plan_id, key_id=key_id or ""))
+        return redirect(checkout_back)
 
     if method == "balance":
         if order["status"] == "completed":

@@ -17,23 +17,21 @@
         </select>
       </label>
       <label class="field"><span>Название</span><input class="input" type="text" name="name" required placeholder="Пример: Базовый"></label>
-      <label class="field"><span>Срок</span>
-        <div class="device-limit-row period-row">
-          <input class="input" type="number" name="duration_value" min="1" max="10000" value="1" required>
-          <select class="input period-unit" name="duration_unit">
-            <option value="hour">Часы</option>
-            <option value="day">Дни</option>
-            <option value="month" selected>Месяцы</option>
-            <option value="year">Годы</option>
-          </select>
+      <div class="field field-wide">
+        <div class="plan-options-head"><span>Сроки и цены</span><span class="field-hint">Клиент выберет один из сроков на карточке тарифа. До 4 сроков в одном тарифе; цена — в рублях, старая цена необязательна.</span></div>
+        <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
+          <div class="plan-option-row">
+            <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Срок" placeholder="Срок">
+            <select class="input" name="option_unit" aria-label="Единица срока">
+              <option value="hour">Часы</option><option value="day">Дни</option><option value="month" selected>Месяцы</option><option value="year">Годы</option>
+            </select>
+            <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="Цена, ₽">
+            <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
+            <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+          </div>
         </div>
-      </label>
-      <label class="field"><span>Цена, ₽</span>
-        <div class="device-limit-row price-row">
-          <input class="input" type="number" name="price" min="0" step="0.01" required placeholder="Цена">
-          <input class="input" type="number" name="old_price" min="0" step="0.01" placeholder="Старая цена">
-        </div>
-      </label>
+        <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
+      </div>
       <label class="field"><span>Лимит устройств</span>
         <div class="device-limit-row">
           <input class="input" type="number" name="device_limit" min="0" max="1000" value="0">
@@ -75,8 +73,8 @@
         <details class="plan-admin-item">
           <summary>
             <span class="host-flag">{{ flags(plan.flag, 18) }}</span>
-            <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {{ plan.duration_value|duration(plan.duration_unit) }}{% if plan.is_featured %} · выбор клиентов{% endif %}{% if plan.device_limit %} · {{ plan.device_limit }} устройств ({{ 'HWID' if plan.device_limit_type == 'hwid' else 'IP' }}){% endif %}{% if plan.traffic_limit_gb %} · {{ plan.traffic_limit_gb }} ГБ{% endif %} · {{ 'перенос остатка' if plan.traffic_renewal_mode == 'carry' else 'сброс трафика' }}{% if plan.start_on_first_use %} · старт после подключения{% endif %}</small></span>
-            <span class="plan-admin-price">{{ plan.price|money }}{% if plan.old_price %} <s>{{ plan.old_price|money }}</s>{% endif %}</span>
+            <span class="plan-admin-title"><strong>{{ plan.name }}</strong><small>{{ plan.host_name }} · {% for option in plan.price_options %}{{ option.short }} — {{ option.price|money }}{% if not loop.last %} · {% endif %}{% endfor %}{% if plan.is_featured %} · выбор клиентов{% endif %}{% if plan.device_limit %} · {{ plan.device_limit }} устройств ({{ 'HWID' if plan.device_limit_type == 'hwid' else 'IP' }}){% endif %}{% if plan.traffic_limit_gb %} · {{ plan.traffic_limit_gb }} ГБ{% endif %} · {{ 'перенос остатка' if plan.traffic_renewal_mode == 'carry' else 'сброс трафика' }}{% if plan.start_on_first_use %} · старт после подключения{% endif %}</small></span>
+            <span class="plan-admin-price">{% if plan.price_options|length > 1 %}<small>от</small> {% endif %}{{ plan.price|money }}{% if plan.old_price %} <s>{{ plan.old_price|money }}</s>{% endif %}</span>
             <span class="badge badge-{{ 'success' if plan.is_active else 'muted' }}">{{ 'Активен' if plan.is_active else 'Выключен' }}</span>
             {{ icon('chevron-down', 16) }}
           </summary>
@@ -88,23 +86,26 @@
               </select>
             </label>
             <label class="field"><span>Название</span><input class="input" type="text" name="name" value="{{ plan.name }}" required placeholder="Пример: Базовый"></label>
-            <label class="field"><span>Срок</span>
-              <div class="device-limit-row period-row">
-                <input class="input" type="number" name="duration_value" value="{{ plan.duration_value or plan.months }}" min="1" max="10000" required>
-                <select class="input period-unit" name="duration_unit">
-                  <option value="hour" {{ 'selected' if plan.duration_unit == 'hour' }}>Часы</option>
-                  <option value="day" {{ 'selected' if plan.duration_unit == 'day' }}>Дни</option>
-                  <option value="month" {{ 'selected' if plan.duration_unit == 'month' }}>Месяцы</option>
-                  <option value="year" {{ 'selected' if plan.duration_unit == 'year' }}>Годы</option>
-                </select>
+            <div class="field field-wide">
+              <div class="plan-options-head"><span>Сроки и цены</span><span class="field-hint">Первый срок используется для автопродления и по умолчанию. До 4 сроков в одном тарифе.</span></div>
+              <div class="plan-option-rows" data-plan-option-rows data-max-options="4">
+                {% for option in plan.price_options %}
+                  <div class="plan-option-row">
+                    <input class="input" type="number" name="option_value" min="1" max="10000" value="{{ option.value }}" required aria-label="Срок" placeholder="Срок">
+                    <select class="input" name="option_unit" aria-label="Единица срока">
+                      <option value="hour" {{ 'selected' if option.unit == 'hour' }}>Часы</option>
+                      <option value="day" {{ 'selected' if option.unit == 'day' }}>Дни</option>
+                      <option value="month" {{ 'selected' if option.unit == 'month' }}>Месяцы</option>
+                      <option value="year" {{ 'selected' if option.unit == 'year' }}>Годы</option>
+                    </select>
+                    <input class="input" type="number" name="option_price" min="0" step="0.01" value="{{ option.price }}" required aria-label="Цена" placeholder="Цена, ₽">
+                    <input class="input" type="number" name="option_old_price" min="0" step="0.01" value="{{ option.old_price or '' }}" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
+                    <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+                  </div>
+                {% endfor %}
               </div>
-            </label>
-            <label class="field"><span>Цена, ₽</span>
-              <div class="device-limit-row price-row">
-                <input class="input" type="number" name="price" value="{{ plan.price }}" min="0" step="0.01" required placeholder="Цена">
-                <input class="input" type="number" name="old_price" value="{{ plan.old_price or '' }}" min="0" step="0.01" placeholder="Старая цена">
-              </div>
-            </label>
+              <button type="button" class="btn btn-soft btn-sm plan-option-add" data-plan-option-add>{{ icon('plus', 14) }} Добавить срок</button>
+            </div>
             <label class="field"><span>Лимит устройств</span>
               <div class="device-limit-row">
                 <input class="input" type="number" name="device_limit" value="{{ plan.device_limit or 0 }}" min="0" max="1000">
@@ -146,4 +147,16 @@
     <div class="empty-inline">Тарифов пока нет.</div>
   {% endif %}
 </div>
+
+<template id="plan-option-template">
+  <div class="plan-option-row">
+    <input class="input" type="number" name="option_value" min="1" max="10000" value="1" required aria-label="Срок" placeholder="Срок">
+    <select class="input" name="option_unit" aria-label="Единица срока">
+      <option value="hour">Часы</option><option value="day">Дни</option><option value="month" selected>Месяцы</option><option value="year">Годы</option>
+    </select>
+    <input class="input" type="number" name="option_price" min="0" step="0.01" required aria-label="Цена" placeholder="Цена, ₽">
+    <input class="input" type="number" name="option_old_price" min="0" step="0.01" aria-label="Старая цена" placeholder="Старая цена (необяз.)">
+    <button type="button" class="plan-option-remove" data-plan-option-remove aria-label="Удалить срок" title="Удалить срок">×</button>
+  </div>
+</template>
 {% endblock %}

@@ -523,6 +523,96 @@
     }, pollInterval);
   }
 
+  function initPlanOptions() {
+    $$("[data-plan-card]").forEach((card) => {
+      if (card.dataset.planOptionsBound === "1") return;
+      card.dataset.planOptionsBound = "1";
+      const buttons = $$("[data-plan-duration-option]", card);
+      if (!buttons.length) return;
+      const priceEl = $("[data-plan-price]", card);
+      const oldEl = $("[data-plan-old]", card);
+      const periodEl = $("[data-plan-period]", card);
+      const perDayEl = $("[data-plan-per-day]", card);
+      const saveEl = $("[data-plan-save]", card);
+      const cta = $("[data-plan-cta]", card);
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          buttons.forEach((other) => {
+            const active = other === button;
+            other.classList.toggle("is-active", active);
+            other.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+          if (priceEl) priceEl.textContent = button.dataset.priceLabel || "";
+          if (oldEl) {
+            const showOld = button.dataset.oldActive === "1";
+            oldEl.hidden = !showOld;
+            oldEl.textContent = showOld ? button.dataset.oldLabel || "" : "";
+          }
+          if (periodEl) {
+            periodEl.textContent = button.dataset.durationLabel
+              ? "за " + button.dataset.durationLabel
+              : "";
+          }
+          if (perDayEl) perDayEl.textContent = button.dataset.perDayLabel || "";
+          if (saveEl) {
+            const discount = Number(button.dataset.discount || 0);
+            saveEl.hidden = !discount;
+            saveEl.textContent = discount ? "−" + discount + "%" : "";
+          }
+          if (cta && button.dataset.checkoutUrl) cta.href = button.dataset.checkoutUrl;
+        });
+      });
+    });
+  }
+
+  function initPlanOptionRows() {
+    const maxOptions = 4;
+    const syncAdd = (rows, addBtn) => {
+      if (!rows || !addBtn) return;
+      const count = rows.querySelectorAll(".plan-option-row").length;
+      const limit = Number(rows.dataset.maxOptions || maxOptions);
+      const full = count >= limit;
+      addBtn.disabled = full;
+      addBtn.classList.toggle("is-full", full);
+      addBtn.title = full ? "Можно добавить не более " + limit + " сроков" : "";
+    };
+    $$("[data-plan-option-rows]").forEach((rows) => {
+      if (rows.dataset.planOptionRowsBound === "1") return;
+      rows.dataset.planOptionRowsBound = "1";
+      const form = rows.closest("form");
+      const addBtn = form ? $("[data-plan-option-add]", form) : null;
+      syncAdd(rows, addBtn);
+      rows.addEventListener("click", (event) => {
+        const remove = event.target.closest("[data-plan-option-remove]");
+        if (!remove) return;
+        if (rows.querySelectorAll(".plan-option-row").length <= 1) return;
+        const row = remove.closest(".plan-option-row");
+        if (row) row.remove();
+        syncAdd(rows, addBtn);
+      });
+    });
+    $$("[data-plan-option-add]").forEach((button) => {
+      if (button.dataset.planOptionAddBound === "1") return;
+      button.dataset.planOptionAddBound = "1";
+      button.addEventListener("click", () => {
+        const form = button.closest("form");
+        const rows = form ? form.querySelector("[data-plan-option-rows]") : null;
+        const template = document.getElementById("plan-option-template");
+        if (!rows || !template) return;
+        const limit = Number(rows.dataset.maxOptions || maxOptions);
+        if (rows.querySelectorAll(".plan-option-row").length >= limit) {
+          syncAdd(rows, button);
+          return;
+        }
+        const row = template.content.firstElementChild.cloneNode(true);
+        rows.appendChild(row);
+        syncAdd(rows, button);
+        const input = row.querySelector("input");
+        if (input) input.focus();
+      });
+    });
+  }
+
   function initVerifyPoll() {
     const holder = $("[data-verify-poll]");
     if (!holder || holder.dataset.verifyPollBound === "1") return;
@@ -1124,6 +1214,8 @@
     initAmountPresets();
     initHostTests();
     initOrderPoll();
+    initPlanOptions();
+    initPlanOptionRows();
     initEmailVerifiedSignal();
     initVerifyPoll();
     initVerifyDone();

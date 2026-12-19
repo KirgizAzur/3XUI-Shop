@@ -22,6 +22,7 @@
       <form method="post" action="{{ url_for('account.checkout_submit', plan_id=plan.id) }}" class="checkout-form" data-busy-text="Оформляем заказ…">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
+      <input type="hidden" name="option_index" value="{{ selected_index }}">
         {% if key %}<input type="hidden" name="key_id" value="{{ key.id }}">{% endif %}
 
         <div class="card">
@@ -74,8 +75,17 @@
             <span class="host-flag">{{ flags(plan.flag, 18) }}</span>
             <div><strong>{{ plan.name }}</strong><span>{{ plan.host_name }}</span></div>
           </div>
+          {% if price_options|length > 1 %}
+            <div class="field-label">Срок</div>
+            <div class="checkout-durations" role="group" aria-label="Срок подписки">
+              {% for option in price_options %}
+                <a class="checkout-duration {{ 'is-active' if option.index == selected_index }}"
+                   href="{{ url_for('account.checkout', plan_id=plan.id, option=option.index, key_id=key.id if key else None) }}">{{ option.short }}</a>
+              {% endfor %}
+            </div>
+          {% endif %}
           <div class="summary-plan">
-            <div><span>Срок</span><strong>{{ plan.duration_value|duration(plan.duration_unit) }}</strong></div>
+            <div><span>Срок</span><strong>{{ selected_option.label }}</strong></div>
             <div><span>Сервер</span><strong>{{ plan.host_name }}</strong></div>
             <div><span>{% if plan.device_limit_type == 'hwid' %}Устройств{% else %}IP{% endif %}</span><strong>{% if plan.device_limit %}До {{ plan.device_limit }}{% else %}Без лимита{% endif %}</strong></div>
             <div><span>Трафик</span><strong>{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Без лимита{% endif %}</strong></div>
@@ -85,7 +95,7 @@
             {% endif %}
           </div>
           <div class="summary-total">
-            <div><span>{{ plan.name }}</span><span>{{ plan.price|money }}</span></div>
+            <div><span>{{ plan.name }} — {{ selected_option.label }}</span><span>{{ selected_option.price|money }}</span></div>
             {% if referral_discount_amount %}
               <div class="summary-discount"><span>Скидка приглашённого ({{ referral_discount_percent|round(1) }}%)</span><span>−{{ referral_discount_amount|money }}</span></div>
             {% endif %}
