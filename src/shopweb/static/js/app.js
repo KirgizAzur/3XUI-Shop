@@ -631,16 +631,26 @@
           });
         });
       });
-      $$("[data-ext-open-qr]", root).forEach((button) => {
-        button.addEventListener("click", () => {
-          const qrButton = $("[data-qr-toggle]");
-          const qrPanel = document.getElementById("subscription-qr-card");
-          if (!qrButton || !qrPanel) return;
-          if (!qrPanel.classList.contains("is-open")) qrButton.click();
-          setTimeout(() => {
-            qrPanel.scrollIntoView({ behavior: "smooth", block: "center" });
-          }, 60);
-        });
+    });
+  }
+
+  function initSubscriptionSections() {
+    $$("[data-sub-section]").forEach((section) => {
+      if (section.dataset.subSectionBound === "1") return;
+      section.dataset.subSectionBound = "1";
+      const toggle = $("[data-section-toggle]", section);
+      const body = $("[data-section-body]", section);
+      if (!toggle || !body) return;
+      const setOpen = (open) => {
+        section.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        body.setAttribute("aria-hidden", open ? "false" : "true");
+        if (open) body.removeAttribute("inert");
+        else body.setAttribute("inert", "");
+      };
+      setOpen(section.classList.contains("is-open"));
+      toggle.addEventListener("click", () => {
+        setOpen(!section.classList.contains("is-open"));
       });
     });
   }
@@ -1322,6 +1332,7 @@
     initToasts();
     initCopy();
     initSubscriptionQr();
+    initSubscriptionSections();
     initExtendedProtocols();
     initPassword();
     initSubmitBusy();

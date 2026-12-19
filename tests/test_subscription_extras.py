@@ -50,6 +50,18 @@ def _create_key(user_id: int, host_id: int, plan_id: int, token: str) -> int:
     )
 
 
+def _configs() -> list[dict]:
+    lines = "\n".join(
+        [
+            "vless://cfg-de-vless@127.0.0.1:443?type=tcp#⚡VLESS 🇩🇪",
+            "hysteria2://cfg-de-hy@127.0.0.1:3478?sni=example.com#✨ Hysteria 🇩🇪",
+            "vless://cfg-nl-vless@127.0.0.1:62283?type=tcp#⚡VLESS 🇳🇱",
+            "hysteria2://cfg-nl-hy@127.0.0.1:3478?sni=example.com#✨ Hysteria 🇳🇱",
+        ]
+    )
+    return subscription_extras.parse_subscription_configs(lines)
+
+
 def test_inbound_country_and_protocol_detection():
     assert subscription_extras.flag_to_code("⚡VLESS 🇩🇪") == "DE"
     assert subscription_extras.flag_to_code("✨ Hysteria 🇳🇱") == "NL"
@@ -72,6 +84,71 @@ def test_inbound_country_and_protocol_detection():
     assert subscription_extras.protocol_label("amneziawg") == "AmneziaWG"
 
 
+def test_subscription_configs_parse_and_map_to_inbounds(app):
+    import base64
+
+    lines = (
+        "vless://uuid-de@example.com:443?security=reality&pbk=key#%E2%9A%A1VLESS%20%F0%9F%87%A9%F0%9F%87%AA\n"
+        "hysteria2://pw@example.com:3478?sni=example.com#%E2%9C%A8%20Hysteria%20%F0%9F%87%A9%F0%9F%87%AA\n"
+    )
+    configs = subscription_extras.parse_subscription_configs(
+        base64.b64encode(lines.encode()).decode()
+    )
+    assert [item["protocol"] for item in configs] == ["vless", "hysteria"]
+    assert configs[0]["scheme"] == "vless"
+    assert configs[0]["host"] == "example.com"
+    assert configs[0]["port"] == 443
+    assert configs[0]["country_code"] == "DE"
+    assert configs[1]["scheme"] == "hysteria2"
+    assert configs[1]["port"] == 3478
+    assert configs[1]["country_code"] == "DE"
+    assert subscription_extras.parse_subscription_configs("") == []
+
+    host = {"id": 1, "panel_url": "https://127.0.0.1:2053", "inbound_ids": "1,24"}
+    data = subscription_extras.build_extended(
+        host,
+        [
+            {"id": 1, "remark": "⚡VLESS 🇩🇪", "protocol": "vless", "port": 443, "enable": True},
+            {"id": 24, "remark": "✨ Hysteria 🇩🇪", "protocol": "hysteria", "port": 3478, "enable": True},
+        ],
+        configs,
+    )
+    assert data is not None
+    protocols = data["countries"][0]["protocols"]
+    assert [item["config"] for item in protocols] == [
+        configs[0]["uri"],
+        configs[1]["uri"],
+    ]
+
+
+def test_subscription_download_falls_back_to_public_host(app, monkeypatch):
+    from shopweb import config as shop_config
+
+    calls: list[tuple[str, str | None]] = []
+
+    class GoodResponse:
+        status_code = 200
+        text = "vless://demo@example.com:443#DE"
+
+    def fake_get(url, headers=None, **kwargs):
+        calls.append((url, (headers or {}).get("Host")))
+        if url.startswith("https://stream-edge-1.test/"):
+            raise subscription_extras.requests.ConnectionError("internal alias")
+        return GoodResponse()
+
+    monkeypatch.setattr(subscription_extras.requests, "get", fake_get)
+    monkeypatch.setattr(shop_config, "PUBLIC_URL", "https://lk.test")
+    text = subscription_extras._download_subscription(
+        "https://stream-edge-1.test/sanctuary-access/demo-token",
+        {"verify_tls": 0},
+    )
+    assert text.startswith("vless://")
+    assert len(calls) == 2
+    assert calls[0][0].startswith("https://stream-edge-1.test/")
+    assert calls[1][0].startswith("https://lk.test/sanctuary-access/")
+    assert calls[1][1] == "stream-edge-1.test"
+
+
 def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     _register_admin(client, "extviewadmin@test.local")
     host_id, plan_id = _host_and_key("extview")
@@ -79,6 +156,9 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert owner is not None
     key_id = _create_key(int(owner["id"]), host_id, plan_id, "extview")
     monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in INBOUNDS])
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: _configs()
+    )
 
     response = client.get(f"/account/subscriptions/{key_id}")
     assert response.status_code == 200
@@ -97,8 +177,18 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert "127.0.0.1:443" in page
     assert "127.0.0.1:62283" in page
     assert "127.0.0.1:3478" in page
-    assert "Скопировать ссылку подписки" in page
-    assert "data-ext-open-qr" in page
+    assert "Скопировать ссылку подписки" not in page
+    assert "data-ext-open-qr" not in page
+    for token in ("cfg-de-vless", "cfg-de-hy", "cfg-nl-vless", "cfg-nl-hy"):
+        assert token in page, token
+    for inbound_id in (1, 24, 42, 44):
+        assert f"/account/subscriptions/{key_id}/config-qr/{inbound_id}.png" in page
+    assert page.count('class="qr-collapse ext-config-qr"') == 4
+    assert "QR-код конфигурации VLESS · Германия" in page
+    assert 'data-ext-config-value' in page
+    assert 'class="card extended-card subscription-section is-open" data-extended data-sub-section' in page
+    assert 'data-section-toggle aria-expanded="true" aria-controls="extended-body"' in page
+    assert 'id="extended-body" data-section-body' in page
     # Лишний inbound хоста не попал в подписку.
     assert "Лишний inbound" not in page
     assert 'data-ext-country="US"' not in page
@@ -106,10 +196,12 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     js = client.get("/static/js/app.js").get_data(as_text=True)
     assert "function initExtendedProtocols()" in js
     assert "initExtendedProtocols();" in js
+    assert "function initSubscriptionSections()" in js
     css = client.get("/static/css/app.css").get_data(as_text=True)
     assert ".ext-country-panel.is-active" in css
     assert ".ext-panel.is-active" in css
     assert "@keyframes extFadeIn" in css
+    assert ".ext-qr-card" in css
 
 
 def test_admin_can_set_country_and_hide_inbound(app, client, monkeypatch):
@@ -123,6 +215,9 @@ def test_admin_can_set_country_and_hide_inbound(app, client, monkeypatch):
         {"id": 44, "remark": "✨ Hysteria 🇳🇱", "protocol": "hysteria", "port": 3478, "enable": True},
     ]
     monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in fake])
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: _configs()
+    )
 
     # Без флага и без ручной метки Германия не угадывается.
     page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
@@ -170,6 +265,48 @@ def test_admin_can_set_country_and_hide_inbound(app, client, monkeypatch):
     assert "Hysteria · Германия" in page
     assert "Hysteria · Нидерланды" not in page
     assert "1 страна" in page
+    assert "cfg-de-hy" in page
+    assert "cfg-nl-hy" not in page
+
+
+def test_config_qr_encodes_specific_protocol_config(app, client, monkeypatch):
+    host_id, plan_id = _host_and_key("extqr")
+    register(client, "extqrowner@test.local")
+    owner = db.get_user_by_email("extqrowner@test.local")
+    assert owner is not None
+    key_id = _create_key(int(owner["id"]), host_id, plan_id, "extqr")
+    monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in INBOUNDS])
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: _configs()
+    )
+    from shopweb.views import account as account_views
+
+    captured: dict[str, str] = {}
+    real_make = account_views.qrcode.make
+
+    def capture_make(data, *args, **kwargs):
+        captured["data"] = data
+        return real_make(data, *args, **kwargs)
+
+    monkeypatch.setattr(account_views.qrcode, "make", capture_make)
+    response = client.get(f"/account/subscriptions/{key_id}/config-qr/1.png")
+    assert response.status_code == 200
+    assert response.mimetype == "image/png"
+    assert captured["data"] == _configs()[0]["uri"]
+    assert "sub.test" not in captured["data"]
+
+    response = client.get(f"/account/subscriptions/{key_id}/config-qr/44.png")
+    assert response.status_code == 200
+    assert captured["data"] == _configs()[3]["uri"]
+
+    # Чужой inbound/другой пользователь не могут получить QR.
+    assert client.get(f"/account/subscriptions/{key_id}/config-qr/99.png").status_code == 404
+    other = app.test_client()
+    register(other, "extqrother@test.local")
+    assert other.get(f"/account/subscriptions/{key_id}/config-qr/1.png").status_code in {
+        403,
+        404,
+    }
 
 
 def test_extended_section_hidden_when_panel_unavailable(app, client, monkeypatch):

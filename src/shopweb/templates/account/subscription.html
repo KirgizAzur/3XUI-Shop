@@ -85,10 +85,13 @@
 
         {% include "account/_extended_protocols.html" %}
 
-        <div class="card">
-          <div class="card-head">
-            <h3>{{ icon('info', 18) }} Как подключиться</h3>
-          </div>
+        <div class="card subscription-section is-open" data-sub-section>
+          <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="true" aria-controls="subscription-guide-body">
+            <span class="sub-section-title">{{ icon('info', 18) }} Как подключиться</span>
+            {{ icon('chevron-down', 16) }}
+          </button>
+          <div class="sub-section-body" id="subscription-guide-body" data-section-body>
+            <div class="sub-section-inner">
           {% if guide_intro %}<div class="connect-instructions">{{ guide_intro }}</div>{% endif %}
           {% if guide_devices %}
             <div class="account-guide">
@@ -119,6 +122,8 @@
               </div>
             </div>
           {% endif %}
+            </div>
+          </div>
         </div>
       </div>
 

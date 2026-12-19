@@ -672,6 +672,24 @@ def subscription_qr(key_id: int):
     return response
 
 
+@bp.get("/subscriptions/<int:key_id>/config-qr/<int:inbound_id>.png")
+@login_required
+def subscription_config_qr(key_id: int, inbound_id: int):
+    user = auth.current_user()
+    key = _owned_key(key_id, user)
+    host = db.get_host(int(key["host_id"]))
+    config = subscription_extras.config_for_inbound(host, key, inbound_id)
+    if not config:
+        abort(404)
+    image = qrcode.make(config["uri"])
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    buffer.seek(0)
+    response = send_file(buffer, mimetype="image/png", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @bp.get("/checkout/<int:plan_id>")
 @login_required
 def checkout(plan_id: int):

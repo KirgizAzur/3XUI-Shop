@@ -71,3 +71,32 @@ def test_subscription_copy_icon_and_animated_qr_toggle(app, client, host_with_pl
     assert ".qr-collapse {" in css
     assert ".qr-collapse.is-open {" in css
     assert ".qr-toggle-btn.is-active" in css
+
+
+def test_subscription_howto_section_can_collapse(app, client, host_with_plan):
+    host_id, plan_id = host_with_plan
+    register(client, "sectiontoggle@test.local")
+    user = db.get_user_by_email("sectiontoggle@test.local")
+    assert user is not None
+    expiry = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat(timespec="seconds")
+    key_id = db.create_key(
+        user_id=int(user["id"]),
+        host_id=host_id,
+        client_uuid="sectiontoggle-uuid",
+        sub_token="sectiontoggle-token",
+        email="sectiontoggle@test.local",
+        expiry_at=expiry,
+        plan_id=plan_id,
+    )
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert 'class="card subscription-section is-open" data-sub-section' in page
+    assert 'data-section-toggle aria-expanded="true" aria-controls="subscription-guide-body"' in page
+    assert 'id="subscription-guide-body" data-section-body' in page
+    assert "Как подключиться" in page
+
+    js = client.get("/static/js/app.js").get_data(as_text=True)
+    assert "function initSubscriptionSections()" in js
+    assert "initSubscriptionSections();" in js
+    css = client.get("/static/css/app.css").get_data(as_text=True)
+    assert ".subscription-section.is-open .sub-section-body" in css
+    assert ".sub-section-body {" in css

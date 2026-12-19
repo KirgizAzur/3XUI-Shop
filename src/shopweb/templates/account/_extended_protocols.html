@@ -1,11 +1,13 @@
 {% from "macros/icons.html" import icon %}
 {% if extended and extended.countries %}
-  <div class="card extended-card" data-extended>
-    <div class="card-head extended-head">
-      <h3>{{ icon('sparkles', 18) }} Расширенное подключение</h3>
-      <span class="badge badge-success">{{ extended.badge }}</span>
-    </div>
-    <p class="ext-sub">Сначала выберите страну, затем протокол — ниже появятся данные для подключения именно этой страны.</p>
+  <div class="card extended-card subscription-section is-open" data-extended data-sub-section>
+    <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="true" aria-controls="extended-body">
+      <span class="sub-section-title">{{ icon('sparkles', 18) }} Расширенное подключение</span>
+      <span class="sub-section-right"><span class="badge badge-success">{{ extended.badge }}</span>{{ icon('chevron-down', 16) }}</span>
+    </button>
+    <div class="sub-section-body" id="extended-body" data-section-body>
+      <div class="sub-section-inner">
+    <p class="ext-sub">Сначала выберите страну, затем протокол — ниже появятся данные и готовая конфигурация для подключения именно этой страны.</p>
 
     <div class="ext-label">Страна</div>
     <div class="ext-countries">
@@ -17,6 +19,7 @@
     </div>
 
     {% for country in extended.countries %}
+      {% set country_index = loop.index %}
       <div class="ext-country-panel {{ 'is-active' if loop.first }}" data-ext-country-panel="{{ country.key }}">
         <div class="ext-label">Протокол</div>
         <div class="ext-protocols">
@@ -39,15 +42,37 @@
             </div>
             <div class="ext-note">
               {{ icon('info', 15) }}
-              <div>Протокол уже входит в вашу ссылку подписки. В приложении выберите <strong>{{ proto.label }}</strong> и страну <strong>{{ country.name }}</strong> — отдельно вводить данные не нужно.</div>
+              <div>Протокол уже входит в вашу ссылку подписки. В приложении выберите <strong>{{ proto.label }}</strong> и страну <strong>{{ country.name }}</strong> — или используйте отдельную конфигурацию этого протокола ниже.</div>
             </div>
             {% for endpoint in proto.endpoints %}
               <div class="ext-meta"><span>{% if loop.first %}Сервер{% else %}Ещё сервер{% endif %}</span><code>{{ endpoint }}</code></div>
             {% endfor %}
-            {% if link %}
-              <div class="ext-actions">
-                <button type="button" class="btn btn-soft btn-sm" data-copy-from="#subscription-link">{{ icon('copy', 14) }} Скопировать ссылку подписки</button>
-                <button type="button" class="btn btn-ghost btn-sm" data-ext-open-qr>{{ icon('qr', 14) }} QR-код</button>
+
+            {% if proto.config %}
+              <div class="ext-config">
+                <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
+                <div class="copy-row big copy-row-link ext-config-row">
+                  <input class="input mono" readonly value="{{ proto.config }}" data-ext-config-value aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">
+                  <button type="button" class="btn btn-soft btn-sm icon-only copy-icon-btn" data-copy-from="prev" data-copy-icon-only aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 17) }}</button>
+                  <button type="button" class="btn btn-soft btn-sm icon-only qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации" title="QR-код конфигурации">{{ icon('qr', 17) }}</button>
+                </div>
+                <div class="qr-collapse ext-config-qr" id="ext-config-qr-{{ country_index }}-{{ proto.key }}" data-ext-config-qr-panel aria-hidden="true" inert>
+                  <div class="qr-collapse-inner">
+                    <div class="ext-qr-card">
+                      <img class="qr-image" src="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" alt="QR-код конфигурации {{ proto.label }} · {{ country.name }}" width="196" height="196">
+                      <div>
+                        <strong>QR-код конфигурации {{ proto.label }} · {{ country.name }}</strong>
+                        <p>Это QR именно этого протокола и страны, а не ссылки подписки. Отсканируйте его в приложении как отдельную конфигурацию.</p>
+                        <a class="btn btn-soft btn-sm" href="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" download="config-{{ proto.key }}-{{ country_index }}.png">{{ icon('download', 15) }} Скачать QR</a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            {% else %}
+              <div class="ext-note ext-note-warn">
+                {{ icon('alert', 15) }}
+                <div>Не удалось получить конфигурацию для этого протокола. Попробуйте обновить страницу позже.</div>
               </div>
             {% endif %}
           </div>
@@ -58,6 +83,8 @@
     <div class="ext-foot">
       {{ icon('info', 13) }}
       <span>Страны и протоколы определяются по inbound'ам сервера. Не нашли нужный протокол — напишите в поддержку.</span>
+    </div>
+      </div>
     </div>
   </div>
 {% endif %}

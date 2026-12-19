@@ -7,13 +7,17 @@
 
 from __future__ import annotations
 
+import base64
 import re
 import time
 from collections import defaultdict
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse, urlunparse
 
-from . import db, xui
+import requests
+
+from . import config, db, xui
+from .utils import build_subscription_url
 
 COUNTRY_NAMES = {
     "AE": "ОАЭ",
@@ -124,6 +128,7 @@ LINK_PROTOCOLS = {
 }
 
 CACHE_TTL_SECONDS = 60
+SUBSCRIPTION_USER_AGENT = "v2rayNG/1.8.0"
 
 
 def flag_to_code(value: str | None) -> str:
@@ -215,12 +220,12 @@ def resolve_country(
     return code, name or code
 
 
-def _cache_holder() -> dict[str, Any] | None:
+def _cache_holder(namespace: str = "shop_host_inbounds") -> dict[str, Any] | None:
     try:
         from flask import current_app, has_app_context
 
         if has_app_context():
-            return current_app.extensions.setdefault("shop_host_inbounds", {})
+            return current_app.extensions.setdefault(namespace, {})
     except Exception:  # pragma: no cover - вне Flask-контекста
         return None
     return None
@@ -283,6 +288,139 @@ def _inbound_endpoint(host: dict[str, Any], inbound: dict[str, Any]) -> str:
     return f"{server}:{port}" if port else server
 
 
+def _config_protocol(scheme: str) -> str:
+    scheme = (scheme or "").strip().lower()
+    if scheme in {"hysteria2", "hy2"}:
+        return "hysteria"
+    if scheme in {"ss", "shadowsocks"}:
+        return "shadowsocks"
+    if scheme in {"wg", "wireguard"}:
+        return "wireguard"
+    return scheme
+
+
+def parse_subscription_configs(text: str | None) -> list[dict[str, Any]]:
+    """Разбирает ответ подписки (plain или base64) на отдельные конфигурации."""
+    raw = (text or "").strip()
+    if not raw:
+        return []
+    if "://" not in raw:
+        compact = "".join(raw.split())
+        try:
+            raw = base64.b64decode(compact + "=" * (-len(compact) % 4)).decode(
+                "utf-8", "replace"
+            )
+        except Exception:
+            return []
+    configs: list[dict[str, Any]] = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if "://" not in line or line.startswith(("{", "[")):
+            continue
+        scheme = line.split("://", 1)[0].strip().lower()
+        after_scheme = line.split("://", 1)[1]
+        authority = (
+            after_scheme.split("#", 1)[0].split("?", 1)[0].split("/", 1)[0]
+        )
+        host_port = authority.rsplit("@", 1)[-1]
+        host = host_port
+        port: int | None = None
+        if host_port.startswith("["):
+            closing = host_port.find("]")
+            if closing > 0:
+                host = host_port[1:closing]
+                rest = host_port[closing + 1 :]
+                if rest.startswith(":") and rest[1:].isdigit():
+                    port = int(rest[1:])
+        elif ":" in host_port:
+            host_part, port_part = host_port.rsplit(":", 1)
+            host = host_part
+            if port_part.isdigit():
+                port = int(port_part)
+        remark = unquote(line.rsplit("#", 1)[1]) if "#" in line else ""
+        configs.append(
+            {
+                "uri": line,
+                "scheme": scheme,
+                "protocol": _config_protocol(scheme),
+                "host": host,
+                "port": port,
+                "remark": remark,
+                "country_code": flag_to_code(remark),
+            }
+        )
+    return configs
+
+
+def _download_subscription(url: str, host: dict[str, Any]) -> str:
+    """Скачивает подписку. Если контейнер не может достучаться до домена подписки
+    (DNS указывает на внутренний адрес), пробует тот же путь через публичный домен
+    кабинета с исходным Host/SNI подписки."""
+    if not url:
+        return ""
+    parsed = urlparse(url)
+    headers = {"User-Agent": SUBSCRIPTION_USER_AGENT}
+    verify = bool(int(host.get("verify_tls") or 0))
+    try:
+        response = requests.get(
+            url, headers=headers, timeout=8, verify=verify, allow_redirects=False
+        )
+        if response.status_code == 200 and response.text.strip():
+            return response.text
+    except requests.RequestException:
+        pass
+    public = urlparse(config.PUBLIC_URL or "")
+    if public.hostname and (
+        public.hostname != parsed.hostname or public.port != parsed.port
+    ):
+        fallback_url = urlunparse(parsed._replace(netloc=public.netloc))
+        try:
+            response = requests.get(
+                fallback_url,
+                headers={**headers, "Host": parsed.netloc},
+                timeout=8,
+                verify=verify,
+                allow_redirects=False,
+            )
+            if response.status_code == 200 and response.text.strip():
+                return response.text
+        except requests.RequestException:
+            pass
+    return ""
+
+
+def get_subscription_configs(
+    host: dict[str, Any] | None, key: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Конфигурации конкретных протоколов/стран из ссылки подписки ключа."""
+    if not host or not key:
+        return []
+    host_id = int(host.get("id") or 0)
+    key_id = int(key.get("id") or 0)
+    cache_key = (
+        host_id,
+        key_id,
+        str(host.get("subscription_base") or ""),
+    )
+    holder = _cache_holder("shop_subscription_configs")
+    now = time.monotonic()
+    if holder is not None:
+        cached = holder.get(cache_key)
+        if cached and now - float(cached[0]) < CACHE_TTL_SECONDS:
+            return [dict(item) for item in cached[1]]
+    url = build_subscription_url(
+        host, key.get("sub_token") or "", key.get("client_uuid") or ""
+    )
+    try:
+        text = _download_subscription(url, host)
+        configs = parse_subscription_configs(text)
+    except Exception:
+        configs = []
+    if holder is not None and configs:
+        holder[cache_key] = (now, configs)
+    return [dict(item) for item in configs]
+
+
 def _ordered_host_inbounds(
     host: dict[str, Any], raw_inbounds: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -295,13 +433,52 @@ def _ordered_host_inbounds(
     return ordered
 
 
-def build_extended(host: dict[str, Any], raw_inbounds: list[dict[str, Any]]) -> dict[str, Any] | None:
+def build_extended(
+    host: dict[str, Any],
+    raw_inbounds: list[dict[str, Any]],
+    configs: list[dict[str, Any]] | None = None,
+) -> dict[str, Any] | None:
     """Собирает страны → протоколы → данные для страницы подписки."""
     if not host:
         return None
     host_id = int(host.get("id") or 0)
     meta = db.get_host_inbound_meta(host_id)
     ordered_inbounds = _ordered_host_inbounds(host, raw_inbounds)
+    subscription_configs = list(configs or [])
+    used_configs: set[int] = set()
+
+    def take_config(protocol: str, port: Any, country_code: str) -> dict[str, Any] | None:
+        try:
+            port_number = int(port) if port is not None else None
+        except (TypeError, ValueError):
+            port_number = None
+        candidates = [
+            (index, item)
+            for index, item in enumerate(subscription_configs)
+            if index not in used_configs and item.get("protocol") == protocol
+        ]
+        if not candidates:
+            return None
+        if port_number is not None:
+            exact = [
+                pair
+                for pair in candidates
+                if pair[1].get("port") == port_number or pair[1].get("port") is None
+            ]
+            if exact:
+                candidates = exact
+        if country_code:
+            by_country = [
+                pair
+                for pair in candidates
+                if pair[1].get("country_code") == country_code
+            ]
+            if by_country:
+                candidates = by_country
+        index, chosen = candidates[0]
+        used_configs.add(index)
+        return chosen
+
     rows: list[dict[str, Any]] = []
     for index, inbound in enumerate(ordered_inbounds):
         inbound_id = int(inbound["id"])
@@ -317,6 +494,15 @@ def build_extended(host: dict[str, Any], raw_inbounds: list[dict[str, Any]]) -> 
             continue
         explicit_order = int(inbound_meta.get("sort_order") or 0) if inbound_meta else 0
         order = explicit_order if explicit_order > 0 else (index + 1) * 10
+        matched_config = take_config(protocol, inbound.get("port"), code)
+        endpoint = _inbound_endpoint(host, inbound)
+        if matched_config and matched_config.get("host"):
+            config_port = inbound.get("port")
+            endpoint = (
+                f"{matched_config['host']}:{config_port}"
+                if config_port
+                else matched_config["host"]
+            )
         rows.append(
             {
                 "inbound_id": inbound_id,
@@ -328,7 +514,8 @@ def build_extended(host: dict[str, Any], raw_inbounds: list[dict[str, Any]]) -> 
                 "country_code": code,
                 "country_name": name,
                 "order": order,
-                "endpoint": _inbound_endpoint(host, inbound),
+                "endpoint": endpoint,
+                "config": matched_config.get("uri", "") if matched_config else "",
             }
         )
 
@@ -361,6 +548,8 @@ def build_extended(host: dict[str, Any], raw_inbounds: list[dict[str, Any]]) -> 
                 "subtitle": row["subtitle"],
                 "kind": "link",
                 "endpoints": [],
+                "config": row["config"],
+                "inbound_id": row["inbound_id"] if row["config"] else 0,
             }
             country["_protocols"][proto_key] = entry
             country["protocols"].append(entry)
@@ -402,10 +591,42 @@ def extended_connection(host: dict[str, Any] | None, key: dict[str, Any] | None 
         raw_inbounds = get_host_inbounds(host)
     except Exception:
         return None
+    configs = get_subscription_configs(host, key) if key else []
     try:
-        return build_extended(host, raw_inbounds)
+        return build_extended(host, raw_inbounds, configs)
     except Exception:
         return None
+
+
+def config_for_inbound(
+    host: dict[str, Any] | None,
+    key: dict[str, Any] | None,
+    inbound_id: int,
+) -> dict[str, Any] | None:
+    """Возвращает конкретную конфигурацию (URI) для QR-кода протокола/страны."""
+    if not host or not key:
+        return None
+    try:
+        raw_inbounds = get_host_inbounds(host)
+        configs = get_subscription_configs(host, key)
+        data = build_extended(host, raw_inbounds, configs)
+    except Exception:
+        return None
+    if not data:
+        return None
+    for country in data.get("countries") or []:
+        for proto in country.get("protocols") or []:
+            if (
+                int(proto.get("inbound_id") or 0) == int(inbound_id)
+                and proto.get("config")
+            ):
+                return {
+                    "uri": proto["config"],
+                    "protocol": proto.get("key") or "",
+                    "label": proto.get("label") or "",
+                    "country_name": country.get("name") or "",
+                }
+    return None
 
 
 def admin_inbound_rows(host: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:

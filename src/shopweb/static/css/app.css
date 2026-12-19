@@ -2106,3 +2106,37 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .inbound-map-table .inbound-order-input { width: 78px; min-width: 0; }
 .inbound-map-table .checkbox { white-space: nowrap; }
 .inbound-remark { margin-left: 6px; }
+
+/* --- Страница подписки: QR-код конкретной конфигурации протокола --- */
+.ext-config { margin-top: 2px; }
+.ext-config .ext-label { margin-bottom: 7px; }
+.ext-config-row { margin-bottom: 0; }
+.ext-config-qr.qr-collapse { margin-top: 0; }
+.ext-qr-card { display: flex; align-items: center; gap: 18px; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(5, 9, 19, .4); }
+.ext-qr-card .qr-image { width: 148px; height: 148px; padding: 7px; border-radius: 10px; flex: none; }
+.ext-qr-card strong { display: block; font-size: 12.5px; margin-bottom: 5px; color: #fff; }
+.ext-qr-card p { margin: 0 0 9px; color: var(--muted); font-size: 11px; line-height: 1.55; max-width: 390px; }
+.ext-note-warn { border-color: rgba(251, 191, 36, .24); background: rgba(251, 191, 36, .06); color: var(--text-2); }
+.ext-note-warn .icon { color: #fcd34d; }
+@media (max-width: 640px) {
+  .ext-qr-card { flex-direction: column; align-items: flex-start; }
+  .ext-qr-card .qr-image { width: 140px; height: 140px; }
+}
+
+/* --- Сворачиваемые секции страницы подписки --- */
+.subscription-section .sub-section-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sub-section-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 15.5px; font-weight: 700; color: #fff; }
+.sub-section-title .icon { color: var(--muted); flex: none; }
+.sub-section-right { display: inline-flex; align-items: center; gap: 10px; flex: none; }
+.sub-section-toggle > .icon { flex: none; color: var(--muted); transition: transform .25s ease, color .15s; }
+.subscription-section.is-open .sub-section-toggle > .icon { transform: rotate(180deg); }
+.sub-section-toggle:hover > .icon { color: var(--text-2); }
+.sub-section-toggle:focus-visible { outline: 2px solid rgba(var(--accent-rgb), .6); outline-offset: 4px; border-radius: 6px; }
+.sub-section-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s cubic-bezier(.2, .7, .2, 1), opacity .22s ease; }
+.subscription-section.is-open .sub-section-body { grid-template-rows: 1fr; opacity: 1; }
+.sub-section-inner { overflow: hidden; min-height: 0; }
+.sub-section-inner > :first-child { margin-top: 17px; }
+@media (max-width: 640px) {
+  .sub-section-title { font-size: 14.5px; }
+  .sub-section-right { gap: 7px; }
+}
