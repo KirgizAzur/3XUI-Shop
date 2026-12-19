@@ -26,7 +26,19 @@ from flask import (
 )
 
 from .. import analytics as analytics_service
-from .. import auth, connect_guide, db, media, notifications, payments, provisioning, telegram_bot, updater, xui
+from .. import (
+    auth,
+    connect_guide,
+    db,
+    media,
+    notifications,
+    payments,
+    provisioning,
+    subscription_extras,
+    telegram_bot,
+    updater,
+    xui,
+)
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
@@ -472,9 +484,61 @@ def host_edit(host_id: int):
         abort(404)
     host["keys_count"] = len(db.keys_for_host(host_id))
     host["plans"] = [p for p in db.list_plans(active_only=False) if int(p["host_id"]) == host_id]
+    inbound_rows: list[dict] = []
+    inbound_error = ""
+    if host:
+        try:
+            inbound_rows, inbound_error = subscription_extras.admin_inbound_rows(
+                db.get_host(host_id) or host
+            )
+        except Exception:
+            inbound_rows, inbound_error = [], "Не удалось загрузить список inbound'ов."
     return render_template(
-        "admin/host_form.html", host=host, nav=_admin_nav(), active="admin.hosts"
+        "admin/host_form.html",
+        host=host,
+        nav=_admin_nav(),
+        active="admin.hosts",
+        inbound_rows=inbound_rows,
+        inbound_error=inbound_error,
     )
+
+
+@bp.post("/hosts/<int:host_id>/inbounds")
+def host_inbounds(host_id: int):
+    host = db.get_host(host_id, decrypt_token=False)
+    if not host:
+        abort(404)
+    allowed = set(db.parse_inbound_ids(host.get("inbound_ids") or ""))
+    items: list[dict] = []
+    for raw_id in request.form.getlist("inbound_id"):
+        try:
+            inbound_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if inbound_id not in allowed:
+            continue
+        code = subscription_extras.normalize_country_code(
+            request.form.get(f"country_code_{inbound_id}") or ""
+        )
+        name = (request.form.get(f"country_name_{inbound_id}") or "").strip()[:80]
+        if not name and code:
+            name = subscription_extras.country_name(code)
+        try:
+            order = int(request.form.get(f"sort_order_{inbound_id}") or 0)
+        except (TypeError, ValueError):
+            order = 0
+        items.append(
+            {
+                "inbound_id": inbound_id,
+                "country_code": code,
+                "country_name": name,
+                "sort_order": max(0, min(9999, order)),
+                "is_visible": 1 if request.form.get(f"is_visible_{inbound_id}") else 0,
+            }
+        )
+    db.save_host_inbound_meta(host_id, items)
+    flash("Страны и протоколы inbound'ов сохранены", "success")
+    return redirect(url_for("admin.host_edit", host_id=host_id) + "#inbound-settings")
 
 
 @bp.post("/hosts/<int:host_id>")

@@ -37,7 +37,7 @@
           </div>
           {% if link %}
             <div class="copy-row big copy-row-link">
-              <input class="input mono" readonly value="{{ link }}" data-copy-value>
+              <input class="input mono" id="subscription-link" readonly value="{{ link }}" data-copy-value>
               <button class="btn btn-soft btn-sm icon-only copy-icon-btn" type="button" data-copy-from="prev" data-copy-icon-only aria-label="Копировать ссылку" title="Копировать ссылку">{{ icon('copy', 17) }}</button>
               <button class="btn btn-soft btn-sm icon-only qr-toggle-btn" type="button" data-qr-toggle aria-controls="subscription-qr-card" aria-expanded="false" aria-label="Показать QR-код" title="Показать QR-код">{{ icon('qr', 17) }}</button>
             </div>
@@ -82,6 +82,8 @@
           </div>
         </div>
 {% endif %}
+
+        {% include "account/_extended_protocols.html" %}
 
         <div class="card">
           <div class="card-head">

@@ -300,6 +300,17 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
 CREATE INDEX IF NOT EXISTS idx_keys_user ON vpn_keys(user_id);
 CREATE INDEX IF NOT EXISTS idx_keys_host ON vpn_keys(host_id);
 
+CREATE TABLE IF NOT EXISTS host_inbound_meta (
+    host_id       INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+    inbound_id    INTEGER NOT NULL,
+    country_code  TEXT NOT NULL DEFAULT '',
+    country_name  TEXT NOT NULL DEFAULT '',
+    sort_order    INTEGER NOT NULL DEFAULT 0,
+    is_visible    INTEGER NOT NULL DEFAULT 1,
+    updated_at    TEXT NOT NULL,
+    PRIMARY KEY (host_id, inbound_id)
+);
+
 CREATE TABLE IF NOT EXISTS orders (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id       TEXT NOT NULL UNIQUE,
@@ -1620,6 +1631,49 @@ def parse_inbound_ids(raw: str | None) -> list[int]:
             if value not in result:
                 result.append(value)
     return result
+
+
+def get_host_inbound_meta(host_id: int) -> dict[int, dict[str, Any]]:
+    """Ручные настройки стран/порядка/видимости inbound'ов сервера."""
+    with connect() as conn:
+        rows = _rows(
+            conn.execute(
+                "SELECT * FROM host_inbound_meta WHERE host_id = ? ORDER BY sort_order, inbound_id",
+                (host_id,),
+            )
+        )
+    return {int(row["inbound_id"]): row for row in rows}
+
+
+def save_host_inbound_meta(host_id: int, items: list[dict[str, Any]]) -> None:
+    now = utcnow()
+    with connect() as conn:
+        for item in items:
+            inbound_id = int(item.get("inbound_id") or 0)
+            if inbound_id <= 0:
+                continue
+            conn.execute(
+                """
+                INSERT INTO host_inbound_meta
+                    (host_id, inbound_id, country_code, country_name, sort_order, is_visible, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(host_id, inbound_id) DO UPDATE SET
+                    country_code = excluded.country_code,
+                    country_name = excluded.country_name,
+                    sort_order = excluded.sort_order,
+                    is_visible = excluded.is_visible,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    host_id,
+                    inbound_id,
+                    str(item.get("country_code") or "").strip()[:8],
+                    str(item.get("country_name") or "").strip()[:80],
+                    int(item.get("sort_order") or 0),
+                    1 if item.get("is_visible") else 0,
+                    now,
+                ),
+            )
 
 
 def create_plan(

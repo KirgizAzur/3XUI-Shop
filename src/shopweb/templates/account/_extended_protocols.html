@@ -1,0 +1,63 @@
+{% from "macros/icons.html" import icon %}
+{% if extended and extended.countries %}
+  <div class="card extended-card" data-extended>
+    <div class="card-head extended-head">
+      <h3>{{ icon('sparkles', 18) }} Расширенное подключение</h3>
+      <span class="badge badge-success">{{ extended.badge }}</span>
+    </div>
+    <p class="ext-sub">Сначала выберите страну, затем протокол — ниже появятся данные для подключения именно этой страны.</p>
+
+    <div class="ext-label">Страна</div>
+    <div class="ext-countries">
+      {% for country in extended.countries %}
+        <button type="button" class="ext-country {{ 'is-active' if loop.first }}" data-ext-country="{{ country.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+          {% if country.code %}<span class="ext-country-code">{{ country.code }}</span>{% endif %}{{ country.name }}
+        </button>
+      {% endfor %}
+    </div>
+
+    {% for country in extended.countries %}
+      <div class="ext-country-panel {{ 'is-active' if loop.first }}" data-ext-country-panel="{{ country.key }}">
+        <div class="ext-label">Протокол</div>
+        <div class="ext-protocols">
+          {% for proto in country.protocols %}
+            <button type="button" class="ext-proto {{ 'is-active' if loop.first }}" data-ext-protocol="{{ proto.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+              {{ icon(proto.icon, 15) }} {{ proto.label }} <small>{{ proto.availability }}</small>
+            </button>
+          {% endfor %}
+        </div>
+
+        {% for proto in country.protocols %}
+          <div class="ext-panel {{ 'is-active' if loop.first }}" data-ext-panel="{{ proto.key }}">
+            <div class="ext-info-head">
+              <span class="ext-logo ext-logo-{{ proto.icon }}">{{ icon(proto.icon, 19) }}</span>
+              <div class="ext-title">
+                <strong>{{ proto.label }} · {{ country.name }}</strong>
+                <span>{{ proto.subtitle }}</span>
+              </div>
+              <span class="ext-tag">в подписке</span>
+            </div>
+            <div class="ext-note">
+              {{ icon('info', 15) }}
+              <div>Протокол уже входит в вашу ссылку подписки. В приложении выберите <strong>{{ proto.label }}</strong> и страну <strong>{{ country.name }}</strong> — отдельно вводить данные не нужно.</div>
+            </div>
+            {% for endpoint in proto.endpoints %}
+              <div class="ext-meta"><span>{% if loop.first %}Сервер{% else %}Ещё сервер{% endif %}</span><code>{{ endpoint }}</code></div>
+            {% endfor %}
+            {% if link %}
+              <div class="ext-actions">
+                <button type="button" class="btn btn-soft btn-sm" data-copy-from="#subscription-link">{{ icon('copy', 14) }} Скопировать ссылку подписки</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-ext-open-qr>{{ icon('qr', 14) }} QR-код</button>
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <div class="ext-foot">
+      {{ icon('info', 13) }}
+      <span>Страны и протоколы определяются по inbound'ам сервера. Не нашли нужный протокол — напишите в поддержку.</span>
+    </div>
+  </div>
+{% endif %}

@@ -39,6 +39,7 @@ from .. import (
     payments,
     pricing,
     provisioning,
+    subscription_extras,
     xui,
 )
 from ..auth import login_required
@@ -463,11 +464,13 @@ def subscription(key_id: int):
         if loaded_hwids is not None:
             hwids = loaded_hwids
             devices_used = len(hwids)
+    extended = subscription_extras.extended_connection(host, key) if link and host else None
     return render_template(
         "account/subscription.html",
         key=key,
         host=host,
         link=link,
+        extended=extended,
         traffic_used_gb=traffic_used_gb,
         devices_used=devices_used,
         device_ips=device_ips,

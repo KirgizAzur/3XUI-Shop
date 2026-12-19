@@ -599,6 +599,52 @@
     });
   }
 
+  function initExtendedProtocols() {
+    $$("[data-extended]").forEach((root) => {
+      if (root.dataset.extendedBound === "1") return;
+      root.dataset.extendedBound = "1";
+      const activateCountry = (countryKey) => {
+        $$("[data-ext-country]", root).forEach((button) => {
+          const active = button.dataset.extCountry === countryKey;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        $$("[data-ext-country-panel]", root).forEach((panel) => {
+          panel.classList.toggle("is-active", panel.dataset.extCountryPanel === countryKey);
+        });
+      };
+      $$("[data-ext-country]", root).forEach((button) => {
+        button.addEventListener("click", () => activateCountry(button.dataset.extCountry || ""));
+      });
+      $$("[data-ext-protocol]", root).forEach((button) => {
+        button.addEventListener("click", () => {
+          const scope = button.closest("[data-ext-country-panel]");
+          if (!scope) return;
+          const protocolKey = button.dataset.extProtocol || "";
+          $$("[data-ext-protocol]", scope).forEach((item) => {
+            const active = item === button;
+            item.classList.toggle("is-active", active);
+            item.setAttribute("aria-pressed", active ? "true" : "false");
+          });
+          $$("[data-ext-panel]", scope).forEach((item) => {
+            item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
+          });
+        });
+      });
+      $$("[data-ext-open-qr]", root).forEach((button) => {
+        button.addEventListener("click", () => {
+          const qrButton = $("[data-qr-toggle]");
+          const qrPanel = document.getElementById("subscription-qr-card");
+          if (!qrButton || !qrPanel) return;
+          if (!qrPanel.classList.contains("is-open")) qrButton.click();
+          setTimeout(() => {
+            qrPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 60);
+        });
+      });
+    });
+  }
+
   function initPlanOptions() {
     $$("[data-plan-card]").forEach((card) => {
       if (card.dataset.planOptionsBound === "1") return;
@@ -1276,6 +1322,7 @@
     initToasts();
     initCopy();
     initSubscriptionQr();
+    initExtendedProtocols();
     initPassword();
     initSubmitBusy();
     initConfirm();

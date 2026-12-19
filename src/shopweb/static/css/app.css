@@ -2061,3 +2061,58 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .copy-row-link .btn.icon-only { width: 44px; min-height: 44px; }
   .copy-row.big .input { min-height: 44px; }
 }
+
+/* --- Расширенное подключение: страна → протокол --- */
+.extended-head { align-items: center; }
+.extended-head h3 { flex-wrap: wrap; }
+.extended-head .badge { white-space: nowrap; }
+.ext-sub { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 7px 0 15px; max-width: 640px; }
+.ext-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin: 0 0 7px; }
+.ext-countries, .ext-protocols { display: flex; flex-wrap: wrap; gap: 7px; }
+.ext-countries { margin-bottom: 13px; }
+.ext-protocols { margin-bottom: 13px; }
+.ext-country, .ext-proto { appearance: none; display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255, 255, 255, .02); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.ext-country:hover, .ext-proto:hover { color: #fff; border-color: rgba(148, 163, 184, .35); }
+.ext-country.is-active { color: #fff; border-color: rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .15); }
+.ext-country-code { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 20px; padding: 0 4px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .04); font-size: 9px; font-weight: 700; letter-spacing: .05em; color: var(--text-2); }
+.ext-proto.is-active { color: #fff; border-color: rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .055); }
+.ext-proto small { font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 5px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); color: var(--muted); }
+.ext-proto.is-active small { color: var(--text-2); }
+.ext-proto .icon, .ext-country .icon { flex: none; opacity: .85; }
+.ext-country-panel { display: none; }
+.ext-country-panel.is-active { display: block; animation: extFadeIn .22s ease both; }
+.ext-panel { display: none; border: 1px solid var(--line); border-radius: 13px; background: rgba(5, 9, 19, .32); padding: 14px; }
+.ext-panel.is-active { display: block; animation: extFadeIn .22s ease both; }
+@keyframes extFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.ext-info-head { display: flex; align-items: center; gap: 10px; margin-bottom: 11px; }
+.ext-logo { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; flex: none; border: 1px solid rgba(255, 255, 255, .07); color: var(--text-2); background: rgba(255, 255, 255, .04); }
+.ext-logo-zap { color: #fda4af; background: rgba(251, 113, 133, .13); }
+.ext-logo-globe { color: #7dd3fc; background: rgba(56, 189, 248, .12); }
+.ext-logo-shield { color: #c4b5fd; background: rgba(139, 92, 246, .15); }
+.ext-logo-send { color: #93c5fd; background: rgba(96, 165, 250, .14); }
+.ext-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ext-title strong { font-size: 13.5px; color: #fff; font-weight: 700; }
+.ext-title span { font-size: 11px; color: var(--muted); }
+.ext-tag { flex: none; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; border: 1px solid rgba(52, 211, 153, .28); color: #86efac; background: rgba(52, 211, 153, .07); }
+.ext-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 11px; border-radius: 9px; border: 1px solid rgba(96, 165, 250, .16); background: rgba(59, 130, 246, .06); color: var(--text-2); font-size: 11.5px; line-height: 1.55; margin-bottom: 11px; }
+.ext-note .icon { flex: none; margin-top: 1px; color: #93c5fd; }
+.ext-note strong { color: #fff; font-weight: 600; }
+.ext-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid rgba(148, 163, 184, .12); border-radius: 8px; background: rgba(5, 9, 19, .35); margin-bottom: 11px; }
+.ext-meta span { color: var(--muted); font-size: 10.5px; flex: none; }
+.ext-meta code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.ext-actions .btn { font-size: 11.5px; padding: 8px 11px; gap: 6px; }
+.ext-foot { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.ext-foot .icon { flex: none; margin-top: 1px; opacity: .8; }
+@media (max-width: 640px) { .ext-panel { padding: 12px; } .ext-info-head { flex-wrap: wrap; } .ext-tag { margin-left: 46px; } }
+
+/* --- Админка: страны и протоколы inbound'ов --- */
+.inbound-map-panel { margin-top: 18px; }
+.inbound-map-panel .callout { margin-top: 10px; }
+.inbound-map-table { min-width: 780px; }
+.inbound-map-table td { vertical-align: middle; }
+.inbound-map-table .input { min-width: 110px; }
+.inbound-map-table .inbound-code-input { width: 84px; min-width: 0; }
+.inbound-map-table .inbound-order-input { width: 78px; min-width: 0; }
+.inbound-map-table .checkbox { white-space: nowrap; }
+.inbound-remark { margin-left: 6px; }

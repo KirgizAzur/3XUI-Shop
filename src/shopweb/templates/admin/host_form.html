@@ -125,4 +125,69 @@
     {% endif %}
   </aside>
 </div>
+
+{% if editing and inbound_rows is defined %}
+<div class="panel inbound-map-panel" id="inbound-settings">
+  <div class="panel-head"><h3>{{ icon('globe', 18) }} Страны и протоколы inbound'ов</h3></div>
+  <p class="muted small">Используются в разделе «Расширенное подключение» на странице подписки. Страна и протокол определяются автоматически по remark и типу inbound'а; при необходимости исправьте страну, порядок или скройте inbound от клиентов. Inbound'ы без страны не показываются клиенту.</p>
+  {% if inbound_error %}
+    <div class="callout callout-warning">{{ icon('alert', 18) }}<div><strong>Панель недоступна</strong><span>{{ inbound_error }}</span></div></div>
+  {% endif %}
+  {% if inbound_rows %}
+    <form method="post" action="{{ url_for('admin.host_inbounds', host_id=host.get('id')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="table-wrap">
+        <table class="data-table inbound-map-table">
+          <thead>
+            <tr>
+              <th>Inbound</th>
+              <th>Протокол</th>
+              <th>Страна</th>
+              <th>Код</th>
+              <th>Порядок</th>
+              <th>Клиентам</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in inbound_rows %}
+              <tr>
+                <td data-label="Inbound">
+                  <span class="mono">#{{ row.inbound_id }}</span>
+                  {% if row.remark %}<span class="muted small inbound-remark">{{ row.remark }}</span>{% endif %}
+                  <input type="hidden" name="inbound_id" value="{{ row.inbound_id }}">
+                </td>
+                <td data-label="Протокол">
+                  {% if row.label %}
+                    {{ row.label }}{% if row.port %} <span class="muted small">:{{ row.port }}</span>{% endif %}
+                    {% if not row.link_supported %}<span class="badge badge-muted">доп.</span>{% endif %}
+                  {% else %}
+                    <span class="muted small">—</span>
+                  {% endif %}
+                </td>
+                <td data-label="Страна">
+                  <input class="input input-xs" type="text" name="country_name_{{ row.inbound_id }}" value="{{ row.country_name }}" placeholder="Например, Германия" maxlength="80">
+                </td>
+                <td data-label="Код">
+                  <input class="input input-xs inbound-code-input" type="text" name="country_code_{{ row.inbound_id }}" value="{{ row.country_code }}" placeholder="DE" maxlength="8">
+                </td>
+                <td data-label="Порядок">
+                  <input class="input input-xs inbound-order-input" type="number" name="sort_order_{{ row.inbound_id }}" value="{{ row.sort_order }}" min="0" max="9999">
+                </td>
+                <td data-label="Клиентам">
+                  <label class="checkbox"><input type="checkbox" name="is_visible_{{ row.inbound_id }}" value="1" {{ 'checked' if row.is_visible }}><span>Показывать</span></label>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 15) }} Сохранить страны</button>
+      </div>
+    </form>
+  {% else %}
+    <p class="muted small">Inbound'ы не найдены. Проверьте список ID inbound'ов в параметрах сервера.</p>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}
