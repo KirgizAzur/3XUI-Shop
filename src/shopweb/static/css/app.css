@@ -1976,11 +1976,13 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .plan-duration { flex: 1 1 0; min-width: 0; appearance: none; cursor: pointer; padding: 8px 4px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color .15s, background .15s, color .15s; }
 .plan-duration:hover { color: var(--text); }
 .plan-duration.is-active { color: #fff; border-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .045); }
-.plan-specs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 13px 0 17px; border-top: 1px solid var(--line); }
-.plan-spec { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.plan-spec-value { display: inline-flex; align-items: flex-start; gap: 5px; font-size: 12.5px; font-weight: 700; color: #fff; line-height: 1.3; }
-.plan-spec-value .icon { color: #9db4e0; flex: none; width: 15px; height: 15px; margin-top: 1px; }
-.plan-spec-label { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+.plan-specs { display: flex; align-items: flex-start; gap: 8px; padding: 13px 0 17px; border-top: 1px solid var(--line); }
+.plan-spec { display: flex; align-items: flex-start; gap: 5px; flex: 0 0 auto; min-width: 0; }
+.plan-spec:last-child { flex: 1 1 auto; }
+.plan-spec-icon { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; color: #9db4e0; flex: none; margin-top: 1px; }
+.plan-spec-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.plan-spec-value { display: block; font-size: 12px; font-weight: 700; color: #fff; line-height: 1.3; white-space: nowrap; }
+.plan-spec-label { font-size: 10px; color: var(--muted); line-height: 1.35; }
 .plan-option-rows { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .plan-option-row { display: grid; grid-template-columns: 90px 130px 1fr 1fr auto; gap: 8px; align-items: center; }
 .plan-option-row .input { width: 100%; min-width: 0; }

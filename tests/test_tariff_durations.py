@@ -167,11 +167,13 @@ def test_tariff_card_matches_shelbynet_layout(app, client):
         "1 Устройство",
         "Включено в подписку",
         "Старт после первого использования",
-        "Автостарт",
+        "После оплаты",
         "Выбрать тариф",
     ):
         assert needle in html, needle
     assert 'class="btn btn-soft btn-block plan-cta"' in html
+    assert html.count('class="plan-spec-body"') == 3
+    assert '<span class="plan-spec-label">Старт после первого использования</span>' in html
     assert "data-plan-duration-option" in html
     assert "option=1" in html
     # Весь блок длительностей на карточке — не больше четырёх кнопок.
@@ -206,3 +208,15 @@ def test_admin_rejects_more_than_four_durations(app, client):
     created = [p for p in db.list_plans(active_only=False) if p["name"] == "Четыре срока"]
     assert len(created) == 1
     assert len(created[0]["price_options"]) == 4
+
+
+def test_card_shows_purchase_start_when_flag_disabled(app, client):
+    host_id = db.create_host("Host", "https://panel.test", "token", "1")
+    db.create_plan(
+        host_id, "Базовый", 1, 20, device_limit=1, traffic_limit_gb=50,
+        start_on_first_use=0, duration_value=7, duration_unit="day",
+    )
+    html = client.get("/tariffs").get_data(as_text=True)
+    assert "После оплаты" in html
+    assert "Старт после покупки" in html
+    assert "Старт после первого использования" not in html
