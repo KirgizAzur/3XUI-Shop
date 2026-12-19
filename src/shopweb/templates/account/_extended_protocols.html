@@ -1,11 +1,11 @@
 {% from "macros/icons.html" import icon %}
 {% if extended and extended.countries %}
-  <div class="card extended-card subscription-section is-open" data-extended data-sub-section>
-    <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="true" aria-controls="extended-body">
+  <div class="card extended-card subscription-section" data-extended data-sub-section>
+    <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="false" aria-controls="extended-body">
       <span class="sub-section-title">{{ icon('sparkles', 18) }} Расширенное подключение</span>
       <span class="sub-section-right"><span class="badge badge-success">{{ extended.badge }}</span>{{ icon('chevron-down', 16) }}</span>
     </button>
-    <div class="sub-section-body" id="extended-body" data-section-body>
+    <div class="sub-section-body" id="extended-body" data-section-body aria-hidden="true" inert>
       <div class="sub-section-inner">
     <p class="ext-sub">Сначала выберите страну, затем протокол — ниже появятся данные и готовая конфигурация для подключения именно этой страны.</p>
 
@@ -40,14 +40,6 @@
               </div>
               <span class="ext-tag">в подписке</span>
             </div>
-            <div class="ext-note">
-              {{ icon('info', 15) }}
-              <div>Протокол уже входит в вашу ссылку подписки. В приложении выберите <strong>{{ proto.label }}</strong> и страну <strong>{{ country.name }}</strong> — или используйте отдельную конфигурацию этого протокола ниже.</div>
-            </div>
-            {% for endpoint in proto.endpoints %}
-              <div class="ext-meta"><span>{% if loop.first %}Сервер{% else %}Ещё сервер{% endif %}</span><code>{{ endpoint }}</code></div>
-            {% endfor %}
-
             {% if proto.config %}
               <div class="ext-config">
                 <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
@@ -68,11 +60,6 @@
                     </div>
                   </div>
                 </div>
-              </div>
-            {% else %}
-              <div class="ext-note ext-note-warn">
-                {{ icon('alert', 15) }}
-                <div>Не удалось получить конфигурацию для этого протокола. Попробуйте обновить страницу позже.</div>
               </div>
             {% endif %}
           </div>

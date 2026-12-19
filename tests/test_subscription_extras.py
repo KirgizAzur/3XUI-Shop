@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import html
+import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlparse
 
 from conftest import register
 
@@ -60,6 +63,67 @@ def _configs() -> list[dict]:
         ]
     )
     return subscription_extras.parse_subscription_configs(lines)
+
+
+def _raw_panel_inbounds(email: str, client_uuid: str) -> list[dict]:
+    return [
+        {
+            "id": 1,
+            "remark": "⚡VLESS 🇩🇪",
+            "protocol": "vless",
+            "port": 443,
+            "enable": True,
+            "settings": {
+                "encryption": "demo-encryption",
+                "clients": [{"email": email, "id": client_uuid, "enable": True}],
+            },
+            "streamSettings": {
+                "network": "xhttp",
+                "security": "none",
+                "externalProxy": [
+                    {"dest": "de.example.com", "port": 443, "forceTls": "tls"}
+                ],
+                "xhttpSettings": {
+                    "path": "/x",
+                    "host": "de.example.com",
+                    "mode": "packet-up",
+                    "xPaddingBytes": "128-1024",
+                    "sessionIDPlacement": "path",
+                    "seqPlacement": "path",
+                    "scMaxEachPostBytes": "90000",
+                    "scMaxBufferedPosts": 30,
+                    "uplinkHTTPMethod": "POST",
+                },
+            },
+        },
+        {
+            "id": 24,
+            "remark": "✨ Hysteria 🇩🇪",
+            "protocol": "hysteria",
+            "port": 3478,
+            "enable": True,
+            "settings": {
+                "clients": [
+                    {
+                        "email": email,
+                        "id": client_uuid,
+                        "auth": "demo-auth-password",
+                        "enable": True,
+                    }
+                ]
+            },
+            "streamSettings": {
+                "network": "hysteria",
+                "security": "tls",
+                "hysteriaSettings": {"version": "2"},
+                "tlsSettings": {
+                    "serverName": "de.example.com",
+                    "alpn": "['h3', 'h2', 'http/1.1']",
+                    "settings": {"fingerprint": "firefox"},
+                },
+            },
+        },
+    ]
 
 
 def test_inbound_country_and_protocol_detection():
@@ -190,9 +254,13 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert 'data-copy-from="#ext-config-value-1-vless"' in page
     assert "Скопировать конфиг VLESS" in page
     assert "QR-код конфига" in page
-    assert 'class="card extended-card subscription-section is-open" data-extended data-sub-section' in page
-    assert 'data-section-toggle aria-expanded="true" aria-controls="extended-body"' in page
-    assert 'id="extended-body" data-section-body' in page
+    assert 'class="card extended-card subscription-section" data-extended data-sub-section' in page
+    assert 'data-section-toggle aria-expanded="false" aria-controls="extended-body"' in page
+    assert 'id="extended-body" data-section-body aria-hidden="true" inert' in page
+    assert "subscription-section is-open" not in page
+    assert "Протокол уже входит в вашу ссылку подписки" not in page
+    assert "Не удалось получить конфигурацию" not in page
+    assert "ext-meta" not in page
     # Лишний inbound хоста не попал в подписку.
     assert "Лишний inbound" not in page
     assert 'data-ext-country="US"' not in page
@@ -330,3 +398,79 @@ def test_extended_section_hidden_when_panel_unavailable(app, client, monkeypatch
     assert admin_page.status_code == 200
     admin_html = admin_page.get_data(as_text=True)
     assert "Не удалось получить inbound" in admin_html
+
+
+def test_panel_fallback_builds_configs_when_subscription_empty(app, client, monkeypatch):
+    host_id, plan_id = _host_and_key("extfallback", inbound_ids="1,24")
+    register(client, "extfallbackowner@test.local")
+    owner = db.get_user_by_email("extfallbackowner@test.local")
+    assert owner is not None
+    key_id = _create_key(int(owner["id"]), host_id, plan_id, "extfallback")
+    key = db.get_key(key_id)
+    assert key is not None
+    raw = _raw_panel_inbounds(key["email"], key["client_uuid"])
+    monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in INBOUNDS])
+    monkeypatch.setattr(xui, "raw_inbounds", lambda host: raw)
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: []
+    )
+
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "Расширенное подключение" in page
+    values = [
+        html.unescape(value).strip()
+        for value in re.findall(
+            r'<textarea[^>]*data-ext-config-value[^>]*>(.*?)</textarea>', page, re.S
+        )
+    ]
+    assert len(values) == 2
+    vless = next(value for value in values if value.startswith("vless://"))
+    hysteria = next(value for value in values if value.startswith("hysteria2://"))
+    vless_url = urlparse(vless)
+    assert vless_url.username == key["client_uuid"]
+    assert vless_url.hostname == "de.example.com"
+    assert vless_url.port == 443
+    vless_query = parse_qs(vless_url.query)
+    assert vless_query["type"] == ["xhttp"]
+    assert vless_query["security"] == ["tls"]
+    assert vless_query["encryption"] == ["demo-encryption"]
+    assert vless_query["host"] == ["de.example.com"]
+    assert vless_query["path"] == ["/x"]
+    assert vless_query["mode"] == ["packet-up"]
+    assert vless_query["x_padding_bytes"] == ["128-1024"]
+    assert '"sessionPlacement":"path"' in vless_query["extra"][0]
+
+    hysteria_url = urlparse(hysteria)
+    assert hysteria_url.username == "demo-auth-password"
+    assert hysteria_url.hostname == "de.example.com"
+    assert hysteria_url.port == 3478
+    hysteria_query = parse_qs(hysteria_url.query)
+    assert hysteria_query["sni"] == ["de.example.com"]
+    assert hysteria_query["security"] == ["tls"]
+    assert hysteria_query["fp"] == ["firefox"]
+    assert hysteria_query["alpn"] == ["h3,h2,http/1.1"]
+
+    qr = client.get(f"/account/subscriptions/{key_id}/config-qr/1.png")
+    assert qr.status_code == 200
+    assert qr.mimetype == "image/png"
+
+
+def test_extended_missing_config_shows_no_warning(app, client, monkeypatch):
+    host_id, plan_id = _host_and_key("extnoconfig", inbound_ids="1")
+    register(client, "extnoconfigowner@test.local")
+    owner = db.get_user_by_email("extnoconfigowner@test.local")
+    assert owner is not None
+    key_id = _create_key(int(owner["id"]), host_id, plan_id, "extnoconfig")
+    monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in INBOUNDS])
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: []
+    )
+    monkeypatch.setattr(
+        subscription_extras, "get_panel_configs", lambda host, key: {}
+    )
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "Расширенное подключение" in page
+    assert "VLESS · Германия" in page
+    assert "Не удалось получить конфигурацию" not in page
+    assert "data-ext-config-value" not in page
+    assert "QR-код конфига" not in page

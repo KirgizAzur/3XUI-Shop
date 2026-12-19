@@ -121,6 +121,17 @@ def inbounds(host: dict[str, Any]) -> list[dict[str, Any]]:
     return result
 
 
+def raw_inbounds(host: dict[str, Any]) -> list[dict[str, Any]]:
+    """Полные объекты inbound'ов из панели (с streamSettings и клиентами)."""
+    resp = _request(host, "GET", "/inbounds/list")
+    data = _check(resp, "Не удалось получить inbound'ы")
+    return [
+        inbound
+        for inbound in (data.get("obj") or [])
+        if isinstance(inbound, dict)
+    ]
+
+
 def test_connection(host: dict[str, Any]) -> dict[str, Any]:
     try:
         items = inbounds(host)

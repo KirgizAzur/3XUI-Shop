@@ -8,11 +8,12 @@
 from __future__ import annotations
 
 import base64
+import json
 import re
 import time
 from collections import defaultdict
 from typing import Any
-from urllib.parse import unquote, urlparse, urlunparse
+from urllib.parse import quote, unquote, urlencode, urlparse, urlunparse
 
 import requests
 
@@ -421,6 +422,224 @@ def get_subscription_configs(
     return [dict(item) for item in configs]
 
 
+def _json_dict(value: Any) -> dict[str, Any]:
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except ValueError:
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+    return {}
+
+
+def _first_external_proxy(inbound: dict[str, Any], stream: dict[str, Any]) -> dict[str, Any]:
+    for source in (stream.get("externalProxy"), inbound.get("externalProxy")):
+        if isinstance(source, list) and source and isinstance(source[0], dict):
+            return source[0]
+    return {}
+
+
+def _tls_alpn(tls: dict[str, Any]) -> str:
+    raw = tls.get("alpn")
+    if isinstance(raw, list):
+        return ",".join(str(item) for item in raw if item)
+    text = str(raw or "")
+    found = re.findall(r"['\"]([^'\"]+)['\"]", text)
+    if found:
+        return ",".join(found)
+    return ",".join(part.strip() for part in text.split(",") if part.strip())
+
+
+def _build_vless_xhttp_config(
+    host: dict[str, Any], inbound: dict[str, Any], client: dict[str, Any]
+) -> dict[str, Any] | None:
+    settings = _json_dict(inbound.get("settings"))
+    stream = _json_dict(inbound.get("streamSettings"))
+    network = str(stream.get("network") or "").lower()
+    if network != "xhttp":
+        return None
+    xhttp = stream.get("xhttpSettings") if isinstance(stream.get("xhttpSettings"), dict) else {}
+    proxy = _first_external_proxy(inbound, stream)
+    server = str(
+        proxy.get("dest")
+        or xhttp.get("host")
+        or _server_hostname(host)
+    ).strip()
+    port_raw = proxy.get("port") or inbound.get("port")
+    try:
+        port = int(port_raw)
+    except (TypeError, ValueError):
+        return None
+    client_id = str(client.get("id") or "").strip()
+    if not client_id or not server:
+        return None
+    security = str(proxy.get("forceTls") or stream.get("security") or "none").lower()
+    if security not in {"tls", "none"}:
+        return None
+    extra: dict[str, str] = {}
+    for source_key in ("mode", "scMaxEachPostBytes", "seqPlacement", "sessionIDPlacement"):
+        value = xhttp.get(source_key)
+        if value not in (None, ""):
+            extra[source_key] = str(value)
+    if "seqPlacement" in extra or "sessionIDPlacement" in extra:
+        extra["sessionPlacement"] = "path"
+    for source_key in ("uplinkHTTPMethod", "xPaddingBytes"):
+        value = xhttp.get(source_key)
+        if value not in (None, ""):
+            extra[source_key] = str(value)
+    params: dict[str, str] = {
+        "encryption": str(settings.get("encryption") or "none"),
+        "extra": json.dumps(extra, ensure_ascii=False, separators=(",", ":")),
+        "host": str(xhttp.get("host") or server),
+        "mode": str(xhttp.get("mode") or "auto"),
+        "path": str(xhttp.get("path") or "/"),
+        "security": security,
+        "type": "xhttp",
+    }
+    if xhttp.get("xPaddingBytes"):
+        params["x_padding_bytes"] = str(xhttp["xPaddingBytes"])
+    flow = str(client.get("flow") or "").strip()
+    if flow:
+        params["flow"] = flow
+    remark = str(inbound.get("remark") or "")
+    uri = (
+        f"vless://{quote(client_id, safe='')}@{server}:{port}"
+        f"?{urlencode(params)}#{quote(remark, safe='')}"
+    )
+    return {
+        "uri": uri,
+        "scheme": "vless",
+        "protocol": "vless",
+        "host": server,
+        "port": port,
+        "remark": remark,
+        "country_code": flag_to_code(remark),
+        "inbound_id": int(inbound.get("id") or 0),
+    }
+
+
+def _build_hysteria2_config(
+    host: dict[str, Any], inbound: dict[str, Any], client: dict[str, Any]
+) -> dict[str, Any] | None:
+    stream = _json_dict(inbound.get("streamSettings"))
+    tls = stream.get("tlsSettings") if isinstance(stream.get("tlsSettings"), dict) else {}
+    hysteria = (
+        stream.get("hysteriaSettings")
+        if isinstance(stream.get("hysteriaSettings"), dict)
+        else {}
+    )
+    version = str(hysteria.get("version") or "2")
+    if version not in {"2", ""}:
+        return None
+    proxy = _first_external_proxy(inbound, stream)
+    server = str(
+        tls.get("serverName")
+        or proxy.get("dest")
+        or _server_hostname(host)
+    ).strip()
+    port_raw = proxy.get("port") or inbound.get("port")
+    try:
+        port = int(port_raw)
+    except (TypeError, ValueError):
+        return None
+    auth = str(client.get("auth") or "").strip()
+    if not auth or not server:
+        return None
+    params: dict[str, str] = {}
+    alpn = _tls_alpn(tls)
+    if alpn:
+        params["alpn"] = alpn
+    tls_extra = _json_dict(tls.get("settings"))
+    fingerprint = str(tls_extra.get("fingerprint") or "").strip()
+    if fingerprint:
+        params["fp"] = fingerprint
+    params["security"] = "tls"
+    params["sni"] = server
+    remark = str(inbound.get("remark") or "")
+    uri = (
+        f"hysteria2://{quote(auth, safe='')}@{server}:{port}"
+        f"?{urlencode(params)}#{quote(remark, safe='')}"
+    )
+    return {
+        "uri": uri,
+        "scheme": "hysteria2",
+        "protocol": "hysteria",
+        "host": server,
+        "port": port,
+        "remark": remark,
+        "country_code": flag_to_code(remark),
+        "inbound_id": int(inbound.get("id") or 0),
+    }
+
+
+def get_panel_configs(
+    host: dict[str, Any] | None, key: dict[str, Any] | None
+) -> dict[int, dict[str, Any]]:
+    """Резервная сборка конфигураций из данных клиента/inbound'ов 3x-ui.
+
+    Нужна, когда ссылка подписки не отдаёт конфигурации (например, 404 у 3x-ui),
+    а также как дополнительный источник для протоколов, которых нет в ответе подписки.
+    """
+    if not host or not key:
+        return {}
+    host_id = int(host.get("id") or 0)
+    key_id = int(key.get("id") or 0)
+    cache_key = (host_id, key_id, str(host.get("inbound_ids") or ""))
+    holder = _cache_holder("shop_panel_configs")
+    now = time.monotonic()
+    if holder is not None:
+        cached = holder.get(cache_key)
+        if cached and now - float(cached[0]) < CACHE_TTL_SECONDS:
+            return {int(iid): dict(item) for iid, item in cached[1].items()}
+    try:
+        raw = xui.raw_inbounds(host)
+    except Exception:
+        return {}
+    by_id = {
+        int(item["id"]): item
+        for item in raw
+        if item.get("id") is not None
+    }
+    email = str(key.get("email") or "")
+    client_uuid = str(key.get("client_uuid") or "")
+    result: dict[int, dict[str, Any]] = {}
+    for inbound_id in db.parse_inbound_ids(host.get("inbound_ids") or ""):
+        inbound = by_id.get(inbound_id)
+        if not inbound or not inbound.get("enable", True):
+            continue
+        settings = _json_dict(inbound.get("settings"))
+        clients = settings.get("clients")
+        if not isinstance(clients, list):
+            continue
+        client = next(
+            (
+                item
+                for item in clients
+                if isinstance(item, dict)
+                and (
+                    (email and str(item.get("email") or "") == email)
+                    or (client_uuid and str(item.get("id") or "") == client_uuid)
+                )
+            ),
+            None,
+        )
+        if not client or not client.get("enable", True):
+            continue
+        protocol = protocol_key(inbound.get("protocol"))
+        config: dict[str, Any] | None = None
+        if protocol == "vless":
+            config = _build_vless_xhttp_config(host, inbound, client)
+        elif protocol in {"hysteria", "hysteria2"}:
+            config = _build_hysteria2_config(host, inbound, client)
+        if config:
+            result[inbound_id] = config
+    if holder is not None and result:
+        holder[cache_key] = (now, {iid: dict(item) for iid, item in result.items()})
+    return result
+
+
 def _ordered_host_inbounds(
     host: dict[str, Any], raw_inbounds: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -447,7 +666,9 @@ def build_extended(
     subscription_configs = list(configs or [])
     used_configs: set[int] = set()
 
-    def take_config(protocol: str, port: Any, country_code: str) -> dict[str, Any] | None:
+    def take_config(
+        protocol: str, port: Any, country_code: str, inbound_id: int
+    ) -> dict[str, Any] | None:
         try:
             port_number = int(port) if port is not None else None
         except (TypeError, ValueError):
@@ -459,6 +680,16 @@ def build_extended(
         ]
         if not candidates:
             return None
+        by_inbound = [
+            pair
+            for pair in candidates
+            if pair[1].get("inbound_id") is not None
+            and int(pair[1].get("inbound_id") or 0) == int(inbound_id)
+        ]
+        if by_inbound:
+            index, chosen = by_inbound[0]
+            used_configs.add(index)
+            return chosen
         if port_number is not None:
             exact = [
                 pair
@@ -494,7 +725,7 @@ def build_extended(
             continue
         explicit_order = int(inbound_meta.get("sort_order") or 0) if inbound_meta else 0
         order = explicit_order if explicit_order > 0 else (index + 1) * 10
-        matched_config = take_config(protocol, inbound.get("port"), code)
+        matched_config = take_config(protocol, inbound.get("port"), code, inbound_id)
         endpoint = _inbound_endpoint(host, inbound)
         if matched_config and matched_config.get("host"):
             config_port = matched_config.get("port") or inbound.get("port")
@@ -593,9 +824,25 @@ def extended_connection(host: dict[str, Any] | None, key: dict[str, Any] | None 
         return None
     configs = get_subscription_configs(host, key) if key else []
     try:
-        return build_extended(host, raw_inbounds, configs)
+        data = build_extended(host, raw_inbounds, configs)
     except Exception:
         return None
+    if data and key:
+        has_missing_config = any(
+            not proto.get("config")
+            for country in data.get("countries") or []
+            for proto in country.get("protocols") or []
+        )
+        if has_missing_config:
+            try:
+                fallback = get_panel_configs(host, key)
+                if fallback:
+                    data = build_extended(
+                        host, raw_inbounds, configs + list(fallback.values())
+                    )
+            except Exception:
+                pass
+    return data
 
 
 def config_for_inbound(
@@ -606,12 +853,7 @@ def config_for_inbound(
     """Возвращает конкретную конфигурацию (URI) для QR-кода протокола/страны."""
     if not host or not key:
         return None
-    try:
-        raw_inbounds = get_host_inbounds(host)
-        configs = get_subscription_configs(host, key)
-        data = build_extended(host, raw_inbounds, configs)
-    except Exception:
-        return None
+    data = extended_connection(host, key)
     if not data:
         return None
     for country in data.get("countries") or []:
