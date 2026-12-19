@@ -2043,6 +2043,6 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .key-actions .key-action-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: rgba(255, 255, 255, .02); color: var(--text-2); cursor: pointer; text-decoration: none; transition: color .15s, border-color .15s, background .15s; }
 .key-actions .key-action-btn:hover { color: #fff; border-color: rgba(var(--accent-rgb), .38); background: rgba(var(--accent-rgb), .1); }
 .key-actions .row-actions[open] > summary.key-action-btn { color: #fff; border-color: rgba(var(--accent-rgb), .42); background: rgba(var(--accent-rgb), .14); }
-.key-actions .row-actions-pop { margin-top: 6px; text-align: left; }
-.key-actions .row-actions-pop.is-floating { position: fixed; margin-top: 0; z-index: 85; width: 250px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.key-actions .row-actions-pop { position: fixed; top: 0; left: -9999px; z-index: 85; width: 250px; margin-top: 0; max-height: calc(100vh - 16px); overflow-y: auto; text-align: left; visibility: hidden; opacity: 0; pointer-events: none; }
+.key-actions .row-actions-pop.is-floating { visibility: visible; opacity: 1; pointer-events: auto; }
 .key-actions .row-actions-pop .btn { text-decoration: none; }
