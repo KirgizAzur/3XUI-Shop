@@ -268,6 +268,8 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     js = client.get("/static/js/app.js").get_data(as_text=True)
     assert "function initExtendedProtocols()" in js
     assert "initExtendedProtocols();" in js
+    assert "function autoSizeConfigTextareas" in js
+    assert "autoSizeConfigTextareas(section)" in js
     assert "function initSubscriptionSections()" in js
     css = client.get("/static/css/app.css").get_data(as_text=True)
     assert ".ext-country-panel.is-active" in css

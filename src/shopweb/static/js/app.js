@@ -599,6 +599,31 @@
     });
   }
 
+  function autoSizeConfigTextareas(root) {
+    $$(".ext-config-text", root || document).forEach((area) => {
+      if (!area.offsetWidth) return;
+      area.style.height = "auto";
+      const styles = getComputedStyle(area);
+      const lineHeight = parseFloat(styles.lineHeight) || 16.5;
+      const spare = Math.ceil(lineHeight) + 2;
+      const needed = Math.max(area.scrollHeight, lineHeight) + spare;
+      area.style.height = Math.ceil(needed) + "px";
+      if (area.scrollHeight > area.clientHeight) {
+        area.style.height = Math.ceil(area.scrollHeight + spare) + "px";
+      }
+    });
+  }
+
+  function bindConfigTextareaResize() {
+    if (window.__extConfigResizeBound) return;
+    window.__extConfigResizeBound = true;
+    let timer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => autoSizeConfigTextareas(), 120);
+    });
+  }
+
   function initExtendedProtocols() {
     $$("[data-extended]").forEach((root) => {
       if (root.dataset.extendedBound === "1") return;
@@ -612,6 +637,7 @@
         $$("[data-ext-country-panel]", root).forEach((panel) => {
           panel.classList.toggle("is-active", panel.dataset.extCountryPanel === countryKey);
         });
+        autoSizeConfigTextareas(root);
       };
       $$("[data-ext-country]", root).forEach((button) => {
         button.addEventListener("click", () => activateCountry(button.dataset.extCountry || ""));
@@ -629,8 +655,11 @@
           $$("[data-ext-panel]", scope).forEach((item) => {
             item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
           });
+          autoSizeConfigTextareas(scope);
         });
       });
+      autoSizeConfigTextareas(root);
+      bindConfigTextareaResize();
     });
   }
 
@@ -645,8 +674,13 @@
         section.classList.toggle("is-open", open);
         toggle.setAttribute("aria-expanded", open ? "true" : "false");
         body.setAttribute("aria-hidden", open ? "false" : "true");
-        if (open) body.removeAttribute("inert");
-        else body.setAttribute("inert", "");
+        if (open) {
+          body.removeAttribute("inert");
+          autoSizeConfigTextareas(section);
+          requestAnimationFrame(() => autoSizeConfigTextareas(section));
+        } else {
+          body.setAttribute("inert", "");
+        }
       };
       setOpen(section.classList.contains("is-open"));
       toggle.addEventListener("click", () => {
