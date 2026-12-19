@@ -2140,3 +2140,8 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
   .sub-section-title { font-size: 14.5px; }
   .sub-section-right { gap: 7px; }
 }
+
+/* --- Страница подписки: блок конфигурации протокола --- */
+.ext-config-text { display: block; width: 100%; min-height: 72px; padding: 10px 12px; resize: none; overflow: auto; white-space: pre-wrap; word-break: break-all; line-height: 1.5; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--text-2); }
+.ext-config-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.ext-config-actions .btn { font-size: 11.5px; padding: 8px 11px; gap: 6px; }

@@ -186,6 +186,10 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert page.count('class="qr-collapse ext-config-qr"') == 4
     assert "QR-код конфигурации VLESS · Германия" in page
     assert 'data-ext-config-value' in page
+    assert 'id="ext-config-value-1-vless"' in page
+    assert 'data-copy-from="#ext-config-value-1-vless"' in page
+    assert "Скопировать конфиг VLESS" in page
+    assert "QR-код конфига" in page
     assert 'class="card extended-card subscription-section is-open" data-extended data-sub-section' in page
     assert 'data-section-toggle aria-expanded="true" aria-controls="extended-body"' in page
     assert 'id="extended-body" data-section-body' in page

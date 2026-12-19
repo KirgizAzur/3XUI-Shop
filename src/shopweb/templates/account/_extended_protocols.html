@@ -51,10 +51,10 @@
             {% if proto.config %}
               <div class="ext-config">
                 <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
-                <div class="copy-row big copy-row-link ext-config-row">
-                  <input class="input mono" readonly value="{{ proto.config }}" data-ext-config-value aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">
-                  <button type="button" class="btn btn-soft btn-sm icon-only copy-icon-btn" data-copy-from="prev" data-copy-icon-only aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 17) }}</button>
-                  <button type="button" class="btn btn-soft btn-sm icon-only qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации" title="QR-код конфигурации">{{ icon('qr', 17) }}</button>
+                <textarea class="input mono ext-config-text" id="ext-config-value-{{ country_index }}-{{ proto.key }}" data-ext-config-value rows="3" readonly aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">{{ proto.config }}</textarea>
+                <div class="ext-config-actions">
+                  <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                  <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
                 </div>
                 <div class="qr-collapse ext-config-qr" id="ext-config-qr-{{ country_index }}-{{ proto.key }}" data-ext-config-qr-panel aria-hidden="true" inert>
                   <div class="qr-collapse-inner">
