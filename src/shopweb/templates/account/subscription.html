@@ -36,9 +36,10 @@
             {% endif %}
           </div>
           {% if link %}
-            <div class="copy-row big">
+            <div class="copy-row big copy-row-link">
               <input class="input mono" readonly value="{{ link }}" data-copy-value>
-              <button class="btn btn-soft btn-sm" type="button" data-copy-from="prev">{{ icon('copy', 16) }} Копировать</button>
+              <button class="btn btn-soft btn-sm icon-only copy-icon-btn" type="button" data-copy-from="prev" data-copy-icon-only aria-label="Копировать ссылку" title="Копировать ссылку">{{ icon('copy', 17) }}</button>
+              <button class="btn btn-soft btn-sm icon-only qr-toggle-btn" type="button" data-qr-toggle aria-controls="subscription-qr-card" aria-expanded="false" aria-label="Показать QR-код" title="Показать QR-код">{{ icon('qr', 17) }}</button>
             </div>
             {% if app_buttons %}
               <div class="subscription-app-buttons">
@@ -57,6 +58,10 @@
           {% endif %}
         </div>
 
+{% if link %}
+        <div class="qr-collapse" id="subscription-qr-card" data-qr-panel aria-hidden="true" inert>
+          <div class="qr-collapse-inner">
+{% endif %}
         <div class="card">
           <div class="card-head"><h3>{{ icon('qr', 18) }} QR-код для быстрого подключения</h3></div>
           <div class="qr-block">
@@ -72,6 +77,11 @@
             {% endif %}
           </div>
         </div>
+
+{% if link %}
+          </div>
+        </div>
+{% endif %}
 
         <div class="card">
           <div class="card-head">

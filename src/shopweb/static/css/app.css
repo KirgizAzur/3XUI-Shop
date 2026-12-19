@@ -2046,3 +2046,18 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .key-actions .row-actions-pop { position: fixed; top: 0; left: -9999px; z-index: 85; width: 250px; margin-top: 0; max-height: calc(100vh - 16px); overflow-y: auto; text-align: left; visibility: hidden; opacity: 0; pointer-events: none; }
 .key-actions .row-actions-pop.is-floating { visibility: visible; opacity: 1; pointer-events: auto; }
 .key-actions .row-actions-pop .btn { text-decoration: none; }
+
+/* --- Страница подписки: иконки копирования/QR и раскрывающийся QR --- */
+.copy-row-link .btn.icon-only { width: 50px; min-height: 50px; padding: 0; flex: none; justify-content: center; }
+.copy-row-link .btn.icon-only .icon { flex: none; }
+.copy-row-link .btn.icon-only.is-copied { color: #86efac; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .1); }
+.copy-row-link .qr-toggle-btn.is-active { color: #fff; border-color: rgba(var(--accent-rgb), .45); background: rgba(var(--accent-rgb), .14); }
+.qr-collapse { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -18px; pointer-events: none; transition: grid-template-rows .3s cubic-bezier(.2, .7, .2, 1), opacity .22s ease, margin-top .3s cubic-bezier(.2, .7, .2, 1); }
+.qr-collapse.is-open { grid-template-rows: 1fr; opacity: 1; margin-top: 0; pointer-events: auto; }
+.qr-collapse-inner { overflow: hidden; min-height: 0; }
+.qr-collapse-inner > .card { transform: translateY(-8px); transition: transform .3s ease; }
+.qr-collapse.is-open .qr-collapse-inner > .card { transform: translateY(0); }
+@media (max-width: 640px) {
+  .copy-row-link .btn.icon-only { width: 44px; min-height: 44px; }
+  .copy-row.big .input { min-height: 44px; }
+}

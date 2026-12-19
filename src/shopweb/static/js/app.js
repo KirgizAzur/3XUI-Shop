@@ -167,9 +167,14 @@
         const ok = await copyText(text.trim());
         showToast(ok ? "Скопировано в буфер обмена" : "Не удалось скопировать — выделите текст вручную", ok ? "success" : "danger");
         if (ok) {
-          const original = button.innerHTML;
-          button.innerHTML = "✓ Скопировано";
-          setTimeout(() => { button.innerHTML = original; }, 1600);
+          if (button.hasAttribute("data-copy-icon-only")) {
+            button.classList.add("is-copied");
+            setTimeout(() => { button.classList.remove("is-copied"); }, 1400);
+          } else {
+            const original = button.innerHTML;
+            button.innerHTML = "✓ Скопировано";
+            setTimeout(() => { button.innerHTML = original; }, 1600);
+          }
         }
       });
     });
@@ -567,6 +572,30 @@
       window.addEventListener("scroll", () => {
         if (details.open) place();
       }, true);
+    });
+  }
+
+  function initSubscriptionQr() {
+    $$("[data-qr-toggle]").forEach((button) => {
+      if (button.dataset.qrToggleBound === "1") return;
+      button.dataset.qrToggleBound = "1";
+      const panel = document.getElementById(button.getAttribute("aria-controls") || "");
+      if (!panel) return;
+      const setOpen = (open) => {
+        panel.classList.toggle("is-open", open);
+        panel.setAttribute("aria-hidden", open ? "false" : "true");
+        if (open) panel.removeAttribute("inert");
+        else panel.setAttribute("inert", "");
+        button.classList.toggle("is-active", open);
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+        const label = open ? "Скрыть QR-код" : "Показать QR-код";
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+      };
+      setOpen(panel.classList.contains("is-open"));
+      button.addEventListener("click", () => {
+        setOpen(!panel.classList.contains("is-open"));
+      });
     });
   }
 
@@ -1246,6 +1275,7 @@
   function initContent() {
     initToasts();
     initCopy();
+    initSubscriptionQr();
     initPassword();
     initSubmitBusy();
     initConfirm();
