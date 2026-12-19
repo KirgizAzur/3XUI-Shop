@@ -1,5 +1,6 @@
 {% extends "admin/base.html" %}
 {% from "macros/icons.html" import icon %}
+{% from "macros/secret_field.html" import secret_field %}
 
 {% block title %}Настройки{% endblock %}
 {% block page_title %}Настройки{% endblock %}
@@ -124,7 +125,7 @@
         <label class="field"><span>SMTP-сервер</span><input class="input" type="text" name="smtp_host" value="{{ settings.get('smtp_host') }}" placeholder="smtp.yandex.ru"></label>
         <label class="field"><span>Порт</span><input class="input" type="number" name="smtp_port" value="{{ settings.get('smtp_port') or 587 }}" min="1" max="65535"></label>
         <label class="field"><span>Пользователь</span><input class="input" type="text" name="smtp_user" value="{{ settings.get('smtp_user') }}" autocomplete="off"></label>
-        <label class="field"><span>Пароль</span><input class="input" type="password" name="smtp_password" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('smtp_password') else 'Не задан' }}" autocomplete="off"></label>
+        {{ secret_field('smtp_password', 'Пароль', settings.get('smtp_password'), 'Не задан', 'lock', '', 'Показать пароль') }}
         <label class="field"><span>Отправитель (e-mail)</span><input class="input" type="text" name="smtp_from" value="{{ settings.get('smtp_from') }}" placeholder="shop@example.com"></label>
         <label class="field"><span>Срок ссылки, минут</span><input class="input" type="number" name="reset_link_ttl_minutes" value="{{ settings.get('reset_link_ttl_minutes') or 60 }}" min="10" max="1440"></label>
       </div>
@@ -144,7 +145,7 @@
     <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_login_enabled" {{ 'checked' if settings.get('telegram_login_enabled') == '1' }}><span><strong>Разрешить вход через Telegram</strong><small>Дополнительный способ входа и регистрации на сайте</small></span></label>
     <div class="form-grid-2">
       <label class="field"><span>Username бота</span><input class="input" type="text" name="telegram_bot_username" value="{{ settings.get('telegram_bot_username') }}" placeholder="my_shop_bot" autocomplete="off"><span class="field-hint">Без @.</span></label>
-      <label class="field"><span>Токен бота</span><input class="input" type="password" name="telegram_bot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('telegram_bot_token') else '123456:ABC...' }}" autocomplete="off"><span class="field-hint">Получите у @BotFather. Хранится зашифрованным.</span></label>
+      {{ secret_field('telegram_bot_token', 'Токен бота', settings.get('telegram_bot_token'), '123456:ABC...', 'key', 'Получите у @BotFather. Хранится зашифрованным.', 'Показать токен') }}
     </div>
     <label class="checkbox checkbox-card"><input type="checkbox" name="telegram_notifications_enabled" {{ 'checked' if settings.get('telegram_notifications_enabled') == '1' }}><span><strong>Уведомления в Telegram</strong><small>Новые пользователи, пополнения и покупки</small></span></label>
     <label class="field"><span>Администратор для уведомлений</span>
@@ -187,7 +188,7 @@
       <div class="panel-head"><h3>{{ icon('card', 18) }} ЮKassa</h3><label class="switch"><input type="checkbox" name="yookassa_enabled" {{ 'checked' if settings.get('yookassa_enabled') == '1' }}><span></span></label></div>
       <div class="form-grid-2">
         <label class="field"><span>Shop ID</span><input class="input" type="text" name="yookassa_shop_id" value="{{ settings.get('yookassa_shop_id') }}"></label>
-        <label class="field"><span>Секретный ключ</span><input class="input" type="password" name="yookassa_secret_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('yookassa_secret_key') else 'Не задан' }}" autocomplete="off"></label>
+        {{ secret_field('yookassa_secret_key', 'Секретный ключ', settings.get('yookassa_secret_key'), 'Не задан', 'key', '', 'Показать ключ') }}
       </div>
       <label class="checkbox"><input type="checkbox" name="yookassa_receipts" {{ 'checked' if settings.get('yookassa_receipts') == '1' }}><span>Формировать чек (54-ФЗ) на e-mail клиента</span></label>
       <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/yookassa</code> — укажите этот адрес в личном кабинете ЮKassa (событие payment.succeeded).</div>
@@ -195,7 +196,7 @@
 
     <div class="panel">
       <div class="panel-head"><h3>{{ icon('coin', 18) }} CryptoBot</h3><label class="switch"><input type="checkbox" name="cryptobot_enabled" {{ 'checked' if settings.get('cryptobot_enabled') == '1' }}><span></span></label></div>
-      <label class="field"><span>API-токен Crypto Pay</span><input class="input" type="password" name="cryptobot_token" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('cryptobot_token') else 'Не задан' }}" autocomplete="off"></label>
+      {{ secret_field('cryptobot_token', 'API-токен Crypto Pay', settings.get('cryptobot_token'), 'Не задан', 'key', '', 'Показать токен') }}
       <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/cryptobot</code> — включите в настройках приложения Crypto Pay.</div>
     </div>
 
@@ -203,7 +204,7 @@
       <div class="panel-head"><h3>{{ icon('coin', 18) }} Heleket</h3><label class="switch"><input type="checkbox" name="heleket_enabled" {{ 'checked' if settings.get('heleket_enabled') == '1' }}><span></span></label></div>
       <div class="form-grid-2">
         <label class="field"><span>Merchant ID</span><input class="input" type="text" name="heleket_merchant_id" value="{{ settings.get('heleket_merchant_id') }}"></label>
-        <label class="field"><span>API-ключ</span><input class="input" type="password" name="heleket_api_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('heleket_api_key') else 'Не задан' }}" autocomplete="off"></label>
+        {{ secret_field('heleket_api_key', 'API-ключ', settings.get('heleket_api_key'), 'Не задан', 'key', '', 'Показать ключ') }}
       </div>
       <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/heleket</code></div>
     </div>
@@ -212,7 +213,7 @@
       <div class="panel-head"><h3>{{ icon('qr', 18) }} Platega</h3><label class="switch"><input type="checkbox" name="platega_enabled" {{ 'checked' if settings.get('platega_enabled') == '1' }}><span></span></label></div>
       <div class="form-grid-2">
         <label class="field"><span>Merchant ID</span><input class="input" type="text" name="platega_merchant_id" value="{{ settings.get('platega_merchant_id') }}"></label>
-        <label class="field"><span>API-ключ (X-Secret)</span><input class="input" type="password" name="platega_api_key" placeholder="{{ 'Задан — оставьте пустым, чтобы не менять' if settings.get('platega_api_key') else 'Не задан' }}" autocomplete="off"></label>
+        {{ secret_field('platega_api_key', 'API-ключ (X-Secret)', settings.get('platega_api_key'), 'Не задан', 'key', '', 'Показать ключ') }}
       </div>
       <div class="webhook-hint">Webhook: <code>{{ site_url }}/webhooks/platega</code></div>
     </div>
