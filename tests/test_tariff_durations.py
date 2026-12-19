@@ -146,6 +146,7 @@ def test_tariff_card_matches_shelbynet_layout(app, client):
         device_limit=1,
         device_limit_type="ip",
         traffic_limit_gb=50,
+        start_on_first_use=1,
         duration_options=[
             {"value": 7, "unit": "day", "price": 20},
             {"value": 14, "unit": "day", "price": 35},
@@ -163,11 +164,14 @@ def test_tariff_card_matches_shelbynet_layout(app, client):
         ">14 дней</button>",
         "50 ГБ",
         "Трафик",
-        "1 устройство",
+        "1 Устройство",
         "Включено в подписку",
-        "<span>Выбрать тариф</span>",
+        "Старт после первого использования",
+        "Автостарт",
+        "Выбрать тариф",
     ):
         assert needle in html, needle
+    assert 'class="btn btn-soft btn-block plan-cta"' in html
     assert "data-plan-duration-option" in html
     assert "option=1" in html
     # Весь блок длительностей на карточке — не больше четырёх кнопок.

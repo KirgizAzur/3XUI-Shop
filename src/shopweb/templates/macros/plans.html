@@ -46,12 +46,14 @@
       <span class="plan-spec-label">Трафик</span>
     </div>
     <div class="plan-spec">
-      <span class="plan-spec-value">{{ icon('users', 17) }} {% if plan.device_limit %}{{ plan.device_limit }} {{ 'устройство' if plan.device_limit == 1 else ('устройства' if plan.device_limit in [2, 3, 4] else 'устройств') }}{% else %}Без лимита{% endif %}</span>
+      <span class="plan-spec-value">{{ icon('users', 17) }} {% if plan.device_limit %}{{ plan.device_limit }} {{ 'Устройство' if plan.device_limit == 1 else ('Устройства' if plan.device_limit in [2, 3, 4] else 'Устройств') }}{% else %}Без лимита{% endif %}</span>
       <span class="plan-spec-label">{% if plan.device_limit %}Включено в подписку{% else %}Устройства{% endif %}</span>
     </div>
+    <div class="plan-spec">
+      <span class="plan-spec-value">{{ icon('clock', 17) }} {% if plan.start_on_first_use %}Автостарт{% else %}После оплаты{% endif %}</span>
+      <span class="plan-spec-label">{% if plan.start_on_first_use %}Старт после первого использования{% else %}Старт после покупки{% endif %}</span>
+    </div>
   </div>
-  <a class="btn btn-block plan-cta" data-plan-cta href="{{ primary_url }}">
-    <span>Выбрать тариф</span>{{ icon('arrow-right', 16) }}
-  </a>
+  <a class="btn {{ 'btn-primary' if featured else 'btn-soft' }} btn-block plan-cta" data-plan-cta href="{{ primary_url }}">Выбрать тариф {{ icon('arrow-right', 16) }}</a>
 </article>
 {%- endmacro %}
