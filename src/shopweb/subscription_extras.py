@@ -497,7 +497,7 @@ def build_extended(
         matched_config = take_config(protocol, inbound.get("port"), code)
         endpoint = _inbound_endpoint(host, inbound)
         if matched_config and matched_config.get("host"):
-            config_port = inbound.get("port")
+            config_port = matched_config.get("port") or inbound.get("port")
             endpoint = (
                 f"{matched_config['host']}:{config_port}"
                 if config_port

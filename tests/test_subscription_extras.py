@@ -55,7 +55,7 @@ def _configs() -> list[dict]:
         [
             "vless://cfg-de-vless@127.0.0.1:443?type=tcp#⚡VLESS 🇩🇪",
             "hysteria2://cfg-de-hy@127.0.0.1:3478?sni=example.com#✨ Hysteria 🇩🇪",
-            "vless://cfg-nl-vless@127.0.0.1:62283?type=tcp#⚡VLESS 🇳🇱",
+            "vless://cfg-nl-vless@stream.srv2.example:443?type=tcp#⚡VLESS 🇳🇱",
             "hysteria2://cfg-nl-hy@127.0.0.1:3478?sni=example.com#✨ Hysteria 🇳🇱",
         ]
     )
@@ -175,7 +175,7 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert "VLESS · Нидерланды" in page
     assert "Hysteria · Нидерланды" in page
     assert "127.0.0.1:443" in page
-    assert "127.0.0.1:62283" in page
+    assert "stream.srv2.example:443" in page
     assert "127.0.0.1:3478" in page
     assert "Скопировать ссылку подписки" not in page
     assert "data-ext-open-qr" not in page
