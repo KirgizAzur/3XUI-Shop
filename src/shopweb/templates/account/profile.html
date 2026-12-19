@@ -69,11 +69,17 @@
           {% else %}
             <div class="callout callout-success">{{ icon('info', 18) }}<div><strong>Аккаунт создан через Telegram</strong><span>Задайте пароль, чтобы входить ещё и по логину.</span></div></div>
           {% endif %}
-          <label class="field">
-            <span>Новый пароль</span>
-            <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password" required minlength="8" autocomplete="new-password"><button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button></div>
-          </label>
-          <button type="submit" class="btn btn-soft">Изменить пароль</button>
+          <div class="form-grid-2">
+            <label class="field">
+              <span>Новый пароль</span>
+              <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password" required minlength="8" autocomplete="new-password"><button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button></div>
+            </label>
+            <label class="field">
+              <span>Повторите пароль</span>
+              <div class="input-icon">{{ icon('key', 17) }}<input type="password" name="new_password2" required minlength="8" autocomplete="new-password"><button type="button" class="input-action" data-toggle-password aria-label="Показать пароль">{{ icon('eye', 17) }}</button></div>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-soft">{{ icon('check', 16) }} Сменить пароль</button>
         </form>
       </div>
 

@@ -4,7 +4,7 @@ import hashlib
 
 from conftest import register
 
-from shopweb import db, notifications
+from shopweb import auth, db, notifications
 
 
 def test_profile_shows_sessions_and_can_logout_other(client):
@@ -98,3 +98,32 @@ def test_profile_telegram_block_has_no_notification_settings(client):
     assert ">Сохранить</button>" not in page
     css = client.get("/static/css/app.css").get_data(as_text=True)
     assert ".settings-grid > .telegram-card { align-self: start; }" in css
+
+
+def test_profile_password_fields_and_mismatch(client):
+    register(client, "passlayout@test.local")
+    page = client.get("/account/profile").get_data(as_text=True)
+    for label in ("Текущий пароль", "Новый пароль", "Повторите пароль"):
+        assert f"<span>{label}</span>" in page, label
+    assert 'name="new_password2"' in page
+    assert "Сменить пароль" in page
+    assert "Изменить пароль" not in page
+    # Новый пароль и повтор стоят в одном двухколоночном ряду.
+    new_pos = page.index('name="new_password"')
+    assert "form-grid-2" in page[max(0, new_pos - 500):new_pos]
+    assert page.index('name="new_password2"') > new_pos
+
+    response = client.post(
+        "/account/profile",
+        data={
+            "action": "password",
+            "current_password": "StrongPass1",
+            "new_password": "NewStrongPass2",
+            "new_password2": "OtherStrongPass3",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Пароли не совпадают" in response.get_data(as_text=True)
+    owner = db.get_user_by_email("passlayout@test.local")
+    assert auth.verify_password(owner["password_hash"], "StrongPass1")
