@@ -1821,6 +1821,8 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .device-row-side form { margin: 0; }
 
 .traffic-renewal-row { display: grid; grid-template-columns: minmax(0, .8fr) minmax(190px, 1.2fr); gap: 8px; align-items: center; }
+.traffic-mode-fields { display: flex; flex-direction: column; gap: 8px; }
+.traffic-mode-fields > .input { width: 100%; }
 @media (max-width: 640px) { .traffic-renewal-row { grid-template-columns: 1fr; } }
 
 .referral-tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
