@@ -140,6 +140,12 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     assert "karing://install-config?url=https%3A%2F%2Fsub.test%2Fsub%2Fbuttons-token" in page
     assert "> Happ</a>" in page or "Happ</a>" in page
     assert page.count('class="btn btn-ghost subscription-app-button"') == 3
+    assert '<div class="sub-link-field is-blurred" data-sub-link-field>' in page
+    assert 'class="input mono sub-link-input" id="subscription-link"' in page
+    assert 'data-sub-link-toggle' in page
+    assert 'data-sub-link-icon="eye"' in page
+    assert 'data-sub-link-icon="eye-off"' in page
+    assert 'data-copy-from="#subscription-link"' in page
     open_urls = re.findall(r'data-app-open-url="([^"]+)"', page)
     assert len(open_urls) == 3
     assert all(url.startswith("https://shop.test/account/app/open/") for url in open_urls)
