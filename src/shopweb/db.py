@@ -2621,9 +2621,17 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
         clauses.append("o.status = ?")
         params.append(status)
     if q.strip():
-        like = f"%{q.strip()}%"
-        clauses.append("(o.public_id LIKE ? OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ?)")
-        params.extend([like, like, like, like])
+        raw_q = q.strip()
+        like = f"%{raw_q}%"
+        # Номер заказа хранится как ord_<hex>, а в email клиента попадает без
+        # подчёркивания (ord<hex>). Ищем по обоим вариантам, чтобы вставка
+        # идентификатора из email находила заказ.
+        compact_like = f"%{raw_q.replace('_', '')}%"
+        clauses.append(
+            "(o.public_id LIKE ? OR REPLACE(o.public_id, '_', '') LIKE ? "
+            "OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ?)"
+        )
+        params.extend([like, compact_like, like, like, like])
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as conn:
         total = int(
