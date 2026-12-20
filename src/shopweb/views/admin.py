@@ -42,7 +42,7 @@ from .. import (
 from .. import backup as backup_service
 from ..auth import admin_required
 from ..durations import add_duration, normalize_duration
-from ..utils import fmt_money, safe_next
+from ..utils import fmt_money, safe_next, subscription_code
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 logger = logging.getLogger(__name__)
@@ -939,7 +939,13 @@ def order_detail(order_id: int):
         abort(404)
     key = db.get_key(int(order["key_id"])) if order.get("key_id") else None
     return render_template(
-        "admin/order_detail.html", order=order, key=key, nav=_admin_nav(),
+        "admin/order_detail.html",
+        order=order,
+        key=key,
+        subscription_code=(
+            subscription_code(key.get("sub_token"), key.get("id")) if key else ""
+        ),
+        nav=_admin_nav(),
         active="admin.orders",
     )
 

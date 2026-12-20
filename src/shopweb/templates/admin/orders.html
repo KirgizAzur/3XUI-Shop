@@ -12,7 +12,7 @@
     <form class="search-form" method="get" action="{{ url_for('admin.orders') }}">
       {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
       <span class="search-icon">{{ icon('receipt', 16) }}</span>
-      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Номер заказа, e-mail или имя">
+      <input class="input" type="search" name="q" value="{{ q }}" placeholder="Номер заказа, KZ-идентификатор, e-mail или имя">
       <button class="btn btn-soft btn-sm" type="submit">Найти</button>
     </form>
     <div class="filter-row compact">
@@ -30,7 +30,7 @@
         <tbody>
           {% for order in orders %}
             <tr>
-              <td data-label="Заказ"><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a></td>
+              <td data-label="Заказ"><div class="order-cell"><a class="mono" href="{{ url_for('admin.order_detail', order_id=order.id) }}">{{ order.public_id }}</a>{% if order.subscription_code %}<span class="muted small mono">{{ order.subscription_code }}</span>{% endif %}</div></td>
               <td data-label="Клиент"><div class="order-cell"><a href="{{ url_for('admin.user_detail', user_id=order.user_id) }}">{{ order.user_email }}</a><span class="muted small">{{ order.user_username or order.user_name or '' }}</span></div></td>
               <td data-label="Состав"><div class="order-cell"><span>{{ order.plan_name or ('Пробный период' if order.payment_method == 'trial' else ('Пополнение баланса' if order.kind == 'topup' else '—')) }}</span><span class="muted small">{{ order.host_name or '' }}</span></div></td>
               <td data-label="Сумма">{{ order.total|money }}</td>

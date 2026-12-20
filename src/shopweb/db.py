@@ -2629,9 +2629,13 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
         compact_like = f"%{raw_q.replace('_', '')}%"
         clauses.append(
             "(o.public_id LIKE ? OR REPLACE(o.public_id, '_', '') LIKE ? "
-            "OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ?)"
+            "OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ? "
+            "OR EXISTS (SELECT 1 FROM vpn_keys kx WHERE kx.id = o.key_id AND ("
+            "kx.email LIKE ? "
+            "OR UPPER('KZ-' || SUBSTR(COALESCE(kx.sub_token, ''), 1, 6)) LIKE ? "
+            "OR printf('KZ-%06d', kx.id) LIKE ?)))"
         )
-        params.extend([like, compact_like, like, like, like])
+        params.extend([like, compact_like, like, like, like, like, like, like])
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as conn:
         total = int(
@@ -2644,10 +2648,17 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
             conn.execute(
                 f"""
                 SELECT o.*, u.email AS user_email, u.username AS user_username, u.name AS user_name,
-                       p.name AS plan_name, h.name AS host_name, h.flag
+                       p.name AS plan_name, h.name AS host_name, h.flag,
+                       CASE
+                         WHEN k.id IS NULL THEN ''
+                         WHEN LENGTH(COALESCE(k.sub_token, '')) >= 6
+                           THEN 'KZ-' || UPPER(SUBSTR(k.sub_token, 1, 6))
+                         ELSE printf('KZ-%06d', k.id)
+                       END AS subscription_code
                 FROM orders o JOIN users u ON u.id = o.user_id
                 LEFT JOIN plans p ON p.id = o.plan_id
                 LEFT JOIN hosts h ON h.id = o.host_id
+                LEFT JOIN vpn_keys k ON k.id = o.key_id
                 {where}
                 ORDER BY o.id DESC LIMIT ? OFFSET ?
                 """,

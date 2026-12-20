@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import queue
 import re
@@ -13,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from . import db, notifications, pricing, xui
-from .config import CLEANUP_ENABLED, DATA_DIR
+from .config import CLEANUP_ENABLED, DATA_DIR, SECRET_KEY
 from .durations import (
     DEFAULT_DURATION_UNIT,
     add_duration,
@@ -21,7 +23,7 @@ from .durations import (
     duration_to_months,
     normalize_duration,
 )
-from .utils import slugify
+from .utils import slugify, subscription_code
 
 logger = logging.getLogger(__name__)
 _expired_cleanup_started = False
@@ -59,24 +61,50 @@ def _client_email(login: str, token: str, domain: str) -> str:
     return f"{short_login}-{token}@{domain}"
 
 
-def _order_email(user: dict, host_name: str, order: dict) -> str:
-    """Детерминированный email клиента: «Логин-Идентификатор@домен».
+def _order_sub_token(order: dict) -> str:
+    """Детерминированный subId для нового заказа (24 hex-символа).
 
-    Повторная выдача того же заказа даёт тот же email и не создаёт дубль в панели.
+    Зависит от секрета магазина и public_id заказа, поэтому повторная выдача
+    того же заказа даёт тот же токен, ссылку и email клиента.
+    """
+    public_id = str(order.get("public_id") or "").strip()
+    if not public_id:
+        return secrets.token_hex(12)
+    digest = hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        f"shop-sub-token:{public_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return digest[:24]
+
+
+def _order_email(
+    user: dict,
+    host_name: str,
+    order: dict,
+    *,
+    sub_token: str | None = None,
+) -> str:
+    """Детерминированный email клиента: «Логин-KZ-XXXXXX@домен».
+
+    Идентификатор — код подписки из subId (тот же, что в кабинете и админке:
+    ``KZ-A139E4``). Повторная выдача заказа не создаёт дубль в панели.
     """
     domain = slugify(host_name or "shop", 20) + ".local"
-    token = "".join(ch for ch in str(order.get("public_id") or "") if ch.isalnum())[:20]
-    return _client_email(_account_login(user), token, domain)
+    token = (sub_token or "").strip() or _order_sub_token(order)
+    return _client_email(_account_login(user), subscription_code(token), domain)
 
 
 def _unique_email(user: dict, host_name: str) -> str:
     domain = slugify(host_name or "shop", 20) + ".local"
     login = _account_login(user)
     for _ in range(50):
-        candidate = _client_email(login, secrets.token_hex(4), domain)
+        candidate = _client_email(
+            login, subscription_code(secrets.token_hex(12)), domain
+        )
         if not db.get_key_by_email(candidate):
             return candidate
-    return _client_email(login, secrets.token_hex(8), domain)
+    return _client_email(login, subscription_code(secrets.token_hex(12)), domain)
 
 
 def _base_expiry(key: dict | None) -> datetime:
@@ -287,9 +315,11 @@ def _provision_purchase(order: dict) -> dict:
         if existing_limit_type in {"ip", "hwid"}:
             device_limit_type = existing_limit_type
     else:
-        email = _order_email(user, host.get("name") or "shop", order)
         client_uuid = ""
-        sub_token = ""
+        sub_token = _order_sub_token(order)
+        email = _order_email(
+            user, host.get("name") or "shop", order, sub_token=sub_token
+        )
 
     renewal_mode = "reset"
     if existing_key and plan:
