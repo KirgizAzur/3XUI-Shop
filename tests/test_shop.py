@@ -208,7 +208,7 @@ def test_no_limits_are_shown_as_unlimited(app, client, host_with_plan):
     assert listing.count('<span class="key-progress-segment"><i style="width: 0%"></i></span>') == 3
     detail = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
     assert "Без лимита" in detail
-    assert "Ограничения по трафику нет" in detail
+    assert "Ограничения по трафику нет" not in detail
 
 
 def test_limited_key_shows_dash_when_usage_is_unavailable(app, client, host_with_plan, monkeypatch):
@@ -259,7 +259,7 @@ def test_unlimited_traffic_page_shows_used_amount(
     )
     page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
     assert "Использовано 1.23 ГБ" in page
-    assert "Ограничения по трафику нет" in page
+    assert "Ограничения по трафику нет" not in page
 
 
 def test_order_pages_poll_while_provisioning(app, client, host_with_plan):

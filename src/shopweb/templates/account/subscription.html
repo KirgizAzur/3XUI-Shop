@@ -167,12 +167,8 @@
             {% if key.traffic_limit_gb and traffic_percent is not none %}
               <div class="stats-progress"><span style="width: {{ traffic_percent }}%"></span></div>
               <span class="field-hint">Осталось {{ '%.2f'|format([key.traffic_limit_gb - (traffic_used_gb or 0), 0]|max) }} ГБ</span>
-            {% elif not key.traffic_limit_gb %}
-              {% if traffic_used_gb is not none %}
-                <span class="field-hint">Использовано {{ '%.2f'|format(traffic_used_gb) }} ГБ · Ограничения по трафику нет</span>
-              {% else %}
-                <span class="field-hint">Ограничения по трафику нет</span>
-              {% endif %}
+            {% elif not key.traffic_limit_gb and traffic_used_gb is not none %}
+              <span class="field-hint">Использовано {{ '%.2f'|format(traffic_used_gb) }} ГБ</span>
             {% endif %}
           </div>
           <div class="stats-divider"></div>
