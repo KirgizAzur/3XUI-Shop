@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import queue
+import re
 import secrets
 import sqlite3
 import threading
@@ -38,28 +39,44 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _account_login(user: dict | None) -> str:
+    """Логин аккаунта для email клиента (запасной вариант — часть email до @)."""
+    raw = str((user or {}).get("username") or "").strip()
+    if not raw:
+        raw = str((user or {}).get("email") or "").strip().split("@", 1)[0]
+    raw = re.sub(r"[^A-Za-z0-9._-]+", "-", raw).strip("-._")
+    return raw or f"user{int((user or {}).get('id') or 0)}"
+
+
+def _client_email(login: str, token: str, domain: str) -> str:
+    """Собирает email клиента «Логин-Идентификатор@домен» не длиннее 64 символов."""
+    login = (login or "user").strip("-._") or "user"
+    token = token or secrets.token_hex(6)
+    max_local = max(8, 64 - 1 - len(domain))
+    short_login = login[: max(1, max_local - 1 - len(token))].rstrip("-._") or "user"
+    if len(short_login) + 1 + len(token) > max_local:
+        token = token[: max(1, max_local - len(short_login) - 1)]
+    return f"{short_login}-{token}@{domain}"
+
+
 def _order_email(user: dict, host_name: str, order: dict) -> str:
-    """Детерминированный email для заказа: повторная выдача не создаёт дубль в панели."""
+    """Детерминированный email клиента: «Логин-Идентификатор@домен».
+
+    Повторная выдача того же заказа даёт тот же email и не создаёт дубль в панели.
+    """
     domain = slugify(host_name or "shop", 20) + ".local"
     token = "".join(ch for ch in str(order.get("public_id") or "") if ch.isalnum())[:20]
-    if not token:
-        token = secrets.token_hex(6)
-    candidate = f"w{user['id']}-{token}@{domain}"
-    if len(candidate) > 64:
-        candidate = f"w{user['id']}-{token[:32]}@{domain}"
-    return candidate
+    return _client_email(_account_login(user), token, domain)
 
 
 def _unique_email(user: dict, host_name: str) -> str:
     domain = slugify(host_name or "shop", 20) + ".local"
-    base = slugify(user.get("email", "user").split("@")[0], 16)
+    login = _account_login(user)
     for _ in range(50):
-        candidate = f"w{user['id']}-{base}-{secrets.token_hex(3)}@{domain}"
-        if len(candidate) > 64:
-            candidate = f"w{user['id']}-{secrets.token_hex(4)}@{domain}"
+        candidate = _client_email(login, secrets.token_hex(4), domain)
         if not db.get_key_by_email(candidate):
             return candidate
-    return f"w{user['id']}-{secrets.token_hex(8)}@{domain}"
+    return _client_email(login, secrets.token_hex(8), domain)
 
 
 def _base_expiry(key: dict | None) -> datetime:

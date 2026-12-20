@@ -444,6 +444,19 @@ def get_client(host: dict[str, Any], email: str) -> dict[str, Any] | None:
     return client if isinstance(client, dict) else None
 
 
+def rename_client_email(host: dict[str, Any], old_email: str, new_email: str) -> bool:
+    """Меняет email клиента, сохраняя UUID, subId, лимиты, срок и трафик."""
+    old_quoted = requests.utils.quote(old_email, safe="")
+    resp = _request(
+        host,
+        "POST",
+        f"/clients/update/{old_quoted}",
+        json_body={"email": new_email},
+    )
+    _check(resp, "Не удалось переименовать клиента")
+    return True
+
+
 def _inbound_ids(host: dict[str, Any]) -> list[int]:
     ids = db.parse_inbound_ids(host.get("inbound_ids"))
     if not ids:
