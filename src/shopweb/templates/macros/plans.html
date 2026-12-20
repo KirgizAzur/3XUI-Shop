@@ -36,6 +36,7 @@
               data-discount="{{ option.discount_percent }}"
               data-duration-label="{{ option.label }}"
               data-per-day-label="{{ option.per_day_text }}"
+              data-traffic-label="{% if plan.traffic_limit_gb %}{{ option.traffic_limit_gb }} ГБ{% else %}Безлимит{% endif %}"
               data-checkout-url="{{ opt_url }}"
               aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ option.label }}</button>
     {% endfor %}
@@ -43,7 +44,7 @@
   <div class="plan-specs">
     <div class="plan-spec">
       <span class="plan-spec-icon">{{ icon('wifi', 15) }}</span>
-      <span class="plan-spec-value">{% if plan.traffic_limit_gb %}{{ plan.traffic_limit_gb }} ГБ{% else %}Безлимит{% endif %}</span>
+      <span class="plan-spec-value" data-plan-traffic title="Квота на выбранный срок">{% if plan.traffic_limit_gb %}{{ primary.traffic_limit_gb }} ГБ{% else %}Безлимит{% endif %}</span>
     </div>
     <div class="plan-spec">
       <span class="plan-spec-icon">{{ icon('users', 15) }}</span>

@@ -104,11 +104,67 @@ def price_option_meta(option: dict[str, Any], index: int = 0) -> dict[str, Any]:
     }
 
 
+def effective_traffic_limit_gb(
+    plan: dict[str, Any] | None,
+    duration_value: int | str | None = None,
+    duration_unit: str | None = None,
+    *,
+    base_value: int | str | None = None,
+    base_unit: str | None = None,
+) -> int:
+    """Трафик на выбранный срок.
+
+    В тарифе ``traffic_limit_gb`` хранится квота за базовый срок
+    (``duration_value``/``duration_unit``, то есть первый вариант срока).
+    При покупке или продлении на другой срок квота масштабируется
+    пропорционально длительности. Сроки, близкие к целому числу базовых
+    периодов (365 дней ≈ 12 × 30 дней), округляются до целого числа
+    периодов, чтобы годовой тариф давал круглую квоту.
+    """
+    plan = plan or {}
+    limit = max(0, int(plan.get("traffic_limit_gb") or 0))
+    if limit <= 0:
+        return 0
+    if base_value is None:
+        base_value = plan.get("duration_value") or plan.get("months")
+        base_unit = plan.get("duration_unit") or DEFAULT_DURATION_UNIT
+    if base_value is None or duration_value is None or duration_unit is None:
+        return limit
+    base_amount, base_u = normalize_duration(base_value, base_unit)
+    amount, unit = normalize_duration(duration_value, duration_unit)
+    base_hours = duration_to_hours(base_amount, base_u)
+    hours = duration_to_hours(amount, unit)
+    if base_hours <= 0 or hours <= 0:
+        return limit
+    ratio = hours / base_hours
+    nearest = round(ratio)
+    if nearest >= 1 and abs(ratio - nearest) <= 0.2:
+        ratio = float(nearest)
+    return max(1, int(math.floor(limit * ratio + 0.5)))
+
+
 def plan_price_options(plan: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not plan:
         return []
     options = parse_duration_options(plan.get("duration_options"), fallback=plan)
-    return [price_option_meta(option, index) for index, option in enumerate(options)]
+    if not options:
+        return []
+    base_value = plan.get("duration_value") or plan.get("months") or options[0]["value"]
+    base_unit = plan.get("duration_unit") or options[0]["unit"] or DEFAULT_DURATION_UNIT
+    result: list[dict[str, Any]] = []
+    for index, option in enumerate(options):
+        meta = price_option_meta(option, index)
+        quota = effective_traffic_limit_gb(
+            plan,
+            option["value"],
+            option["unit"],
+            base_value=base_value,
+            base_unit=base_unit,
+        )
+        meta["traffic_limit_gb"] = quota
+        meta["traffic_label"] = f"{quota} ГБ" if quota else "Безлимит"
+        result.append(meta)
+    return result
 
 
 def resolve_price_option(plan: dict[str, Any], requested: Any = None) -> tuple[int, dict[str, Any]]:
@@ -127,4 +183,12 @@ def resolve_price_option(plan: dict[str, Any], requested: Any = None) -> tuple[i
         index = 0
     if index < 0 or index >= len(options):
         index = 0
-    return index, options[index]
+    option = options[index]
+    if "traffic_limit_gb" not in option:
+        quota = effective_traffic_limit_gb(plan, option.get("value"), option.get("unit"))
+        option = {
+            **option,
+            "traffic_limit_gb": quota,
+            "traffic_label": f"{quota} ГБ" if quota else "Безлимит",
+        }
+    return index, option

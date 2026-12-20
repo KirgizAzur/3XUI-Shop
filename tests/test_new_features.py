@@ -293,7 +293,7 @@ def test_admin_plans_form_renders_extra_settings(app, client, host_with_plan):
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "Лимит устройств" in html
-    assert "Лимит трафика, ГБ" in html
+    assert "Лимит трафика за базовый срок, ГБ" in html
     assert "Старт после первого использования" in html
     assert 'name="option_unit"' in html
     assert 'name="option_value"' in html

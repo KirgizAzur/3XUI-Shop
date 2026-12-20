@@ -725,6 +725,7 @@
       const periodEl = $("[data-plan-period]", card);
       const perDayEl = $("[data-plan-per-day]", card);
       const saveEl = $("[data-plan-save]", card);
+      const trafficEl = $("[data-plan-traffic]", card);
       const cta = $("[data-plan-cta]", card);
       buttons.forEach((button) => {
         button.addEventListener("click", () => {
@@ -745,6 +746,7 @@
               : "";
           }
           if (perDayEl) perDayEl.textContent = button.dataset.perDayLabel || "";
+          if (trafficEl) trafficEl.textContent = button.dataset.trafficLabel || "";
           if (saveEl) {
             const discount = Number(button.dataset.discount || 0);
             saveEl.hidden = !discount;

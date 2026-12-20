@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from . import db, notifications, xui
+from . import db, notifications, pricing, xui
 from .config import CLEANUP_ENABLED, DATA_DIR
 from .durations import (
     DEFAULT_DURATION_UNIT,
@@ -221,7 +221,10 @@ def _provision_purchase(order: dict) -> dict:
             else "ip"
         )
     else:
-        device_limit, traffic_limit_gb, start_on_first_use, device_limit_type = _plan_limits(plan)
+        device_limit, _, start_on_first_use, device_limit_type = _plan_limits(plan)
+        traffic_limit_gb = pricing.effective_traffic_limit_gb(
+            plan, duration_value, duration_unit
+        )
 
     existing_key = None
     if order.get("key_id"):
@@ -269,6 +272,10 @@ def _provision_purchase(order: dict) -> dict:
             duration_value,
             duration_unit,
         )
+        if plan and renewal_mode == "reset":
+            traffic_limit_gb = pricing.effective_traffic_limit_gb(
+                plan, pending_duration_value, pending_duration_unit
+            )
         pending_months = max(1, round(duration_to_months(pending_duration_value, pending_duration_unit)))
         try:
             new_expiry = datetime.fromisoformat(
@@ -1085,7 +1092,10 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
     if duration_value <= 0:
         return False
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
-    device_limit, traffic_limit_gb, _, plan_limit_type = _plan_limits(plan)
+    device_limit, _, _, plan_limit_type = _plan_limits(plan)
+    traffic_limit_gb = pricing.effective_traffic_limit_gb(
+        plan, duration_value, duration_unit
+    )
     key_limit_type = key.get("device_limit_type")
     device_limit_type = (
         key_limit_type if key_limit_type in {"ip", "hwid"} else plan_limit_type
