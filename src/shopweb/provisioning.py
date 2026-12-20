@@ -1067,7 +1067,15 @@ def _complete_claimed_order(
         )
         return {"ok": False, "error": error_text}
 
-    db.update_order(order_id, key_id=int(result["key_id"]))
+    key_row = db.get_key(int(result["key_id"])) or {}
+    key_code = subscription_code(
+        key_row.get("sub_token") or result.get("sub_token"), int(result["key_id"])
+    )
+    db.update_order(
+        order_id,
+        key_id=int(result["key_id"]),
+        subscription_code=key_code,
+    )
     db.complete_order(order_id)
     order = db.get_order(order_id)
     _record_purchase_transaction(order, method or order.get("payment_method") or "manual")

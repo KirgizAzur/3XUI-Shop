@@ -943,7 +943,8 @@ def order_detail(order_id: int):
         order=order,
         key=key,
         subscription_code=(
-            subscription_code(key.get("sub_token"), key.get("id")) if key else ""
+            order.get("subscription_code")
+            or (subscription_code(key.get("sub_token"), key.get("id")) if key else "")
         ),
         nav=_admin_nav(),
         active="admin.orders",

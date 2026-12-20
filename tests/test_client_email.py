@@ -88,6 +88,7 @@ def test_new_key_gets_login_based_client_email(app, client, monkeypatch):
     assert "-KZ-" in expected
     assert key["email"] == expected
     assert key["sub_token"] == token
+    assert order["subscription_code"] == subscription_code(token)
     assert calls[-1]["email"] == expected
     assert calls[-1]["sub_token"] == token
 

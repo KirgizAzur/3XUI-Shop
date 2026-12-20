@@ -324,6 +324,7 @@ CREATE TABLE IF NOT EXISTS orders (
     plan_id         INTEGER REFERENCES plans(id) ON DELETE SET NULL,
     host_id         INTEGER REFERENCES hosts(id) ON DELETE SET NULL,
     key_id          INTEGER REFERENCES vpn_keys(id) ON DELETE SET NULL,
+    subscription_code TEXT NOT NULL DEFAULT '',
     months          INTEGER NOT NULL DEFAULT 0,
     duration_value  INTEGER NOT NULL DEFAULT 0,
     duration_unit   TEXT NOT NULL DEFAULT 'month',
@@ -499,6 +500,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "orders", "duration_value", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "orders", "duration_unit", "TEXT NOT NULL DEFAULT 'month'")
     _ensure_column(conn, "orders", "idempotency_key", "TEXT")
+    _ensure_column(conn, "orders", "subscription_code", "TEXT NOT NULL DEFAULT ''")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency "
         "ON orders(idempotency_key) WHERE idempotency_key IS NOT NULL"
@@ -2448,7 +2450,7 @@ def update_order(order_id: int, **fields: Any) -> bool:
         "status", "payment_method", "payment_id", "payment_url", "payment_qr",
         "payment_token", "error",
         "paid_at", "completed_at", "referral_paid", "email", "discount", "total",
-        "balance_credited", "key_id", "amount",
+        "balance_credited", "key_id", "amount", "subscription_code",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -2629,13 +2631,14 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
         compact_like = f"%{raw_q.replace('_', '')}%"
         clauses.append(
             "(o.public_id LIKE ? OR REPLACE(o.public_id, '_', '') LIKE ? "
+            "OR o.subscription_code LIKE ? "
             "OR u.email LIKE ? OR u.username LIKE ? OR u.name LIKE ? "
             "OR EXISTS (SELECT 1 FROM vpn_keys kx WHERE kx.id = o.key_id AND ("
             "kx.email LIKE ? "
             "OR UPPER('KZ-' || SUBSTR(COALESCE(kx.sub_token, ''), 1, 6)) LIKE ? "
             "OR printf('KZ-%06d', kx.id) LIKE ?)))"
         )
-        params.extend([like, compact_like, like, like, like, like, like, like])
+        params.extend([like, compact_like, like, like, like, like, like, like, like])
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with connect() as conn:
         total = int(
@@ -2649,12 +2652,15 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
                 f"""
                 SELECT o.*, u.email AS user_email, u.username AS user_username, u.name AS user_name,
                        p.name AS plan_name, h.name AS host_name, h.flag,
-                       CASE
-                         WHEN k.id IS NULL THEN ''
-                         WHEN LENGTH(COALESCE(k.sub_token, '')) >= 6
-                           THEN 'KZ-' || UPPER(SUBSTR(k.sub_token, 1, 6))
-                         ELSE printf('KZ-%06d', k.id)
-                       END AS subscription_code
+                       COALESCE(
+                         NULLIF(o.subscription_code, ''),
+                         CASE
+                           WHEN k.id IS NULL THEN ''
+                           WHEN LENGTH(COALESCE(k.sub_token, '')) >= 6
+                             THEN 'KZ-' || UPPER(SUBSTR(k.sub_token, 1, 6))
+                           ELSE printf('KZ-%06d', k.id)
+                         END
+                       ) AS effective_subscription_code
                 FROM orders o JOIN users u ON u.id = o.user_id
                 LEFT JOIN plans p ON p.id = o.plan_id
                 LEFT JOIN hosts h ON h.id = o.host_id
@@ -2664,6 +2670,10 @@ def list_orders(status: str = "", q: str = "", page: int = 1, per_page: int = 30
                 """,
                 [*params, per_page, offset],
             )
+        )
+    for row in rows:
+        row["subscription_code"] = (
+            row.pop("effective_subscription_code", "") or row.get("subscription_code") or ""
         )
     return rows, total
 

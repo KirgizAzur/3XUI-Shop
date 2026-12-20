@@ -78,3 +78,32 @@ def test_order_search_by_subscription_code(app, client):
     detail_html = detail.get_data(as_text=True)
     assert "Идентификатор" in detail_html
     assert "KZ-A139E4" in detail_html
+
+
+def test_archived_subscription_code_stays_searchable_without_key(app, client):
+    register(client, "archivedkz@test.local")
+    user = db.get_user_by_email("archivedkz@test.local")
+    order = db.create_order(
+        user_id=int(user["id"]),
+        kind="purchase",
+        amount=0,
+        discount=0,
+        total=0,
+        payment_method="gift",
+        status="completed",
+    )
+    assert order["key_id"] is None
+    assert db.update_order(order["id"], subscription_code="KZ-63E48D")
+    for query in ("KZ-63E48D", "kz-63e48d"):
+        rows, total = db.list_orders(q=query)
+        assert total == 1, query
+        assert rows[0]["public_id"] == order["public_id"]
+        assert rows[0]["subscription_code"] == "KZ-63E48D"
+    page = client.get("/admin/orders?q=KZ-63E48D")
+    html = page.get_data(as_text=True)
+    assert order["public_id"] in html
+    assert "KZ-63E48D" in html
+    detail = client.get(f"/admin/orders/{order['id']}")
+    detail_html = detail.get_data(as_text=True)
+    assert "Идентификатор" in detail_html
+    assert "KZ-63E48D" in detail_html
