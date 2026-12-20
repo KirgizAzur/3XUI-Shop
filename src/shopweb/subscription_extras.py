@@ -811,9 +811,10 @@ def _build_amneziawg_config(
     vpn_link = "vpn://" + base64.urlsafe_b64encode(conf.encode("utf-8")).decode().rstrip("=")
     remark = str(inbound.get("remark") or "")
     return {
-        "uri": vpn_link,
+        "uri": conf,
         "qr": vpn_link,
         "conf": conf,
+        "vpn": vpn_link,
         "scheme": "amneziawg",
         "protocol": "amneziawg",
         "host": endpoint_host,

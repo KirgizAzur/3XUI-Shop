@@ -696,12 +696,13 @@ def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
     assert "Address = 10.0.0.3/32" in wg_nl["uri"]
 
     awg = configs[49]
-    assert awg["uri"].startswith("vpn://")
-    assert awg["qr"] == awg["uri"]
-    encoded = awg["uri"].removeprefix("vpn://")
+    assert awg["uri"].startswith("[Interface]\n")
+    assert awg["conf"] == awg["uri"]
+    assert awg["qr"].startswith("vpn://")
+    assert awg["vpn"] == awg["qr"]
+    encoded = awg["qr"].removeprefix("vpn://")
     decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
     assert decoded == awg["conf"]
-    assert decoded.startswith("[Interface]\n")
     assert "Address = 10.8.1.2/32" in decoded
     for line in (
         "Jc = 6",
@@ -791,8 +792,9 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
         )
     ]
     assert len(values) == 2
-    assert any(value.startswith("vpn://") for value in values)
-    assert any(value.startswith("[Interface]") for value in values)
+    assert all(value.startswith("[Interface]") for value in values)
+    assert any("Jc = 6" in value for value in values)
+    assert any("MTU = 1420" in value for value in values)
     assert "Конфигурация MTProto" in page
     assert "Открыть в Telegram" in page
     assert 'data-ext-download="wireguard-de.conf"' in page
@@ -819,6 +821,9 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     assert "Скачать .conf" not in mtproto_block
     awg_block = page.split('data-ext-panel="amneziawg"', 1)[1].split('data-ext-panel="wireguard"', 1)[0]
     assert "Скачать .conf" not in awg_block
+    assert 'data-copy-text="vpn://' in awg_block
+    assert "data-copy-from" not in awg_block
+    assert 'data-ext-config-value' in awg_block
     wg_block = page.split('data-ext-panel="wireguard"', 1)[1]
     assert 'data-ext-download="wireguard-de.conf"' in wg_block
 

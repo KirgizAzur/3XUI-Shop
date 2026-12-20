@@ -94,7 +94,11 @@
                       <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
                       <textarea class="input mono ext-config-text" id="ext-config-value-{{ country_index }}-{{ proto.key }}" data-ext-config-value rows="3" readonly aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">{{ proto.config }}</textarea>
                       <div class="ext-config-actions">
-                        <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                        {% if proto.key == 'amneziawg' %}
+                          <button type="button" class="btn btn-soft btn-sm" data-copy-text="{{ proto.meta.vpn or proto.meta.qr }}" data-copy-flash aria-label="Скопировать vpn://-ссылку AmneziaWG" title="Скопировать vpn://-ссылку AmneziaWG">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                        {% else %}
+                          <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                        {% endif %}
                         {% if proto.key == 'wireguard' %}
                           <button type="button" class="btn btn-soft btn-sm" data-ext-download="wireguard-{{ (country.code or country_index)|lower }}.conf" aria-label="Скачать конфигурацию WireGuard" title="Скачать конфигурацию WireGuard">{{ icon('download', 14) }} Скачать .conf</button>
                         {% endif %}
