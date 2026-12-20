@@ -142,8 +142,11 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     assert page.count('class="btn btn-ghost subscription-app-button"') == 3
     assert '<div class="sub-link-field is-blurred" data-sub-link-field>' in page
     assert 'class="input mono sub-link-input" id="subscription-link"' in page
-    assert 'data-sub-link-toggle' in page
-    assert 'data-sub-link-icon="eye"' in page
+    sub_link_field = page.split("data-sub-link-field", 1)[1].split("</div>", 1)[0]
+    assert 'class="input-action sub-link-eye"' in sub_link_field
+    assert 'data-sub-link-toggle' in sub_link_field
+    assert 'data-sub-link-icon="eye"' in sub_link_field
+    assert 'data-sub-link-icon="eye-off"' in sub_link_field
     assert 'data-sub-link-icon="eye-off"' in page
     assert 'data-copy-from="#subscription-link"' in page
     open_urls = re.findall(r'data-app-open-url="([^"]+)"', page)
