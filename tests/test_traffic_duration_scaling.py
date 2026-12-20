@@ -141,9 +141,9 @@ def test_admin_can_choose_traffic_mode(app, client):
 
     page = client.get("/admin/plans").get_data(as_text=True)
     assert 'name="traffic_mode"' in page
-    assert "Сброс за период" in page
+    assert "Раз в период" in page
     assert "На весь срок" in page
-    assert "Фиксированный" in page
+    assert "Фикс. лимит" in page
     assert "<span>При продлении подписки</span>" not in page
     assert 'name="traffic_renewal_mode"' in page
     assert "Продление: сброс" in page

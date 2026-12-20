@@ -52,10 +52,10 @@
         <label class="field"><span>Лимит трафика за базовый срок, ГБ</span>
           <div class="traffic-mode-fields">
             <input class="input" type="number" name="traffic_limit_gb" min="0" step="1" value="0" placeholder="0" aria-label="Лимит трафика, ГБ">
-            <select class="input" name="traffic_mode" aria-label="Режим трафика" title="Сброс за период / На весь срок / Фиксированный">
-              <option value="periodic">Сброс за период</option>
+            <select class="input" name="traffic_mode" aria-label="Режим трафика" title="Раз в период / На весь срок / Фиксированный лимит">
+              <option value="periodic">Раз в период</option>
               <option value="total" selected>На весь срок</option>
-              <option value="fixed">Фиксированный</option>
+              <option value="fixed">Фикс. лимит</option>
             </select>
             <select class="input" name="traffic_renewal_mode" aria-label="При продлении" title="Что делать с трафиком при продлении подписки">
               <option value="reset" selected>Продление: сброс</option>
@@ -139,10 +139,10 @@
               <label class="field"><span>Лимит трафика за базовый срок, ГБ</span>
                 <div class="traffic-mode-fields">
                   <input class="input" type="number" name="traffic_limit_gb" value="{{ plan.traffic_limit_gb or 0 }}" min="0" step="1" placeholder="0" aria-label="Лимит трафика, ГБ">
-                  <select class="input" name="traffic_mode" aria-label="Режим трафика" title="Сброс за период / На весь срок / Фиксированный">
-                    <option value="periodic" {{ 'selected' if plan.traffic_mode == 'periodic' }}>Сброс за период</option>
+                  <select class="input" name="traffic_mode" aria-label="Режим трафика" title="Раз в период / На весь срок / Фиксированный лимит">
+                    <option value="periodic" {{ 'selected' if plan.traffic_mode == 'periodic' }}>Раз в период</option>
                     <option value="total" {{ 'selected' if plan.traffic_mode in (none, 'total') }}>На весь срок</option>
-                    <option value="fixed" {{ 'selected' if plan.traffic_mode == 'fixed' }}>Фиксированный</option>
+                    <option value="fixed" {{ 'selected' if plan.traffic_mode == 'fixed' }}>Фикс. лимит</option>
                   </select>
                   <select class="input" name="traffic_renewal_mode" aria-label="При продлении" title="Что делать с трафиком при продлении подписки">
                     <option value="reset" {{ 'selected' if plan.traffic_renewal_mode != 'carry' }}>Продление: сброс</option>
