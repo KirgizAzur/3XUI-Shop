@@ -781,7 +781,7 @@ def plan_create():
             device_limit_type=(
                 request.form.get("device_limit_type")
                 if request.form.get("device_limit_type") in {"ip", "hwid"}
-                else "ip"
+                else "hwid"
             ),
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
@@ -794,7 +794,7 @@ def plan_create():
             traffic_mode=(
                 request.form.get("traffic_mode")
                 if request.form.get("traffic_mode") in {"periodic", "total", "fixed"}
-                else "total"
+                else "periodic"
             ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
@@ -837,7 +837,11 @@ def plan_update(plan_id: int):
         new_limit_type = (
             request.form.get("device_limit_type")
             if request.form.get("device_limit_type") in {"ip", "hwid"}
-            else "ip"
+            else (
+                plan.get("device_limit_type")
+                if plan.get("device_limit_type") in {"ip", "hwid"}
+                else "hwid"
+            )
         )
         raw_renewal_mode = request.form.get("traffic_renewal_mode")
         renewal_mode = (
@@ -847,6 +851,16 @@ def plan_update(plan_id: int):
                 plan.get("traffic_renewal_mode")
                 if plan.get("traffic_renewal_mode") in {"reset", "carry"}
                 else "reset"
+            )
+        )
+        raw_traffic_mode = request.form.get("traffic_mode")
+        traffic_mode = (
+            raw_traffic_mode
+            if raw_traffic_mode in {"periodic", "total", "fixed"}
+            else (
+                plan.get("traffic_mode")
+                if plan.get("traffic_mode") in {"periodic", "total", "fixed"}
+                else "periodic"
             )
         )
         fields = dict(
@@ -866,11 +880,7 @@ def plan_update(plan_id: int):
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
             traffic_renewal_mode=renewal_mode,
-            traffic_mode=(
-                request.form.get("traffic_mode")
-                if request.form.get("traffic_mode") in {"periodic", "total", "fixed"}
-                else "total"
-            ),
+            traffic_mode=traffic_mode,
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
         )

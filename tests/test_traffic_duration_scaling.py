@@ -149,6 +149,7 @@ def test_admin_can_choose_traffic_mode(app, client):
     assert "Продление: сброс" in page
     assert "Продление: перенос" in page
     assert 'class="traffic-mode-fields"' in page
+    assert 'class="plan-form-limits field-wide"' in page
     assert '<option value="carry" selected>' in page
     assert "Базовый срок — первый вариант срока" not in page
 
@@ -198,6 +199,37 @@ def test_admin_can_choose_traffic_mode(app, client):
     )
     assert response.status_code == 302
     assert db.get_plan(plan["id"])["traffic_renewal_mode"] == "carry"
+
+
+def test_admin_form_defaults_to_hwid_periodic_reset(app, client):
+    host_id = db.create_host("Defaults Host", "https://panel.test", "token", "1")
+    register(client, "defaults-admin@test.local")
+    page = client.get("/admin/plans").get_data(as_text=True)
+    assert '<option value="hwid" selected>Limit HWID</option>' in page
+    assert page.index('<option value="hwid"') < page.index('<option value="ip"')
+    assert '<option value="periodic" selected>Раз в период</option>' in page
+    assert '<option value="reset" selected>Продление: сброс</option>' in page
+
+    response = client.post(
+        "/admin/plans",
+        data={
+            "host_id": str(host_id),
+            "name": "Defaults",
+            "option_value": ["30"],
+            "option_unit": ["day"],
+            "option_price": ["100"],
+            "option_old_price": [""],
+            "device_limit": "3",
+            "traffic_limit_gb": "500",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    plan = next(p for p in db.list_plans(active_only=False) if p["name"] == "Defaults")
+    assert plan["device_limit_type"] == "hwid"
+    assert plan["traffic_mode"] == "periodic"
+    assert plan["traffic_renewal_mode"] == "reset"
 
 
 def test_periodic_and_fixed_traffic_render_in_tariffs_and_checkout(app, client):
