@@ -58,13 +58,8 @@
               <option value="fixed">Фиксированный лимит на весь срок</option>
             </select>
           </div>
+          <input type="hidden" name="traffic_renewal_mode" value="reset">
           <span class="field-hint">Базовый срок — первый вариант срока (например, 30 дней). «Сброс»: 250 ГБ каждые 30 дней действия подписки. «На весь срок»: 250 ГБ × число периодов (90 дней → 750 ГБ, 365 дней → 3000 ГБ). «Фиксированный»: 250 ГБ на весь срок — не увеличивается и не сбрасывается.</span>
-        </label>
-        <label class="field"><span>При продлении подписки</span>
-          <select class="input" name="traffic_renewal_mode">
-            <option value="reset" selected>Сбросить использованный трафик</option>
-            <option value="carry">Перенести остаток трафика</option>
-          </select>
         </label>
         <div class="form-grid-3 plan-toggle-grid field-wide">
           <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use"><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>
@@ -148,13 +143,8 @@
                     <option value="fixed" {{ 'selected' if plan.traffic_mode == 'fixed' }}>Фиксированный лимит на весь срок</option>
                   </select>
                 </div>
+                <input type="hidden" name="traffic_renewal_mode" value="{{ plan.traffic_renewal_mode if plan.traffic_renewal_mode in ('reset', 'carry') else 'reset' }}">
                 <span class="field-hint">Базовый срок — первый вариант срока (например, 30 дней). «Сброс»: 250 ГБ каждые 30 дней действия подписки. «На весь срок»: 250 ГБ × число периодов (90 дней → 750 ГБ, 365 дней → 3000 ГБ). «Фиксированный»: 250 ГБ на весь срок — не увеличивается и не сбрасывается.</span>
-              </label>
-              <label class="field"><span>При продлении подписки</span>
-                <select class="input" name="traffic_renewal_mode">
-                  <option value="reset" {{ 'selected' if plan.traffic_renewal_mode != 'carry' }}>Сбросить использованный трафик</option>
-                  <option value="carry" {{ 'selected' if plan.traffic_renewal_mode == 'carry' }}>Перенести остаток трафика</option>
-                </select>
               </label>
               <div class="form-grid-3 plan-toggle-grid field-wide">
                 <label class="checkbox checkbox-card"><input type="checkbox" name="start_on_first_use" {{ 'checked' if plan.start_on_first_use }}><span><strong>Старт после первого использования</strong><small>Срок начнёт считаться после первого подключения</small></span></label>

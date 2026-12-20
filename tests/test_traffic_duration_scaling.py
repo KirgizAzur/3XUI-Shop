@@ -144,6 +144,8 @@ def test_admin_can_choose_traffic_mode(app, client):
     assert "Сброс трафика после базового срока" in page
     assert "Выдать трафик сразу на весь срок" in page
     assert "Фиксированный лимит на весь срок" in page
+    assert "При продлении подписки" not in page
+    assert 'name="traffic_renewal_mode" value="carry"' in page
 
     response = client.post(
         f"/admin/plans/{plan['id']}",
@@ -171,6 +173,26 @@ def test_admin_can_choose_traffic_mode(app, client):
         "250 ГБ",
         "250 ГБ",
     ]
+
+    response = client.post(
+        f"/admin/plans/{plan['id']}",
+        data={
+            "host_id": str(host_id),
+            "name": "Plus",
+            "option_value": ["30", "90", "365"],
+            "option_unit": ["day", "day", "day"],
+            "option_price": ["50", "135", "420"],
+            "option_old_price": ["", "", ""],
+            "device_limit": "2",
+            "device_limit_type": "hwid",
+            "traffic_limit_gb": "250",
+            "traffic_mode": "fixed",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    assert db.get_plan(plan["id"])["traffic_renewal_mode"] == "carry"
 
 
 def test_periodic_and_fixed_traffic_render_in_tariffs_and_checkout(app, client):

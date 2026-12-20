@@ -839,6 +839,16 @@ def plan_update(plan_id: int):
             if request.form.get("device_limit_type") in {"ip", "hwid"}
             else "ip"
         )
+        raw_renewal_mode = request.form.get("traffic_renewal_mode")
+        renewal_mode = (
+            raw_renewal_mode
+            if raw_renewal_mode in {"reset", "carry"}
+            else (
+                plan.get("traffic_renewal_mode")
+                if plan.get("traffic_renewal_mode") in {"reset", "carry"}
+                else "reset"
+            )
+        )
         fields = dict(
             host_id=request.form.get("host_id", type=int) or plan["host_id"],
             name=name,
@@ -855,11 +865,7 @@ def plan_update(plan_id: int):
             traffic_limit_gb=max(
                 0, min(1000000, request.form.get("traffic_limit_gb", type=int) or 0)
             ),
-            traffic_renewal_mode=(
-                request.form.get("traffic_renewal_mode")
-                if request.form.get("traffic_renewal_mode") in {"reset", "carry"}
-                else "reset"
-            ),
+            traffic_renewal_mode=renewal_mode,
             traffic_mode=(
                 request.form.get("traffic_mode")
                 if request.form.get("traffic_mode") in {"periodic", "total", "fixed"}
