@@ -4,7 +4,7 @@ import base64
 import html
 import re
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse, urlsplit
 
 from conftest import register
 from cryptography.hazmat.primitives import serialization
@@ -690,10 +690,27 @@ def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
     assert "Endpoint = panel.example.com:51820" in wg_de["uri"]
     assert "PersistentKeepalive = 25" in wg_de["uri"]
     assert wg_de["qr"] == wg_de["uri"]
+    wg_link = urlsplit(wg_de["share_link"])
+    assert wg_link.scheme == "wireguard"
+    assert wg_link.hostname == "panel.example.com"
+    assert wg_link.port == 51820
+    assert unquote(wg_link.username or "") == raw[52]["settings"]["clients"][0]["privateKey"]
+    link_query = parse_qs(wg_link.query)
+    assert list(link_query) == ["address", "mtu", "publickey"]
+    assert link_query["address"] == ["10.0.0.2/32"]
+    assert link_query["mtu"] == ["1420"]
+    server_pub_in_conf = re.search(r"^PublicKey = (.+)$", wg_de["uri"], re.M)
+    assert server_pub_in_conf is not None
+    assert link_query["publickey"] == [server_pub_in_conf.group(1)]
+    assert unquote(wg_link.fragment) == "🌇 WireGuard 🇩🇪"
 
     wg_nl = configs[56]
     assert "Endpoint = nl.example.com:51820" in wg_nl["uri"]
     assert "Address = 10.0.0.3/32" in wg_nl["uri"]
+    wg_nl_link = urlsplit(wg_nl["share_link"])
+    assert wg_nl_link.hostname == "nl.example.com"
+    assert wg_nl_link.port == 51820
+    assert parse_qs(wg_nl_link.query)["address"] == ["10.0.0.3/32"]
 
     awg = configs[49]
     assert awg["uri"].startswith("[Interface]\n")
@@ -826,6 +843,9 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     assert 'data-ext-config-value' in awg_block
     wg_block = page.split('data-ext-panel="wireguard"', 1)[1]
     assert 'data-ext-download="wireguard-de.conf"' in wg_block
+    assert 'data-copy-text="wireguard://' in wg_block
+    assert "data-copy-from" not in wg_block
+    assert 'data-ext-config-value' in wg_block
 
     payloads: dict[int, str] = {}
     for inbound_id, expected_prefix in (

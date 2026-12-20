@@ -723,9 +723,21 @@ def _build_wireguard_config(
         ]
     )
     remark = str(inbound.get("remark") or "")
+    wg_query = urlencode(
+        [
+            ("address", client_address),
+            ("mtu", str(mtu)),
+            ("publickey", server_public),
+        ]
+    )
+    share_link = (
+        f"wireguard://{quote(client_private, safe='')}@{endpoint_host}:{port}"
+        f"?{wg_query}#{quote(remark, safe='')}"
+    )
     return {
         "uri": conf,
         "qr": conf,
+        "share_link": share_link,
         "scheme": "wireguard",
         "protocol": "wireguard",
         "host": endpoint_host,

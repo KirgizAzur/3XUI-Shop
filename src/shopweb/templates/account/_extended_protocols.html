@@ -96,6 +96,8 @@
                       <div class="ext-config-actions">
                         {% if proto.key == 'amneziawg' %}
                           <button type="button" class="btn btn-soft btn-sm" data-copy-text="{{ proto.meta.vpn or proto.meta.qr }}" data-copy-flash aria-label="Скопировать vpn://-ссылку AmneziaWG" title="Скопировать vpn://-ссылку AmneziaWG">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                        {% elif proto.key == 'wireguard' %}
+                          <button type="button" class="btn btn-soft btn-sm" data-copy-text="{{ proto.meta.share_link }}" data-copy-flash aria-label="Скопировать ссылку WireGuard" title="Скопировать ссылку WireGuard">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
                         {% else %}
                           <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
                         {% endif %}
