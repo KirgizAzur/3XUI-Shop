@@ -64,6 +64,7 @@ def test_update_button_appears_on_any_admin_page_when_new_version_exists(
     assert "admin-update-btn" in page
     assert "Доступно обновление" in page
     assert "Обновить" in page
+    assert '<span class="nav-count">1</span>' not in page
     assert "Сейчас 1.2.0" not in page
     assert NEW_SHA[:12] not in page
     assert "Вышла новая версия панели" not in page
