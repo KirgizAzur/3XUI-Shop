@@ -58,7 +58,6 @@
           {% if update_running %}
             <div class="admin-update-note" data-update-live-text>Пересобираем панель и перезапускаем контейнер. Страница обновится сама.</div>
           {% else %}
-            <div class="admin-update-meta">Сейчас {{ update_state.version }}{% if update_state.build_short %} · {{ update_state.build_short }}{% endif %}{% if update_state.latest %} → {{ update_state.latest.short }}{% endif %}</div>
             {% if update_state.status == 'error' and update_state.status_message %}
               <div class="admin-update-error">{{ update_state.status_message }}</div>
             {% endif %}
@@ -68,7 +67,6 @@
                 <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
                 <button class="btn btn-primary btn-sm admin-update-btn" type="submit"{% if update_pending %} disabled{% endif %}>{{ icon('refresh', 14) }} Обновить</button>
               </form>
-              <div class="admin-update-hint">Вышла новая версия панели — можно обновить в один клик.</div>
             {% else %}
               <div class="admin-update-error">Автообновление не подключено на хосте. Установите службу shop-updater — инструкция в README.</div>
             {% endif %}
