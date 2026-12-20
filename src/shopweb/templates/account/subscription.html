@@ -43,6 +43,7 @@
             </div>
             {% if app_buttons %}
               <div class="subscription-app-buttons">
+                <span class="subscription-app-buttons-label">Открыть в:</span>
                 <div class="subscription-app-buttons-row">
                   {% for app in app_buttons %}
                     <a class="btn btn-ghost subscription-app-button" href="{{ app.deep_link }}" data-app-open data-app-open-url="{{ app.open_url }}" rel="noopener">{{ icon('external', 14) }} {{ app.name }}</a>

@@ -814,6 +814,8 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     )
     assert secret_match and len(secret_match.group(1).strip()) == 66
     assert f'data-copy-text="{secret_match.group(1).strip()}"' in mtproto_block
+    assert 'class="btn btn-soft btn-sm" data-copy-text="tg://proxy?' in mtproto_block
+    assert 'class="btn btn-ghost btn-sm"' not in mtproto_block
     assert "Скачать .conf" not in mtproto_block
     awg_block = page.split('data-ext-panel="amneziawg"', 1)[1].split('data-ext-panel="wireguard"', 1)[0]
     assert "Скачать .conf" not in awg_block

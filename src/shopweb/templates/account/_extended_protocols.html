@@ -84,7 +84,7 @@
                       </div>
                       <div class="ext-config-actions">
                         <a class="btn btn-soft btn-sm" href="{{ proto.meta.uri }}" target="_blank" rel="noopener">{{ icon('send', 14) }} Открыть в Telegram</a>
-                        <button type="button" class="btn btn-ghost btn-sm" data-copy-text="{{ proto.meta.uri }}" data-copy-flash aria-label="Скопировать ссылку MTProto" title="Скопировать ссылку MTProto">{{ icon('copy', 14) }} Скопировать ссылку</button>
+                        <button type="button" class="btn btn-soft btn-sm" data-copy-text="{{ proto.meta.uri }}" data-copy-flash aria-label="Скопировать ссылку MTProto" title="Скопировать ссылку MTProto">{{ icon('copy', 14) }} Скопировать ссылку</button>
                         <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
                       </div>
                       {{ config_qr(proto, country, country_index, key) }}

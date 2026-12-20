@@ -1855,6 +1855,7 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 
 .subscription-app-buttons { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .subscription-app-buttons-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.subscription-app-buttons-label { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .subscription-app-button { min-width: 104px; justify-content: center; }
 .connect-global-apps { margin-bottom: 10px; }
 .connect-global-apps .connect-device-editor-body > .field-hint { margin: 0; }
