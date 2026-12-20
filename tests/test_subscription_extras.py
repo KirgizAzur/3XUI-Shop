@@ -728,6 +728,9 @@ def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
         "tg://proxy?server=panel.example.com&port=1090&secret=ee" + "ab" * 32
     )
     assert mtproto["qr"] == mtproto["uri"]
+    assert mtproto["secret"] == "ee" + "ab" * 32
+    assert mtproto["host"] == "panel.example.com"
+    assert mtproto["port"] == 1090
 
 
 def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, monkeypatch):
@@ -806,6 +809,11 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     assert addr_match and addr_match.group(1).strip()
     assert port_match and port_match.group(1).strip() == "1090"
     assert "data-ext-reveal" in mtproto_block
+    secret_match = re.search(
+        r'<code class="ext-secret-value" hidden>([^<]+)</code>', mtproto_block
+    )
+    assert secret_match and len(secret_match.group(1).strip()) == 66
+    assert f'data-copy-text="{secret_match.group(1).strip()}"' in mtproto_block
     assert "Скачать .conf" not in mtproto_block
     awg_block = page.split('data-ext-panel="amneziawg"', 1)[1].split('data-ext-panel="wireguard"', 1)[0]
     assert "Скачать .conf" not in awg_block

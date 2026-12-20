@@ -849,6 +849,7 @@ def _build_mtproto_config(
         "protocol": "mtproto",
         "host": endpoint_host,
         "port": port,
+        "secret": secret,
         "remark": remark,
         "country_code": flag_to_code(remark),
         "inbound_id": int(inbound.get("id") or 0),
