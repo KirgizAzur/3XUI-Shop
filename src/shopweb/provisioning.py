@@ -89,6 +89,24 @@ def _plan_limits(plan: dict[str, Any] | None) -> tuple[int, int, bool, str]:
     )
 
 
+def _plan_traffic_assignment(
+    plan: dict[str, Any] | None,
+    duration_value: int,
+    duration_unit: str,
+) -> tuple[int, str, int, int]:
+    """Возвращает (лимит сейчас, режим, квота за период, длительность периода в днях)."""
+    plan = plan or {}
+    limit = max(0, int(plan.get("traffic_limit_gb") or 0))
+    mode = pricing.plan_traffic_mode(plan)
+    if limit <= 0:
+        return 0, mode, 0, 0
+    if mode == "total":
+        return pricing.effective_traffic_limit_gb(plan, duration_value, duration_unit), mode, limit, 0
+    if mode == "periodic":
+        return limit, mode, limit, pricing.traffic_period_days(plan)
+    return limit, mode, limit, 0
+
+
 def trial_availability(user: dict[str, Any] | None) -> dict[str, Any]:
     settings = db.get_settings()
     result: dict[str, Any] = {
@@ -214,6 +232,9 @@ def _provision_purchase(order: dict) -> dict:
         settings = db.get_settings()
         device_limit = max(0, int(settings.get("trial_device_limit") or 0))
         traffic_limit_gb = max(0, int(settings.get("trial_traffic_gb") or 0))
+        traffic_mode = "fixed"
+        traffic_quota_gb = traffic_limit_gb
+        traffic_period_days = 0
         start_on_first_use = False
         device_limit_type = (
             settings.get("trial_device_limit_type")
@@ -222,7 +243,12 @@ def _provision_purchase(order: dict) -> dict:
         )
     else:
         device_limit, _, start_on_first_use, device_limit_type = _plan_limits(plan)
-        traffic_limit_gb = pricing.effective_traffic_limit_gb(
+        (
+            traffic_limit_gb,
+            traffic_mode,
+            traffic_quota_gb,
+            traffic_period_days,
+        ) = _plan_traffic_assignment(
             plan, duration_value, duration_unit
         )
 
@@ -273,9 +299,12 @@ def _provision_purchase(order: dict) -> dict:
             duration_unit,
         )
         if plan and renewal_mode == "reset":
-            traffic_limit_gb = pricing.effective_traffic_limit_gb(
-                plan, pending_duration_value, pending_duration_unit
-            )
+            if traffic_mode == "total":
+                traffic_limit_gb = pricing.effective_traffic_limit_gb(
+                    plan, pending_duration_value, pending_duration_unit
+                )
+            else:
+                traffic_limit_gb = traffic_quota_gb
         pending_months = max(1, round(duration_to_months(pending_duration_value, pending_duration_unit)))
         try:
             new_expiry = datetime.fromisoformat(
@@ -296,6 +325,10 @@ def _provision_purchase(order: dict) -> dict:
         pending_months = max(1, round(duration_to_months(duration_value, duration_unit)))
     else:
         new_expiry = add_duration(_now(), duration_value, duration_unit)
+
+    traffic_period_started_at = None
+    if traffic_mode == "periodic" and not pending_activation:
+        traffic_period_started_at = _now().isoformat(timespec="seconds")
 
     expiry_ms = int(new_expiry.timestamp() * 1000)
 
@@ -333,6 +366,10 @@ def _provision_purchase(order: dict) -> dict:
             expiry_at=expiry_iso,
             device_limit=device_limit,
             traffic_limit_gb=traffic_limit_gb,
+            traffic_mode=traffic_mode,
+            traffic_quota_gb=traffic_quota_gb,
+            traffic_period_days=traffic_period_days,
+            traffic_period_started_at=traffic_period_started_at,
             pending_activation=pending_activation,
             pending_months=pending_months,
             pending_duration_value=pending_duration_value,
@@ -356,6 +393,10 @@ def _provision_purchase(order: dict) -> dict:
                 device_limit_type if order.get("payment_method") == "trial" else None
             ),
             traffic_limit_gb=traffic_limit_gb,
+            traffic_mode=traffic_mode,
+            traffic_quota_gb=traffic_quota_gb,
+            traffic_period_days=traffic_period_days,
+            traffic_period_started_at=traffic_period_started_at,
             is_trial=1 if order.get("payment_method") == "trial" else 0,
             pending_activation=pending_activation,
             pending_months=pending_months,
@@ -766,6 +807,93 @@ def notify_expiring_keys(now: datetime | None = None) -> dict[str, int]:
     return {"sent": sent, "failed": failed}
 
 
+def _parse_iso_datetime(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+def next_traffic_reset_at(
+    key: dict[str, Any], now: datetime | None = None
+) -> datetime | None:
+    """Когда трафик периодического тарифа сбросится в следующий раз."""
+    if key.get("traffic_mode") != "periodic" or key.get("pending_activation"):
+        return None
+    days = max(0, int(key.get("traffic_period_days") or 0))
+    started = _parse_iso_datetime(key.get("traffic_period_started_at"))
+    if days <= 0 or not started:
+        return None
+    current = now or _now()
+    period_seconds = days * 86400
+    elapsed = max(0.0, (current - started).total_seconds())
+    periods = int(elapsed // period_seconds)
+    if periods > 0 and elapsed >= periods * period_seconds and started + timedelta(days=days * periods) <= current:
+        return started + timedelta(days=days * (periods + 1))
+    return started + timedelta(days=days)
+
+
+def reset_periodic_traffic(now: datetime | None = None) -> dict[str, int]:
+    """Сбрасывает трафик ключей с режимом periodic после каждого базового периода."""
+    current = now or _now()
+    now_iso = current.isoformat(timespec="seconds")
+    reset = failed = 0
+    for key in db.periodic_traffic_keys(now_iso):
+        started = _parse_iso_datetime(key.get("traffic_period_started_at"))
+        days = max(0, int(key.get("traffic_period_days") or 0))
+        quota = max(0, int(key.get("traffic_quota_gb") or 0))
+        if not started or days <= 0 or quota <= 0:
+            continue
+        period_seconds = days * 86400
+        elapsed = (current - started).total_seconds()
+        periods = int(elapsed // period_seconds)
+        if periods < 1:
+            continue
+        period_start = started + timedelta(days=days * periods)
+        host = db.get_host(int(key["host_id"])) if key.get("host_id") else None
+        if not host:
+            failed += 1
+            logger.warning("Сброс трафика подписки %s: сервер не найден", key.get("id"))
+            continue
+        plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
+        limit_type = key.get("device_limit_type")
+        if limit_type not in {"ip", "hwid"}:
+            limit_type = _plan_limits(plan)[3] if plan else "ip"
+        try:
+            xui.upsert_client(
+                host,
+                email=key["email"],
+                expiry_ms=xui.ms_from_iso(
+                    str(key["expiry_at"]),
+                    unlimited=db.is_unlimited_expiry(key.get("expiry_at")),
+                ),
+                client_uuid=key.get("client_uuid") or "",
+                sub_token=key.get("sub_token") or "",
+                device_limit=int(key.get("device_limit") or 0),
+                device_limit_type=limit_type,
+                traffic_limit_gb=quota,
+            )
+            xui.reset_client_traffic(host, key["email"])
+        except Exception:  # noqa: BLE001 - сбой панели не должен ронять воркер
+            failed += 1
+            logger.exception("Не удалось сбросить трафик подписки %s", key.get("id"))
+            continue
+        db.update_key(
+            int(key["id"]),
+            traffic_limit_gb=quota,
+            traffic_period_started_at=period_start.isoformat(timespec="seconds"),
+        )
+        reset += 1
+    if reset or failed:
+        logger.info("Периодический сброс трафика: сброшено %s, ошибок %s", reset, failed)
+    return {"reset": reset, "failed": failed}
+
+
 def _expired_cleanup_loop() -> None:
     while True:
         try:
@@ -776,6 +904,10 @@ def _expired_cleanup_loop() -> None:
             notify_expiring_keys()
         except Exception:
             logger.exception("Ошибка уведомлений об окончании подписок")
+        try:
+            reset_periodic_traffic()
+        except Exception:
+            logger.exception("Ошибка периодического сброса трафика")
         try:
             recover_stuck_provisioning_orders()
         except Exception:
@@ -1093,9 +1225,16 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
         return False
     plan = db.get_plan(int(key["plan_id"])) if key.get("plan_id") else None
     device_limit, _, _, plan_limit_type = _plan_limits(plan)
-    traffic_limit_gb = pricing.effective_traffic_limit_gb(
-        plan, duration_value, duration_unit
-    )
+    traffic_mode = key.get("traffic_mode")
+    if traffic_mode not in {"periodic", "total", "fixed"}:
+        traffic_mode = "fixed"
+    quota = max(0, int(key.get("traffic_quota_gb") or 0))
+    if traffic_mode == "total" and plan:
+        traffic_limit_gb = pricing.effective_traffic_limit_gb(
+            plan, duration_value, duration_unit
+        )
+    else:
+        traffic_limit_gb = quota or int(key.get("traffic_limit_gb") or 0)
     key_limit_type = key.get("device_limit_type")
     device_limit_type = (
         key_limit_type if key_limit_type in {"ip", "hwid"} else plan_limit_type
@@ -1111,7 +1250,7 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
             sub_token=key.get("sub_token") or "",
             device_limit=device_limit or int(key.get("device_limit") or 0),
             device_limit_type=device_limit_type,
-            traffic_limit_gb=traffic_limit_gb or int(key.get("traffic_limit_gb") or 0),
+            traffic_limit_gb=traffic_limit_gb,
         )
     except xui.PanelError as exc:
         logger.warning("Не удалось активировать подписку %s: %s", key.get("id"), exc)
@@ -1124,6 +1263,10 @@ def activate_pending_key(key: dict[str, Any]) -> bool:
         pending_duration_value=0,
         pending_duration_unit=DEFAULT_DURATION_UNIT,
         started_at=now.isoformat(timespec="seconds"),
+        traffic_limit_gb=traffic_limit_gb,
+        traffic_period_started_at=(
+            now.isoformat(timespec="seconds") if traffic_mode == "periodic" else None
+        ),
     )
     logger.info("Подписка %s активирована после первого подключения", key.get("id"))
     return True

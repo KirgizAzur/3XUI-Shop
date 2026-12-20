@@ -164,6 +164,9 @@
             {% elif not key.traffic_limit_gb and traffic_used_gb is not none %}
               <span class="field-hint">Использовано {{ '%.2f'|format(traffic_used_gb) }} ГБ</span>
             {% endif %}
+            {% if key.traffic_mode == 'periodic' and key.traffic_period_days %}
+              <span class="field-hint">Трафик обновляется каждые {{ key.traffic_period_days }} дн.{% if traffic_reset_at %} Следующий сброс: {{ traffic_reset_at|dt }}{% endif %}</span>
+            {% endif %}
           </div>
           <div class="stats-divider"></div>
           <div class="stats-block">

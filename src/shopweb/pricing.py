@@ -17,6 +17,22 @@ from .durations import (
 )
 from .utils import plan_discount_percent
 
+TRAFFIC_MODES = ("periodic", "total", "fixed")
+
+
+def plan_traffic_mode(plan: dict[str, Any] | None) -> str:
+    mode = str((plan or {}).get("traffic_mode") or "total")
+    return mode if mode in TRAFFIC_MODES else "total"
+
+
+def traffic_period_days(plan: dict[str, Any] | None) -> int:
+    """Длина базового периода в днях — шаг сброса трафика для режима periodic."""
+    plan = plan or {}
+    base_value = plan.get("duration_value") or plan.get("months") or 1
+    base_unit = plan.get("duration_unit") or DEFAULT_DURATION_UNIT
+    value, unit = normalize_duration(base_value, base_unit)
+    return max(1, int(math.floor(duration_to_hours(value, unit) / 24.0 + 0.5)))
+
 
 def parse_duration_options(raw: Any, fallback: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Превращает JSON/список опций срока в чистый список."""
@@ -143,6 +159,43 @@ def effective_traffic_limit_gb(
     return max(1, int(math.floor(limit * ratio + 0.5)))
 
 
+def _traffic_meta(
+    plan: dict[str, Any],
+    duration_value: int,
+    duration_unit: str,
+    base_value: int,
+    base_unit: str,
+) -> dict[str, Any]:
+    limit = max(0, int(plan.get("traffic_limit_gb") or 0))
+    mode = plan_traffic_mode(plan)
+    period_days = traffic_period_days(
+        {"duration_value": base_value, "duration_unit": base_unit}
+    ) if mode == "periodic" else 0
+    period_label = duration_short(base_value, base_unit) if mode == "periodic" else ""
+    if limit <= 0:
+        quota, label = 0, "Безлимит"
+    elif mode == "periodic":
+        quota, label = limit, f"{limit} ГБ / {period_label}"
+    elif mode == "fixed":
+        quota, label = limit, f"{limit} ГБ"
+    else:
+        quota = effective_traffic_limit_gb(
+            plan,
+            duration_value,
+            duration_unit,
+            base_value=base_value,
+            base_unit=base_unit,
+        )
+        label = f"{quota} ГБ"
+    return {
+        "traffic_mode": mode,
+        "traffic_limit_gb": quota,
+        "traffic_label": label,
+        "traffic_period_days": period_days,
+        "traffic_period_label": period_label,
+    }
+
+
 def plan_price_options(plan: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not plan:
         return []
@@ -154,15 +207,15 @@ def plan_price_options(plan: dict[str, Any] | None) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for index, option in enumerate(options):
         meta = price_option_meta(option, index)
-        quota = effective_traffic_limit_gb(
-            plan,
-            option["value"],
-            option["unit"],
-            base_value=base_value,
-            base_unit=base_unit,
+        meta.update(
+            _traffic_meta(
+                plan,
+                option["value"],
+                option["unit"],
+                base_value,
+                base_unit,
+            )
         )
-        meta["traffic_limit_gb"] = quota
-        meta["traffic_label"] = f"{quota} ГБ" if quota else "Безлимит"
         result.append(meta)
     return result
 
@@ -185,10 +238,16 @@ def resolve_price_option(plan: dict[str, Any], requested: Any = None) -> tuple[i
         index = 0
     option = options[index]
     if "traffic_limit_gb" not in option:
-        quota = effective_traffic_limit_gb(plan, option.get("value"), option.get("unit"))
+        base_value = plan.get("duration_value") or plan.get("months") or option.get("value") or 1
+        base_unit = plan.get("duration_unit") or option.get("unit") or DEFAULT_DURATION_UNIT
         option = {
             **option,
-            "traffic_limit_gb": quota,
-            "traffic_label": f"{quota} ГБ" if quota else "Безлимит",
+            **_traffic_meta(
+                plan,
+                int(option.get("value") or 1),
+                str(option.get("unit") or DEFAULT_DURATION_UNIT),
+                int(base_value),
+                str(base_unit),
+            ),
         }
     return index, option

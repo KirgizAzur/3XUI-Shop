@@ -791,6 +791,11 @@ def plan_create():
                 if request.form.get("traffic_renewal_mode") in {"reset", "carry"}
                 else "reset"
             ),
+            traffic_mode=(
+                request.form.get("traffic_mode")
+                if request.form.get("traffic_mode") in {"periodic", "total", "fixed"}
+                else "total"
+            ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
         )
@@ -854,6 +859,11 @@ def plan_update(plan_id: int):
                 request.form.get("traffic_renewal_mode")
                 if request.form.get("traffic_renewal_mode") in {"reset", "carry"}
                 else "reset"
+            ),
+            traffic_mode=(
+                request.form.get("traffic_mode")
+                if request.form.get("traffic_mode") in {"periodic", "total", "fixed"}
+                else "total"
             ),
             start_on_first_use=1 if request.form.get("start_on_first_use") else 0,
             is_featured=1 if request.form.get("is_featured") else 0,
@@ -1089,7 +1099,10 @@ def key_traffic(key_id: int):
     except ValueError:
         flash("Укажите трафик: 1gb, 1tb или 0 (бесконечно)", "danger")
         return redirect(back)
-    db.update_key(key_id, traffic_limit_gb=limit)
+    key_updates: dict[str, object] = {"traffic_limit_gb": limit}
+    if key.get("traffic_mode") == "periodic":
+        key_updates["traffic_quota_gb"] = limit
+    db.update_key(key_id, **key_updates)
     host = db.get_host(int(key["host_id"]))
     try:
         xui.upsert_client(

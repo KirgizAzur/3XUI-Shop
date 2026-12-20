@@ -476,6 +476,7 @@ def subscription(key_id: int):
         device_ips=device_ips,
         hwids=hwids,
         traffic_percent=traffic_percent,
+        traffic_reset_at=provisioning.next_traffic_reset_at(key),
         user=user,
         is_owner=int(key["user_id"]) == int(user["id"]),
         guide_devices=guide_devices,

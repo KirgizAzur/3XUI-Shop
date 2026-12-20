@@ -66,6 +66,32 @@ def test_plan_price_options_include_traffic_for_each_duration():
     ]
 
 
+def test_traffic_mode_metadata_for_periodic_and_fixed():
+    base = {
+        "duration_value": 30,
+        "duration_unit": "day",
+        "traffic_limit_gb": 500,
+        "duration_options": [
+            {"value": 30, "unit": "day", "price": 100},
+            {"value": 90, "unit": "day", "price": 270},
+            {"value": 365, "unit": "day", "price": 840},
+        ],
+    }
+    periodic = pricing.plan_price_options({**base, "traffic_mode": "periodic"})
+    assert [option["traffic_limit_gb"] for option in periodic] == [500, 500, 500]
+    assert [option["traffic_label"] for option in periodic] == [
+        "500 ГБ / 30 дн",
+        "500 ГБ / 30 дн",
+        "500 ГБ / 30 дн",
+    ]
+    assert all(option["traffic_period_days"] == 30 for option in periodic)
+
+    fixed = pricing.plan_price_options({**base, "traffic_mode": "fixed"})
+    assert [option["traffic_limit_gb"] for option in fixed] == [500, 500, 500]
+    assert [option["traffic_label"] for option in fixed] == ["500 ГБ"] * 3
+    assert all(option["traffic_period_days"] == 0 for option in fixed)
+
+
 def test_tariffs_and_checkout_show_traffic_for_selected_duration(app, client):
     _, plan_id = _plan_with_durations()
     html = client.get("/tariffs").get_data(as_text=True)
@@ -79,6 +105,102 @@ def test_tariffs_and_checkout_show_traffic_for_selected_duration(app, client):
     assert "365 дней" in checkout
     assert "<strong>6000 ГБ</strong>" in checkout
     assert "6000 ГБ трафика на весь срок" in checkout
+
+
+def test_admin_can_choose_traffic_mode(app, client):
+    host_id = db.create_host("Admin Mode Host", "https://panel.test", "token", "1")
+    register(client, "mode-admin@test.local")
+    response = client.post(
+        "/admin/plans",
+        data={
+            "host_id": str(host_id),
+            "name": "Plus",
+            "option_value": ["30", "90", "365"],
+            "option_unit": ["day", "day", "day"],
+            "option_price": ["50", "135", "420"],
+            "option_old_price": ["", "", ""],
+            "device_limit": "2",
+            "device_limit_type": "hwid",
+            "traffic_limit_gb": "250",
+            "traffic_mode": "periodic",
+            "traffic_renewal_mode": "carry",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    plan = next(p for p in db.list_plans(active_only=False) if p["name"] == "Plus")
+    assert plan["traffic_mode"] == "periodic"
+    assert plan["traffic_limit_gb"] == 250
+    assert plan["traffic_renewal_mode"] == "carry"
+    assert [option["traffic_label"] for option in plan["price_options"]] == [
+        "250 ГБ / 30 дн",
+        "250 ГБ / 30 дн",
+        "250 ГБ / 30 дн",
+    ]
+
+    page = client.get("/admin/plans").get_data(as_text=True)
+    assert 'name="traffic_mode"' in page
+    assert "Сброс трафика после базового срока" in page
+    assert "Выдать трафик сразу на весь срок" in page
+    assert "Фиксированный лимит на весь срок" in page
+
+    response = client.post(
+        f"/admin/plans/{plan['id']}",
+        data={
+            "host_id": str(host_id),
+            "name": "Plus",
+            "option_value": ["30", "90", "365"],
+            "option_unit": ["day", "day", "day"],
+            "option_price": ["50", "135", "420"],
+            "option_old_price": ["", "", ""],
+            "device_limit": "2",
+            "device_limit_type": "hwid",
+            "traffic_limit_gb": "250",
+            "traffic_mode": "fixed",
+            "traffic_renewal_mode": "carry",
+            "is_active": "on",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    updated = db.get_plan(plan["id"])
+    assert updated["traffic_mode"] == "fixed"
+    assert [option["traffic_label"] for option in updated["price_options"]] == [
+        "250 ГБ",
+        "250 ГБ",
+        "250 ГБ",
+    ]
+
+
+def test_periodic_and_fixed_traffic_render_in_tariffs_and_checkout(app, client):
+    register(client, "traffic-modes-ui@test.local")
+    host_id = db.create_host("Modes Host", "https://panel.test", "token", "1")
+    for mode, name in (("periodic", "Periodic"), ("fixed", "Fixed")):
+        plan_id = db.create_plan(
+            host_id,
+            name,
+            30,
+            250,
+            duration_value=30,
+            duration_unit="day",
+            traffic_limit_gb=250,
+            traffic_mode=mode,
+            duration_options=[
+                {"value": 30, "unit": "day", "price": 250},
+                {"value": 90, "unit": "day", "price": 650},
+            ],
+        )
+        if mode == "periodic":
+            page = client.get("/tariffs").get_data(as_text=True)
+            assert 'data-traffic-label="250 ГБ / 30 дн"' in page
+            checkout = client.get(f"/account/checkout/{plan_id}?option=1").get_data(as_text=True)
+            assert "250 ГБ / 30 дн" in checkout
+            assert "250 ГБ трафика каждые 30 дн" in checkout
+        else:
+            checkout = client.get(f"/account/checkout/{plan_id}?option=1").get_data(as_text=True)
+            assert "<strong>250 ГБ</strong>" in checkout
+            assert "250 ГБ трафика на весь срок (без сброса)" in checkout
 
 
 def test_purchase_365_days_gets_scaled_traffic(app, client, monkeypatch):
@@ -114,6 +236,164 @@ def test_purchase_365_days_gets_scaled_traffic(app, client, monkeypatch):
     key = db.get_key(int(order["key_id"]))
     assert key["traffic_limit_gb"] == 6000
     assert calls[-1]["traffic_limit_gb"] == 6000
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected_limit", "expected_period_days"),
+    [("periodic", 500, 30), ("fixed", 500, 0), ("total", 1500, 0)],
+)
+def test_purchase_applies_selected_traffic_mode(
+    app, monkeypatch, mode, expected_limit, expected_period_days
+):
+    user, _ = db.create_user(f"mode-{mode}@test.local", "hash", "Пользователь")
+    host_id = db.create_host("Mode Host", "https://panel.test", "token", "1")
+    plan_id = db.create_plan(
+        host_id,
+        f"Pro {mode}",
+        30,
+        100,
+        duration_value=30,
+        duration_unit="day",
+        traffic_limit_gb=500,
+        traffic_mode=mode,
+        duration_options=[
+            {"value": 30, "unit": "day", "price": 100},
+            {"value": 90, "unit": "day", "price": 270},
+        ],
+    )
+    order = db.create_order(
+        user_id=int(user["id"]),
+        kind="purchase",
+        amount=270,
+        discount=0,
+        total=270,
+        plan_id=plan_id,
+        host_id=host_id,
+        months=3,
+        duration_value=90,
+        duration_unit="day",
+        payment_method="balance",
+        status="paid",
+    )
+    calls: list[dict] = []
+    monkeypatch.setattr(
+        provisioning.xui,
+        "upsert_client",
+        lambda *args, **kwargs: calls.append(kwargs) or {"uuid": "u", "sub_token": "t"},
+    )
+    result = provisioning.provision_purchase(order)
+    assert result["ok"] is True
+    key = db.get_key(int(result["key_id"]))
+    assert key["traffic_mode"] == mode
+    assert key["traffic_quota_gb"] == 500
+    assert key["traffic_limit_gb"] == expected_limit
+    assert key["traffic_period_days"] == expected_period_days
+    assert calls[-1]["traffic_limit_gb"] == expected_limit
+    if mode == "periodic":
+        assert key["traffic_period_started_at"]
+    else:
+        assert key["traffic_period_started_at"] is None
+
+
+def test_periodic_traffic_resets_each_base_period(app, monkeypatch):
+    user, _ = db.create_user("periodic-reset@test.local", "hash", "Пользователь")
+    host_id = db.create_host("Reset Host", "https://panel.test", "token", "1")
+    plan_id = db.create_plan(
+        host_id,
+        "Periodic",
+        30,
+        100,
+        duration_value=30,
+        duration_unit="day",
+        traffic_limit_gb=500,
+        traffic_mode="periodic",
+        duration_options=[{"value": 30, "unit": "day", "price": 100}],
+    )
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    expiry = (now + timedelta(days=60)).isoformat(timespec="seconds")
+    started_due = (now - timedelta(days=31)).isoformat(timespec="seconds")
+    started_fresh = (now - timedelta(days=10)).isoformat(timespec="seconds")
+    due_id = db.create_key(
+        int(user["id"]), host_id, "uuid-due", "token-due", "due@test.local", expiry,
+        device_limit=3, traffic_limit_gb=500, plan_id=plan_id,
+        traffic_mode="periodic", traffic_quota_gb=500, traffic_period_days=30,
+        traffic_period_started_at=started_due,
+    )
+    fresh_id = db.create_key(
+        int(user["id"]), host_id, "uuid-fresh", "token-fresh", "fresh@test.local", expiry,
+        device_limit=3, traffic_limit_gb=500, plan_id=plan_id,
+        traffic_mode="periodic", traffic_quota_gb=500, traffic_period_days=30,
+        traffic_period_started_at=started_fresh,
+    )
+    other_id = db.create_key(
+        int(user["id"]), host_id, "uuid-other", "token-other", "other@test.local", expiry,
+        device_limit=3, traffic_limit_gb=500, plan_id=plan_id,
+        traffic_mode="fixed", traffic_quota_gb=500, traffic_period_days=0,
+    )
+    calls: list[dict] = []
+    resets: list[str] = []
+    monkeypatch.setattr(
+        provisioning.xui,
+        "upsert_client",
+        lambda *args, **kwargs: calls.append(kwargs) or {"uuid": "u", "sub_token": "t"},
+    )
+    monkeypatch.setattr(
+        provisioning.xui,
+        "reset_client_traffic",
+        lambda host, email: resets.append(email) or True,
+    )
+    result = provisioning.reset_periodic_traffic(now=now)
+    assert result == {"reset": 1, "failed": 0}
+    assert resets == ["due@test.local"]
+    assert calls[0]["traffic_limit_gb"] == 500
+    due = db.get_key(due_id)
+    assert due["traffic_limit_gb"] == 500
+    assert due["traffic_period_started_at"] == (
+        now - timedelta(days=1)
+    ).isoformat(timespec="seconds")
+    assert db.get_key(fresh_id)["traffic_period_started_at"] == started_fresh
+    assert db.get_key(other_id)["traffic_limit_gb"] == 500
+    assert provisioning.reset_periodic_traffic(now=now) == {"reset": 0, "failed": 0}
+    assert provisioning.next_traffic_reset_at(due, now=now) == now + timedelta(days=29)
+
+
+def test_pending_periodic_key_starts_period_on_activation(app, monkeypatch):
+    user, _ = db.create_user("pending-periodic@test.local", "hash", "Пользователь")
+    host_id, plan_id = _plan_with_durations(start_on_first_use=1)
+    db.update_plan(plan_id, traffic_mode="periodic")
+    order = db.create_order(
+        user_id=int(user["id"]),
+        kind="purchase",
+        amount=270,
+        discount=0,
+        total=270,
+        plan_id=plan_id,
+        host_id=host_id,
+        months=3,
+        duration_value=90,
+        duration_unit="day",
+        payment_method="balance",
+        status="paid",
+    )
+    calls: list[dict] = []
+    monkeypatch.setattr(
+        provisioning.xui,
+        "upsert_client",
+        lambda *args, **kwargs: calls.append(kwargs) or {"uuid": "u", "sub_token": "t"},
+    )
+    result = provisioning.provision_purchase(order)
+    assert result["ok"] is True
+    key = db.get_key(int(result["key_id"]))
+    assert key["traffic_mode"] == "periodic"
+    assert key["traffic_limit_gb"] == 500
+    assert key["traffic_period_days"] == 30
+    assert key["traffic_period_started_at"] is None
+    monkeypatch.setattr(provisioning.xui, "traffic_used", lambda host, email: 1024)
+    assert provisioning.activate_pending_key(key) is True
+    activated = db.get_key(int(key["id"]))
+    assert activated["traffic_period_started_at"]
+    assert activated["traffic_limit_gb"] == 500
+    assert calls[-1]["traffic_limit_gb"] == 500
 
 
 @pytest.mark.parametrize(

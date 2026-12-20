@@ -262,6 +262,7 @@ CREATE TABLE IF NOT EXISTS plans (
     device_limit_type TEXT NOT NULL DEFAULT 'ip',
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
     traffic_renewal_mode TEXT NOT NULL DEFAULT 'reset',
+    traffic_mode TEXT NOT NULL DEFAULT 'total',
     start_on_first_use INTEGER NOT NULL DEFAULT 0,
     is_featured INTEGER NOT NULL DEFAULT 0,
     is_active   INTEGER NOT NULL DEFAULT 1,
@@ -286,6 +287,10 @@ CREATE TABLE IF NOT EXISTS vpn_keys (
     device_limit INTEGER NOT NULL DEFAULT 0,
     device_limit_type TEXT,
     traffic_limit_gb INTEGER NOT NULL DEFAULT 0,
+    traffic_mode TEXT NOT NULL DEFAULT 'fixed',
+    traffic_quota_gb INTEGER NOT NULL DEFAULT 0,
+    traffic_period_days INTEGER NOT NULL DEFAULT 0,
+    traffic_period_started_at TEXT,
     is_trial    INTEGER NOT NULL DEFAULT 0,
     auto_renew INTEGER NOT NULL DEFAULT 0,
     auto_renew_attempted_at TEXT,
@@ -485,6 +490,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "plans", "device_limit_type", "TEXT NOT NULL DEFAULT 'ip'")
     _ensure_column(conn, "plans", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "traffic_renewal_mode", "TEXT NOT NULL DEFAULT 'reset'")
+    _ensure_column(conn, "plans", "traffic_mode", "TEXT NOT NULL DEFAULT 'total'")
     _ensure_column(conn, "plans", "start_on_first_use", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "is_featured", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "plans", "duration_value", "INTEGER NOT NULL DEFAULT 1")
@@ -500,6 +506,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "vpn_keys", "device_limit", "INTEGER NOT NULL DEFAULT 0")
     _ensure_column(conn, "vpn_keys", "plan_id", "INTEGER")
     _ensure_column(conn, "vpn_keys", "traffic_limit_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "traffic_mode", "TEXT NOT NULL DEFAULT 'fixed'")
+    _ensure_column(conn, "vpn_keys", "traffic_quota_gb", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "traffic_period_days", "INTEGER NOT NULL DEFAULT 0")
+    _ensure_column(conn, "vpn_keys", "traffic_period_started_at", "TEXT")
     _ensure_column(conn, "vpn_keys", "title", "TEXT")
     _ensure_column(conn, "vpn_keys", "device_limit_type", "TEXT")
     _ensure_column(conn, "vpn_keys", "renewal_lock_until", "TEXT")
@@ -1690,6 +1700,7 @@ def create_plan(
     device_limit_type: str = "ip",
     traffic_limit_gb: int = 0,
     traffic_renewal_mode: str = "reset",
+    traffic_mode: str = "total",
     start_on_first_use: int = 0,
     duration_value: int | None = None,
     duration_unit: str = DEFAULT_DURATION_UNIT,
@@ -1717,6 +1728,7 @@ def create_plan(
     renewal_mode = (
         traffic_renewal_mode if traffic_renewal_mode in {"reset", "carry"} else "reset"
     )
+    traffic_mode = traffic_mode if traffic_mode in {"periodic", "total", "fixed"} else "total"
     with connect() as conn:
         if featured:
             conn.execute(
@@ -1727,9 +1739,9 @@ def create_plan(
             INSERT INTO plans (host_id, name, months, duration_value, duration_unit,
                                price, old_price, features, badge, is_active,
                                sort_order, device_limit, device_limit_type, traffic_limit_gb,
-                               traffic_renewal_mode, start_on_first_use, is_featured,
+                               traffic_renewal_mode, traffic_mode, start_on_first_use, is_featured,
                                duration_options, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(host_id), name.strip(), months_compat, value, unit,
@@ -1737,7 +1749,7 @@ def create_plan(
                 (round(float(old_price), 2) if old_price else None),
                 features.strip(), badge.strip(), int(is_active), int(sort_order),
                 max(0, int(device_limit)), limit_type, max(0, int(traffic_limit_gb)),
-                renewal_mode, 1 if start_on_first_use else 0, featured,
+                renewal_mode, traffic_mode, 1 if start_on_first_use else 0, featured,
                 json.dumps(options, ensure_ascii=False) if options else "", utcnow(),
             ),
         )
@@ -1750,7 +1762,7 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
     allowed = {"host_id", "name", "months", "duration_value", "duration_unit",
                "price", "old_price", "features", "badge", "is_active",
                "sort_order", "device_limit", "device_limit_type", "traffic_limit_gb",
-               "traffic_renewal_mode", "start_on_first_use", "is_featured",
+               "traffic_renewal_mode", "traffic_mode", "start_on_first_use", "is_featured",
                "duration_options"}
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
@@ -1817,6 +1829,12 @@ def update_plan(plan_id: int, **fields: Any) -> bool:
             updates["traffic_renewal_mode"]
             if updates["traffic_renewal_mode"] in {"reset", "carry"}
             else "reset"
+        )
+    if "traffic_mode" in updates:
+        updates["traffic_mode"] = (
+            updates["traffic_mode"]
+            if updates["traffic_mode"] in {"periodic", "total", "fixed"}
+            else "total"
         )
     if "start_on_first_use" in updates:
         updates["start_on_first_use"] = 1 if updates["start_on_first_use"] else 0
@@ -1929,22 +1947,31 @@ def create_key(
     pending_duration_value: int = 0,
     pending_duration_unit: str = DEFAULT_DURATION_UNIT,
     plan_id: int | None = None,
+    traffic_mode: str = "fixed",
+    traffic_quota_gb: int = 0,
+    traffic_period_days: int = 0,
+    traffic_period_started_at: str | None = None,
 ) -> int:
     now = utcnow()
+    traffic_mode = traffic_mode if traffic_mode in {"periodic", "total", "fixed"} else "fixed"
     with connect() as conn:
         cur = conn.execute(
             """
             INSERT INTO vpn_keys (user_id, host_id, plan_id, client_uuid, sub_token,
                                   email, expiry_at, created_at, updated_at, comment,
                                   device_limit, device_limit_type, traffic_limit_gb,
+                                  traffic_mode, traffic_quota_gb, traffic_period_days,
+                                  traffic_period_started_at,
                                   is_trial, pending_activation, pending_months,
                                   pending_duration_value, pending_duration_unit)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (user_id, host_id, plan_id, client_uuid, sub_token, email, expiry_at, now, now,
              comment, max(0, int(device_limit)),
              device_limit_type if device_limit_type in {"ip", "hwid"} else None,
-             max(0, int(traffic_limit_gb)), 1 if is_trial else 0,
+             max(0, int(traffic_limit_gb)), traffic_mode,
+             max(0, int(traffic_quota_gb)), max(0, int(traffic_period_days)),
+             traffic_period_started_at, 1 if is_trial else 0,
              1 if pending_activation else 0, max(0, int(pending_months)),
              max(0, int(pending_duration_value)), pending_duration_unit),
         )
@@ -1958,11 +1985,23 @@ def update_key(key_id: int, **fields: Any) -> bool:
         "pending_months", "pending_duration_value", "pending_duration_unit",
         "started_at", "auto_renew", "auto_renew_attempted_at",
         "notified_expiry_at", "device_limit_type", "is_trial",
+        "traffic_mode", "traffic_quota_gb", "traffic_period_days",
+        "traffic_period_started_at",
     }
     updates = {k: v for k, v in fields.items() if k in allowed}
     if not updates:
         return False
     updates["updated_at"] = utcnow()
+    if "traffic_mode" in updates:
+        updates["traffic_mode"] = (
+            updates["traffic_mode"]
+            if updates["traffic_mode"] in {"periodic", "total", "fixed"}
+            else "fixed"
+        )
+    if "traffic_quota_gb" in updates:
+        updates["traffic_quota_gb"] = max(0, int(updates["traffic_quota_gb"]))
+    if "traffic_period_days" in updates:
+        updates["traffic_period_days"] = max(0, int(updates["traffic_period_days"]))
     sets = ", ".join(f"{key} = ?" for key in updates)
     with connect() as conn:
         cur = conn.execute(f"UPDATE vpn_keys SET {sets} WHERE id = ?", [*updates.values(), key_id])
@@ -1991,6 +2030,26 @@ def keys_expired_before(cutoff: str) -> list[dict[str, Any]]:
                 ORDER BY k.expiry_at
                 """,
                 (cutoff,),
+            )
+        )
+
+
+def periodic_traffic_keys(now_iso: str) -> list[dict[str, Any]]:
+    """Активные ключи с трафиком, который сбрасывается каждый базовый период."""
+    with connect() as conn:
+        return _rows(
+            conn.execute(
+                """
+                SELECT * FROM vpn_keys
+                WHERE traffic_mode = 'periodic'
+                  AND COALESCE(pending_activation, 0) = 0
+                  AND traffic_quota_gb > 0
+                  AND traffic_period_days > 0
+                  AND traffic_period_started_at IS NOT NULL
+                  AND expiry_at > ?
+                ORDER BY id
+                """,
+                (now_iso,),
             )
         )
 
