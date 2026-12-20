@@ -16,6 +16,8 @@ from typing import Any
 from urllib.parse import quote, unquote, urlencode, urlparse, urlunparse
 
 import requests
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from . import config, db, xui
 from .utils import build_subscription_url
@@ -115,6 +117,9 @@ PROTOCOL_SUBTITLES = {
     "hysteria": "Протокол в ссылке подписки · UDP",
     "hysteria2": "Протокол в ссылке подписки · UDP",
     "tuic": "Протокол в ссылке подписки · UDP",
+    "wireguard": "WireGuard-конфигурация · UDP",
+    "amneziawg": "AmneziaWG-конфигурация · UDP",
+    "mtproto": "Прокси для Telegram",
 }
 
 # Протоколы, которые 3x-ui отдаёт обычной ссылкой подписки.
@@ -127,6 +132,9 @@ LINK_PROTOCOLS = {
     "hysteria2",
     "tuic",
 }
+
+# Дополнительные протоколы, для которых конфигурация собирается через API 3x-ui.
+EXTRA_PROTOCOLS = {"wireguard", "amneziawg", "mtproto"}
 
 CACHE_TTL_SECONDS = 60
 SUBSCRIPTION_USER_AGENT = "v2rayNG/1.8.0"
@@ -574,6 +582,278 @@ def _build_hysteria2_config(
     }
 
 
+def _normalize_share_host(value: Any) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if "://" in raw:
+        parsed = urlparse(raw)
+        return parsed.hostname or ""
+    if "/" in raw:
+        raw = raw.split("/", 1)[0]
+    return raw.strip("[]")
+
+
+def get_panel_nodes(host: dict[str, Any] | None) -> dict[int, dict[str, Any]]:
+    """Адреса sub-нод 3x-ui для конфигураций inbound'ов на нодах."""
+    if not host:
+        return {}
+    host_id = int(host.get("id") or 0)
+    cache_key = (host_id, str(host.get("panel_url") or ""))
+    holder = _cache_holder("shop_panel_nodes")
+    now = time.monotonic()
+    if holder is not None:
+        cached = holder.get(cache_key)
+        if cached and now - float(cached[0]) < CACHE_TTL_SECONDS:
+            return {int(nid): dict(item) for nid, item in cached[1].items()}
+    try:
+        response = xui._request(host, "GET", "/nodes/list")
+        data = xui._check(response, "Не удалось получить список нод")
+    except Exception:
+        return {}
+    nodes: dict[int, dict[str, Any]] = {}
+    for item in data.get("obj") or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            node_id = int(item.get("id") or 0)
+        except (TypeError, ValueError):
+            continue
+        if node_id <= 0:
+            continue
+        nodes[node_id] = {
+            "address": _normalize_share_host(item.get("address")),
+            "port": item.get("port"),
+        }
+    if holder is not None and nodes:
+        holder[cache_key] = (now, {nid: dict(item) for nid, item in nodes.items()})
+    return nodes
+
+
+def _resolve_share_host(
+    host: dict[str, Any],
+    inbound: dict[str, Any],
+    nodes: dict[int, dict[str, Any]] | None = None,
+) -> str:
+    nodes = nodes or {}
+    strategy = str(inbound.get("shareAddrStrategy") or "node").strip().lower()
+    share = _normalize_share_host(inbound.get("shareAddr"))
+    if strategy == "custom" and share:
+        return share
+    node_id = inbound.get("nodeId")
+    if node_id:
+        try:
+            node = nodes.get(int(node_id))
+        except (TypeError, ValueError):
+            node = None
+        if node and node.get("address"):
+            return str(node["address"])
+    if strategy == "listen":
+        listen = str(inbound.get("listen") or "").strip()
+        if listen and listen not in {"0.0.0.0", "::", "*", "localhost", "127.0.0.1"}:
+            return _normalize_share_host(listen)
+    if share:
+        return share
+    return _server_hostname(host)
+
+
+def _wg_public_key(secret_key: str) -> str:
+    try:
+        private = X25519PrivateKey.from_private_bytes(base64.b64decode(secret_key))
+        public = private.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        return base64.b64encode(public).decode()
+    except Exception:
+        return ""
+
+
+def _on_off(value: Any) -> str:
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return "on"
+    if text in {"0", "false", "no", "off"}:
+        return "off"
+    return str(value).strip()
+
+
+def _client_address(client: dict[str, Any]) -> str:
+    allowed = client.get("allowedIPs")
+    if isinstance(allowed, list) and allowed:
+        return str(allowed[0])
+    if isinstance(allowed, str) and allowed.strip():
+        return allowed.split(",")[0].strip()
+    return ""
+
+
+def _build_wireguard_config(
+    host: dict[str, Any],
+    inbound: dict[str, Any],
+    client: dict[str, Any],
+    nodes: dict[int, dict[str, Any]],
+) -> dict[str, Any] | None:
+    settings = _json_dict(inbound.get("settings"))
+    server_public = _wg_public_key(str(settings.get("secretKey") or ""))
+    client_private = str(client.get("privateKey") or "").strip()
+    client_address = _client_address(client)
+    endpoint_host = _resolve_share_host(host, inbound, nodes)
+    try:
+        port = int(inbound.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if not server_public or not client_private or not client_address or not endpoint_host or not port:
+        return None
+    mtu = settings.get("mtu") or 1420
+    keep_alive = client.get("keepAlive") or 25
+    conf = "\n".join(
+        [
+            "[Interface]",
+            f"PrivateKey = {client_private}",
+            f"Address = {client_address}",
+            "DNS = 1.1.1.1, 8.8.8.8",
+            f"MTU = {mtu}",
+            f"# {client.get('email') or ''}".rstrip(),
+            "[Peer]",
+            f"PublicKey = {server_public}",
+            "AllowedIPs = 0.0.0.0/0, ::/0",
+            f"Endpoint = {endpoint_host}:{port}",
+            f"PersistentKeepalive = {keep_alive}",
+        ]
+    )
+    remark = str(inbound.get("remark") or "")
+    return {
+        "uri": conf,
+        "qr": conf,
+        "scheme": "wireguard",
+        "protocol": "wireguard",
+        "host": endpoint_host,
+        "port": port,
+        "remark": remark,
+        "country_code": flag_to_code(remark),
+        "inbound_id": int(inbound.get("id") or 0),
+    }
+
+
+def _build_amneziawg_config(
+    host: dict[str, Any],
+    inbound: dict[str, Any],
+    client: dict[str, Any],
+    nodes: dict[int, dict[str, Any]],
+) -> dict[str, Any] | None:
+    settings = _json_dict(inbound.get("settings"))
+    server = settings.get("server") if isinstance(settings.get("server"), dict) else {}
+    server_public = str(server.get("publicKey") or "") or _wg_public_key(
+        str(server.get("privateKey") or "")
+    )
+    client_private = str(client.get("privateKey") or "").strip()
+    client_address = _client_address(client)
+    endpoint_host = _resolve_share_host(host, inbound, nodes)
+    try:
+        port = int(inbound.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if not server_public or not client_private or not client_address or not endpoint_host or not port:
+        return None
+    dns_values = [
+        str(server.get("primaryDns") or "").strip(),
+        str(server.get("secondaryDns") or "").strip(),
+    ]
+    dns = ", ".join(value for value in dns_values if value)
+    lines = ["[Interface]", f"PrivateKey = {client_private}", f"Address = {client_address}"]
+    if dns:
+        lines.append(f"DNS = {dns}")
+    scalar_fields = (
+        ("jc", "Jc"),
+        ("jmin", "Jmin"),
+        ("jmax", "Jmax"),
+        ("s1", "S1"),
+        ("s2", "S2"),
+        ("s3", "S3"),
+        ("s4", "S4"),
+        ("h1", "H1"),
+        ("h2", "H2"),
+        ("h3", "H3"),
+        ("h4", "H4"),
+        ("i1", "I1"),
+        ("i2", "I2"),
+        ("i3", "I3"),
+        ("i4", "I4"),
+        ("i5", "I5"),
+        ("headerProtectionKey", "HeaderProtectionKey"),
+        ("contentPaddingAddition", "ContentPaddingAddition"),
+        ("rekeyAfterTime", "RekeyAfterTime"),
+        ("rekeyTimeout", "RekeyTimeout"),
+        ("rejectAfterTime", "RejectAfterTime"),
+        ("keepaliveTimeout", "KeepaliveTimeout"),
+        ("maxHandshakeAttempts", "MaxHandshakeAttempts"),
+    )
+    for source_key, config_key in scalar_fields:
+        value = server.get(source_key)
+        if value not in (None, ""):
+            lines.append(f"{config_key} = {value}")
+    toggle_fields = (("randomTrailers", "RandomTrailers"), ("disableCookies", "DisableCookies"))
+    for source_key, config_key in toggle_fields:
+        if server.get(source_key) not in (None, ""):
+            lines.append(f"{config_key} = {_on_off(server.get(source_key))}")
+    lines.extend(
+        [
+            f"# {client.get('email') or ''}".rstrip(),
+            "[Peer]",
+            f"PublicKey = {server_public}",
+            "AllowedIPs = 0.0.0.0/0, ::/0",
+            f"Endpoint = {endpoint_host}:{port}",
+            "PersistentKeepalive = 25",
+        ]
+    )
+    conf = "\n".join(lines)
+    vpn_link = "vpn://" + base64.urlsafe_b64encode(conf.encode("utf-8")).decode().rstrip("=")
+    remark = str(inbound.get("remark") or "")
+    return {
+        "uri": conf,
+        "qr": vpn_link,
+        "scheme": "amneziawg",
+        "protocol": "amneziawg",
+        "host": endpoint_host,
+        "port": port,
+        "remark": remark,
+        "country_code": flag_to_code(remark),
+        "inbound_id": int(inbound.get("id") or 0),
+    }
+
+
+def _build_mtproto_config(
+    host: dict[str, Any],
+    inbound: dict[str, Any],
+    client: dict[str, Any],
+    nodes: dict[int, dict[str, Any]],
+) -> dict[str, Any] | None:
+    secret = str(client.get("secret") or "").strip()
+    endpoint_host = _resolve_share_host(host, inbound, nodes)
+    try:
+        port = int(inbound.get("port") or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if not secret or not endpoint_host or not port:
+        return None
+    link = "tg://proxy?" + urlencode(
+        {"server": endpoint_host, "port": str(port), "secret": secret}
+    )
+    remark = str(inbound.get("remark") or "")
+    return {
+        "uri": link,
+        "qr": link,
+        "scheme": "mtproto",
+        "protocol": "mtproto",
+        "host": endpoint_host,
+        "port": port,
+        "remark": remark,
+        "country_code": flag_to_code(remark),
+        "inbound_id": int(inbound.get("id") or 0),
+    }
+
+
 def get_panel_configs(
     host: dict[str, Any] | None, key: dict[str, Any] | None
 ) -> dict[int, dict[str, Any]]:
@@ -602,6 +882,11 @@ def get_panel_configs(
         for item in raw
         if item.get("id") is not None
     }
+    nodes = (
+        get_panel_nodes(host)
+        if any(item.get("nodeId") for item in by_id.values())
+        else {}
+    )
     email = str(key.get("email") or "")
     client_uuid = str(key.get("client_uuid") or "")
     result: dict[int, dict[str, Any]] = {}
@@ -633,6 +918,12 @@ def get_panel_configs(
             config = _build_vless_xhttp_config(host, inbound, client)
         elif protocol in {"hysteria", "hysteria2"}:
             config = _build_hysteria2_config(host, inbound, client)
+        elif protocol == "wireguard":
+            config = _build_wireguard_config(host, inbound, client, nodes)
+        elif protocol in {"amneziawg", "amnezia"}:
+            config = _build_amneziawg_config(host, inbound, client, nodes)
+        elif protocol == "mtproto":
+            config = _build_mtproto_config(host, inbound, client, nodes)
         if config:
             result[inbound_id] = config
     if holder is not None and result:
@@ -680,6 +971,24 @@ def build_extended(
         ]
         if not candidates:
             return None
+        if protocol in LINK_PROTOCOLS:
+            from_subscription = [
+                pair for pair in candidates if pair[1].get("inbound_id") is None
+            ]
+            if from_subscription:
+                candidates = from_subscription
+            else:
+                selected = [
+                    pair
+                    for pair in candidates
+                    if pair[1].get("inbound_id") is not None
+                    and int(pair[1].get("inbound_id") or 0) == int(inbound_id)
+                ]
+                if selected:
+                    index, chosen = selected[0]
+                    used_configs.add(index)
+                    return chosen
+                return None
         by_inbound = [
             pair
             for pair in candidates
@@ -714,8 +1023,8 @@ def build_extended(
     for index, inbound in enumerate(ordered_inbounds):
         inbound_id = int(inbound["id"])
         protocol = protocol_key(inbound.get("protocol"))
-        if protocol not in LINK_PROTOCOLS:
-            # Mixed / MTProto / AmneziaWG подключаются отдельными блоками данных.
+        if protocol not in LINK_PROTOCOLS and protocol not in EXTRA_PROTOCOLS:
+            # Mixed / HTTP и прочие неподдерживаемые протоколы пока не выводим.
             continue
         inbound_meta = meta.get(inbound_id, {})
         if inbound_meta and not int(inbound_meta.get("is_visible", 1)):
@@ -726,6 +1035,9 @@ def build_extended(
         explicit_order = int(inbound_meta.get("sort_order") or 0) if inbound_meta else 0
         order = explicit_order if explicit_order > 0 else (index + 1) * 10
         matched_config = take_config(protocol, inbound.get("port"), code, inbound_id)
+        if protocol in EXTRA_PROTOCOLS and not matched_config:
+            # Дополнительный протокол показываем, только если смогли собрать его конфиг.
+            continue
         endpoint = _inbound_endpoint(host, inbound)
         if matched_config and matched_config.get("host"):
             config_port = matched_config.get("port") or inbound.get("port")
@@ -741,12 +1053,18 @@ def build_extended(
                 "label": protocol_label(protocol),
                 "icon": protocol_icon(protocol),
                 "subtitle": protocol_subtitle(protocol),
+                "kind": "link" if protocol in LINK_PROTOCOLS else "config",
                 "country_key": code or name,
                 "country_code": code,
                 "country_name": name,
                 "order": order,
                 "endpoint": endpoint,
                 "config": matched_config.get("uri", "") if matched_config else "",
+                "qr": (
+                    matched_config.get("qr") or matched_config.get("uri", "")
+                    if matched_config
+                    else ""
+                ),
             }
         )
 
@@ -777,9 +1095,10 @@ def build_extended(
                 "label": row["label"],
                 "icon": row["icon"],
                 "subtitle": row["subtitle"],
-                "kind": "link",
+                "kind": row["kind"],
                 "endpoints": [],
                 "config": row["config"],
+                "qr": row["qr"],
                 "inbound_id": row["inbound_id"] if row["config"] else 0,
             }
             country["_protocols"][proto_key] = entry
@@ -823,6 +1142,17 @@ def extended_connection(host: dict[str, Any] | None, key: dict[str, Any] | None 
     except Exception:
         return None
     configs = get_subscription_configs(host, key) if key else []
+    has_extra_protocols = any(
+        protocol_key(item.get("protocol")) in EXTRA_PROTOCOLS
+        for item in raw_inbounds
+    )
+    if key and has_extra_protocols:
+        try:
+            fallback = get_panel_configs(host, key)
+            if fallback:
+                configs = configs + list(fallback.values())
+        except Exception:
+            pass
     try:
         data = build_extended(host, raw_inbounds, configs)
     except Exception:
@@ -864,6 +1194,7 @@ def config_for_inbound(
             ):
                 return {
                     "uri": proto["config"],
+                    "qr": proto.get("qr") or proto["config"],
                     "protocol": proto.get("key") or "",
                     "label": proto.get("label") or "",
                     "country_name": country.get("name") or "",

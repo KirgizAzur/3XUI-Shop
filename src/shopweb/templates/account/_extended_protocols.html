@@ -36,7 +36,7 @@
                 <strong>{{ proto.label }} · {{ country.name }}</strong>
                 <span>{{ proto.subtitle }}</span>
               </div>
-              <span class="ext-tag">в подписке</span>
+              <span class="ext-tag">{{ 'в подписке' if proto.kind == 'link' else 'конфиг' }}</span>
             </div>
             {% if proto.config %}
               <div class="ext-config">

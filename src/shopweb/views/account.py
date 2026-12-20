@@ -681,7 +681,7 @@ def subscription_config_qr(key_id: int, inbound_id: int):
     config = subscription_extras.config_for_inbound(host, key, inbound_id)
     if not config:
         abort(404)
-    image = qrcode.make(config["uri"])
+    image = qrcode.make(config.get("qr") or config["uri"])
     buffer = io.BytesIO()
     image.save(buffer, format="PNG")
     buffer.seek(0)

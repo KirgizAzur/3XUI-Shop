@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import base64
 import html
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 from conftest import register
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from shopweb import db, subscription_extras, xui
 
@@ -124,6 +127,167 @@ def _raw_panel_inbounds(email: str, client_uuid: str) -> list[dict]:
             },
         },
     ]
+
+
+def _x25519_pair() -> tuple[str, str]:
+    private = X25519PrivateKey.generate()
+    private_b64 = base64.b64encode(
+        private.private_bytes(
+            serialization.Encoding.Raw,
+            serialization.PrivateFormat.Raw,
+            serialization.NoEncryption(),
+        )
+    ).decode()
+    public_b64 = base64.b64encode(
+        private.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+    ).decode()
+    return private_b64, public_b64
+
+
+def _raw_extra_inbounds(email: str, client_uuid: str) -> dict[int, dict]:
+    wg_de_server, wg_de_server_pub = _x25519_pair()
+    wg_de_client, wg_de_client_pub = _x25519_pair()
+    wg_nl_server, wg_nl_server_pub = _x25519_pair()
+    wg_nl_client, wg_nl_client_pub = _x25519_pair()
+    awg_server, awg_server_pub = _x25519_pair()
+    awg_client, awg_client_pub = _x25519_pair()
+    return {
+        52: {
+            "id": 52,
+            "remark": "🌇 WireGuard 🇩🇪",
+            "protocol": "wireguard",
+            "port": 51820,
+            "enable": True,
+            "listen": "",
+            "shareAddr": "",
+            "shareAddrStrategy": "node",
+            "nodeId": None,
+            "settings": {
+                "clients": [
+                    {
+                        "email": email,
+                        "id": client_uuid,
+                        "privateKey": wg_de_client,
+                        "publicKey": wg_de_client_pub,
+                        "allowedIPs": ["10.0.0.2/32"],
+                        "enable": True,
+                    }
+                ],
+                "mtu": 1420,
+                "noKernelTun": False,
+                "peers": [],
+                "secretKey": wg_de_server,
+                "subnetCidr": 24,
+                "subnetIp": "10.10.0.0/24",
+            },
+        },
+        56: {
+            "id": 56,
+            "remark": "🌇 WireGuard 🇳🇱",
+            "protocol": "wireguard",
+            "port": 51820,
+            "enable": True,
+            "listen": "",
+            "shareAddr": "",
+            "shareAddrStrategy": "listen",
+            "nodeId": 3,
+            "settings": {
+                "clients": [
+                    {
+                        "email": email,
+                        "id": client_uuid,
+                        "privateKey": wg_nl_client,
+                        "publicKey": wg_nl_client_pub,
+                        "allowedIPs": ["10.0.0.3/32"],
+                        "enable": True,
+                    }
+                ],
+                "mtu": 1420,
+                "noKernelTun": False,
+                "peers": [],
+                "secretKey": wg_nl_server,
+                "subnetCidr": 24,
+                "subnetIp": "10.10.0.0/24",
+            },
+        },
+        49: {
+            "id": 49,
+            "remark": "🌇 AmneziaWG 🇩🇪",
+            "protocol": "amneziawg",
+            "port": 39741,
+            "enable": True,
+            "listen": "",
+            "shareAddr": "",
+            "shareAddrStrategy": "listen",
+            "nodeId": None,
+            "settings": {
+                "clients": [
+                    {
+                        "email": email,
+                        "id": client_uuid,
+                        "privateKey": awg_client,
+                        "publicKey": awg_client_pub,
+                        "allowedIPs": ["10.8.1.2/32"],
+                        "enable": True,
+                    }
+                ],
+                "server": {
+                    "privateKey": awg_server,
+                    "publicKey": awg_server_pub,
+                    "jc": 6,
+                    "jmin": 60,
+                    "jmax": 192,
+                    "s1": 37,
+                    "s2": 99,
+                    "s3": 35,
+                    "s4": 19,
+                    "h1": "457543471",
+                    "h2": "858394680",
+                    "h3": "1107550812",
+                    "h4": "1934548498",
+                    "i1": "<r 65>",
+                    "headerProtectionKey": "cHJvdGVjdGlvbmV5ZQ==",
+                    "contentPaddingAddition": "11-26",
+                    "rekeyAfterTime": "1000-1200",
+                    "rekeyTimeout": "4-7",
+                    "rejectAfterTime": "189-252",
+                    "keepaliveTimeout": "8-13",
+                    "maxHandshakeAttempts": "17-28",
+                    "randomTrailers": True,
+                    "disableCookies": True,
+                    "primaryDns": "8.8.8.8",
+                    "secondaryDns": "8.8.4.4",
+                    "subnetIp": "10.8.1.0",
+                    "subnetCidr": 24,
+                },
+            },
+        },
+        47: {
+            "id": 47,
+            "remark": "🌌 Mtproto 🇩🇪",
+            "protocol": "mtproto",
+            "port": 1090,
+            "enable": True,
+            "listen": "",
+            "shareAddr": "",
+            "shareAddrStrategy": "listen",
+            "nodeId": None,
+            "settings": {
+                "clients": [
+                    {
+                        "email": email,
+                        "id": client_uuid,
+                        "secret": "ee" + "ab" * 32,
+                        "enable": True,
+                    }
+                ],
+                "fakeTlsDomain": "stream-edge-1.kirgizazur.ru",
+                "domainFronting": {},
+            },
+        },
+    }
 
 
 def test_inbound_country_and_protocol_detection():
@@ -484,3 +648,151 @@ def test_extended_missing_config_shows_no_warning(app, client, monkeypatch):
     assert "Не удалось получить конфигурацию" not in page
     assert "data-ext-config-value" not in page
     assert "QR-код конфига" not in page
+
+
+def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
+    email = "extra-config@test.local"
+    client_uuid = "extra-config-uuid"
+    raw = _raw_extra_inbounds(email, client_uuid)
+    monkeypatch.setattr(xui, "raw_inbounds", lambda host: list(raw.values()))
+    monkeypatch.setattr(
+        subscription_extras,
+        "get_panel_nodes",
+        lambda host: {3: {"address": "nl.example.com", "port": 443}},
+    )
+    host = {
+        "id": 1,
+        "panel_url": "http://panel.example.com:2053",
+        "subscription_base": "https://panel.example.com/sub/{token}",
+        "inbound_ids": "47,49,52,56",
+    }
+    key = {
+        "id": 1,
+        "email": email,
+        "client_uuid": client_uuid,
+        "sub_token": "token",
+    }
+    configs = subscription_extras.get_panel_configs(host, key)
+    assert set(configs) == {47, 49, 52, 56}
+
+    wg_de = configs[52]
+    assert wg_de["uri"].startswith("[Interface]\n")
+    assert f"PrivateKey = {raw[52]['settings']['clients'][0]['privateKey']}" in wg_de["uri"]
+    assert "Address = 10.0.0.2/32" in wg_de["uri"]
+    assert "MTU = 1420" in wg_de["uri"]
+    assert "PublicKey = " in wg_de["uri"]
+    assert "Endpoint = panel.example.com:51820" in wg_de["uri"]
+    assert "PersistentKeepalive = 25" in wg_de["uri"]
+    assert wg_de["qr"] == wg_de["uri"]
+
+    wg_nl = configs[56]
+    assert "Endpoint = nl.example.com:51820" in wg_nl["uri"]
+    assert "Address = 10.0.0.3/32" in wg_nl["uri"]
+
+    awg = configs[49]
+    assert awg["uri"].startswith("[Interface]\n")
+    assert "Address = 10.8.1.2/32" in awg["uri"]
+    for line in (
+        "Jc = 6",
+        "Jmin = 60",
+        "Jmax = 192",
+        "S1 = 37",
+        "S2 = 99",
+        "S3 = 35",
+        "S4 = 19",
+        "H1 = 457543471",
+        "I1 = <r 65>",
+        "HeaderProtectionKey = cHJvdGVjdGlvbmV5ZQ==",
+        "ContentPaddingAddition = 11-26",
+        "RandomTrailers = on",
+        "DisableCookies = on",
+        "DNS = 8.8.8.8, 8.8.4.4",
+        "Endpoint = panel.example.com:39741",
+        "AllowedIPs = 0.0.0.0/0, ::/0",
+    ):
+        assert line in awg["uri"], line
+    assert awg["qr"].startswith("vpn://")
+    encoded = awg["qr"].removeprefix("vpn://")
+    decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+    assert decoded == awg["uri"]
+
+    mtproto = configs[47]
+    assert mtproto["uri"] == (
+        "tg://proxy?server=panel.example.com&port=1090&secret=ee" + "ab" * 32
+    )
+    assert mtproto["qr"] == mtproto["uri"]
+
+
+def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, monkeypatch):
+    host_id, plan_id = _host_and_key("extras", inbound_ids="47,49,52")
+    register(client, "extrasowner@test.local")
+    owner = db.get_user_by_email("extrasowner@test.local")
+    assert owner is not None
+    key_id = _create_key(int(owner["id"]), host_id, plan_id, "extras")
+    key = db.get_key(key_id)
+    assert key is not None
+    raw = _raw_extra_inbounds(key["email"], key["client_uuid"])
+    selected = [raw[47], raw[49], raw[52]]
+    summary = [
+        {
+            "id": item["id"],
+            "remark": item["remark"],
+            "protocol": item["protocol"],
+            "port": item["port"],
+            "enable": True,
+        }
+        for item in selected
+    ]
+    monkeypatch.setattr(xui, "inbounds", lambda host: [dict(item) for item in summary])
+    monkeypatch.setattr(xui, "raw_inbounds", lambda host: selected)
+    monkeypatch.setattr(
+        subscription_extras, "get_subscription_configs", lambda host, key: []
+    )
+    monkeypatch.setattr(subscription_extras, "get_panel_nodes", lambda host: {})
+
+    from shopweb.views import account as account_views
+
+    captured: dict[str, str] = {}
+    real_make = account_views.qrcode.make
+
+    def capture_make(data, *args, **kwargs):
+        captured["data"] = data
+        return real_make(data, *args, **kwargs)
+
+    monkeypatch.setattr(account_views.qrcode, "make", capture_make)
+
+    page = client.get(f"/account/subscriptions/{key_id}").get_data(as_text=True)
+    assert "1 страна · 3 протокола" in page
+    for protocol in ("mtproto", "amneziawg", "wireguard"):
+        assert f'data-ext-protocol="{protocol}"' in page
+    assert 'data-ext-config-value' in page
+    assert page.count("data-ext-config-value") == 3
+    assert "Скопировать конфиг WireGuard" in page
+    assert "Скопировать конфиг AmneziaWG" in page
+    assert "Скопировать конфиг MTProto" in page
+    assert page.count("data-copy-flash") == 3
+    assert ">конфиг<" in page
+    assert "в подписке" not in page
+    assert "Не удалось получить конфигурацию" not in page
+    values = [
+        html.unescape(value).strip()
+        for value in re.findall(
+            r'<textarea[^>]*data-ext-config-value[^>]*>(.*?)</textarea>', page, re.S
+        )
+    ]
+    assert len(values) == 3
+    assert any(value.startswith("tg://proxy?") for value in values)
+    assert any(value.startswith("[Interface]") for value in values)
+
+    payloads: dict[int, str] = {}
+    for inbound_id, expected_prefix in (
+        (47, "tg://proxy?"),
+        (49, "vpn://"),
+        (52, "[Interface]"),
+    ):
+        response = client.get(f"/account/subscriptions/{key_id}/config-qr/{inbound_id}.png")
+        assert response.status_code == 200
+        assert response.mimetype == "image/png"
+        assert captured["data"].startswith(expected_prefix)
+        payloads[inbound_id] = captured["data"]
+    assert len(set(payloads.values())) == 3
