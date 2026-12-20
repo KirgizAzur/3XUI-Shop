@@ -475,6 +475,12 @@ def test_admin_can_set_country_and_hide_inbound(app, client, monkeypatch):
     assert 'name="country_name_1"' in admin_page
     assert 'name="country_code_42"' in admin_page
     assert 'name="is_visible_44"' in admin_page
+    assert '<details class="panel inbound-map-panel" id="inbound-settings">' in admin_page
+    assert 'id="inbound-settings" open' not in admin_page
+    assert "Используются в разделе «Расширенное подключение» на странице подписки." in admin_page
+    assert "Страна и протокол определяются автоматически" not in admin_page
+    assert "доп." not in admin_page
+    assert '<summary class="inbound-map-summary">' in admin_page
 
     response = client.post(
         f"/admin/hosts/{host_id}/inbounds",
@@ -690,8 +696,13 @@ def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
     assert "Address = 10.0.0.3/32" in wg_nl["uri"]
 
     awg = configs[49]
-    assert awg["uri"].startswith("[Interface]\n")
-    assert "Address = 10.8.1.2/32" in awg["uri"]
+    assert awg["uri"].startswith("vpn://")
+    assert awg["qr"] == awg["uri"]
+    encoded = awg["uri"].removeprefix("vpn://")
+    decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+    assert decoded == awg["conf"]
+    assert decoded.startswith("[Interface]\n")
+    assert "Address = 10.8.1.2/32" in decoded
     for line in (
         "Jc = 6",
         "Jmin = 60",
@@ -710,11 +721,7 @@ def test_panel_configs_builds_wireguard_awg_and_mtproto(app, monkeypatch):
         "Endpoint = panel.example.com:39741",
         "AllowedIPs = 0.0.0.0/0, ::/0",
     ):
-        assert line in awg["uri"], line
-    assert awg["qr"].startswith("vpn://")
-    encoded = awg["qr"].removeprefix("vpn://")
-    decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
-    assert decoded == awg["uri"]
+        assert line in decoded, line
 
     mtproto = configs[47]
     assert mtproto["uri"] == (
@@ -766,11 +773,11 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     for protocol in ("mtproto", "amneziawg", "wireguard"):
         assert f'data-ext-protocol="{protocol}"' in page
     assert 'data-ext-config-value' in page
-    assert page.count("data-ext-config-value") == 3
+    assert page.count("data-ext-config-value") == 2
     assert "Скопировать конфиг WireGuard" in page
     assert "Скопировать конфиг AmneziaWG" in page
-    assert "Скопировать конфиг MTProto" in page
-    assert page.count("data-copy-flash") == 3
+    assert "Скопировать конфиг MTProto" not in page
+    assert page.count("data-copy-flash") == 6
     assert ">конфиг<" in page
     assert "в подписке" not in page
     assert "Не удалось получить конфигурацию" not in page
@@ -780,9 +787,30 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
             r'<textarea[^>]*data-ext-config-value[^>]*>(.*?)</textarea>', page, re.S
         )
     ]
-    assert len(values) == 3
-    assert any(value.startswith("tg://proxy?") for value in values)
+    assert len(values) == 2
+    assert any(value.startswith("vpn://") for value in values)
     assert any(value.startswith("[Interface]") for value in values)
+    assert "Конфигурация MTProto" in page
+    assert "Открыть в Telegram" in page
+    assert 'data-ext-download="wireguard-de.conf"' in page
+    assert "Скачать .conf" in page
+    mtproto_block = page.split('data-ext-panel="mtproto"', 1)[1].split('data-ext-panel="amneziawg"', 1)[0]
+    for label in ("Адрес", "Порт", "Ключ"):
+        assert label in mtproto_block
+    addr_match = re.search(
+        r"<span>Адрес</span>.*?<code>([^<]+)</code>", mtproto_block, re.S
+    )
+    port_match = re.search(
+        r"<span>Порт</span>.*?<code>([^<]+)</code>", mtproto_block, re.S
+    )
+    assert addr_match and addr_match.group(1).strip()
+    assert port_match and port_match.group(1).strip() == "1090"
+    assert "data-ext-reveal" in mtproto_block
+    assert "Скачать .conf" not in mtproto_block
+    awg_block = page.split('data-ext-panel="amneziawg"', 1)[1].split('data-ext-panel="wireguard"', 1)[0]
+    assert "Скачать .conf" not in awg_block
+    wg_block = page.split('data-ext-panel="wireguard"', 1)[1]
+    assert 'data-ext-download="wireguard-de.conf"' in wg_block
 
     payloads: dict[int, str] = {}
     for inbound_id, expected_prefix in (

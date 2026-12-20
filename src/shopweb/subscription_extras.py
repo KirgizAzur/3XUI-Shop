@@ -811,8 +811,9 @@ def _build_amneziawg_config(
     vpn_link = "vpn://" + base64.urlsafe_b64encode(conf.encode("utf-8")).decode().rstrip("=")
     remark = str(inbound.get("remark") or "")
     return {
-        "uri": conf,
+        "uri": vpn_link,
         "qr": vpn_link,
+        "conf": conf,
         "scheme": "amneziawg",
         "protocol": "amneziawg",
         "host": endpoint_host,
@@ -1065,6 +1066,7 @@ def build_extended(
                     if matched_config
                     else ""
                 ),
+                "meta": matched_config or {},
             }
         )
 
@@ -1099,6 +1101,7 @@ def build_extended(
                 "endpoints": [],
                 "config": row["config"],
                 "qr": row["qr"],
+                "meta": dict(row["meta"]) if row["meta"] else {},
                 "inbound_id": row["inbound_id"] if row["config"] else 0,
             }
             country["_protocols"][proto_key] = entry

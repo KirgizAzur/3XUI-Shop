@@ -1,4 +1,18 @@
 {% from "macros/icons.html" import icon, flags %}
+{% macro config_qr(proto, country, country_index, key) -%}
+  <div class="qr-collapse ext-config-qr" id="ext-config-qr-{{ country_index }}-{{ proto.key }}" data-ext-config-qr-panel aria-hidden="true" inert>
+    <div class="qr-collapse-inner">
+      <div class="ext-qr-card">
+        <img class="qr-image" src="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" alt="QR-код конфигурации {{ proto.label }} · {{ country.name }}" width="196" height="196">
+        <div>
+          <strong>QR-код конфигурации {{ proto.label }} · {{ country.name }}</strong>
+          <p>Это QR именно этого протокола и страны, а не ссылки подписки. Отсканируйте его в приложении как отдельную конфигурацию.</p>
+          <a class="btn btn-soft btn-sm" href="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" download="config-{{ proto.key }}-{{ country_index }}.png">{{ icon('download', 15) }} Скачать QR</a>
+        </div>
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
 {% if extended and extended.countries %}
   <div class="card extended-card subscription-section" data-extended data-sub-section>
     <button type="button" class="sub-section-toggle" data-section-toggle aria-expanded="false" aria-controls="extended-body">
@@ -7,64 +21,93 @@
     </button>
     <div class="sub-section-body" id="extended-body" data-section-body aria-hidden="true" inert>
       <div class="sub-section-inner">
-    <div class="ext-label">Страна</div>
-    <div class="ext-countries">
-      {% for country in extended.countries %}
-        <button type="button" class="ext-country {{ 'is-active' if loop.first }}" data-ext-country="{{ country.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-          {% if country.code %}{{ flags(country.code, 16) }} {% endif %}{{ country.name }}
-        </button>
-      {% endfor %}
-    </div>
-
-    {% for country in extended.countries %}
-      {% set country_index = loop.index %}
-      <div class="ext-country-panel {{ 'is-active' if loop.first }}" data-ext-country-panel="{{ country.key }}">
-        <div class="ext-label">Протокол</div>
-        <div class="ext-protocols">
-          {% for proto in country.protocols %}
-            <button type="button" class="ext-proto {{ 'is-active' if loop.first }}" data-ext-protocol="{{ proto.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
-              {{ icon(proto.icon, 15) }} {{ proto.label }} <small>{{ proto.availability }}</small>
+        <div class="ext-label">Страна</div>
+        <div class="ext-countries">
+          {% for country in extended.countries %}
+            <button type="button" class="ext-country {{ 'is-active' if loop.first }}" data-ext-country="{{ country.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+              {% if country.code %}{{ flags(country.code, 16) }} {% endif %}{{ country.name }}
             </button>
           {% endfor %}
         </div>
 
-        {% for proto in country.protocols %}
-          <div class="ext-panel {{ 'is-active' if loop.first }}" data-ext-panel="{{ proto.key }}">
-            <div class="ext-info-head">
-              <span class="ext-logo ext-logo-{{ proto.icon }}">{{ icon(proto.icon, 19) }}</span>
-              <div class="ext-title">
-                <strong>{{ proto.label }} · {{ country.name }}</strong>
-                <span>{{ proto.subtitle }}</span>
-              </div>
-              <span class="ext-tag">{{ 'в подписке' if proto.kind == 'link' else 'конфиг' }}</span>
+        {% for country in extended.countries %}
+          {% set country_index = loop.index %}
+          <div class="ext-country-panel {{ 'is-active' if loop.first }}" data-ext-country-panel="{{ country.key }}">
+            <div class="ext-label">Протокол</div>
+            <div class="ext-protocols{{ ' is-five' if country.protocols|length == 5 else '' }}">
+              {% for proto in country.protocols %}
+                <button type="button" class="ext-proto {{ 'is-active' if loop.first }}" data-ext-protocol="{{ proto.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+                  {{ icon(proto.icon, 15) }} {{ proto.label }} <small>{{ proto.availability }}</small>
+                </button>
+              {% endfor %}
             </div>
-            {% if proto.config %}
-              <div class="ext-config">
-                <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
-                <textarea class="input mono ext-config-text" id="ext-config-value-{{ country_index }}-{{ proto.key }}" data-ext-config-value rows="3" readonly aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">{{ proto.config }}</textarea>
-                <div class="ext-config-actions">
-                  <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
-                  <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
-                </div>
-                <div class="qr-collapse ext-config-qr" id="ext-config-qr-{{ country_index }}-{{ proto.key }}" data-ext-config-qr-panel aria-hidden="true" inert>
-                  <div class="qr-collapse-inner">
-                    <div class="ext-qr-card">
-                      <img class="qr-image" src="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" alt="QR-код конфигурации {{ proto.label }} · {{ country.name }}" width="196" height="196">
-                      <div>
-                        <strong>QR-код конфигурации {{ proto.label }} · {{ country.name }}</strong>
-                        <p>Это QR именно этого протокола и страны, а не ссылки подписки. Отсканируйте его в приложении как отдельную конфигурацию.</p>
-                        <a class="btn btn-soft btn-sm" href="{{ url_for('account.subscription_config_qr', key_id=key.id, inbound_id=proto.inbound_id) }}" download="config-{{ proto.key }}-{{ country_index }}.png">{{ icon('download', 15) }} Скачать QR</a>
-                      </div>
-                    </div>
+
+            {% for proto in country.protocols %}
+              <div class="ext-panel {{ 'is-active' if loop.first }}" data-ext-panel="{{ proto.key }}">
+                <div class="ext-info-head">
+                  <span class="ext-logo ext-logo-{{ proto.icon }}">{{ icon(proto.icon, 19) }}</span>
+                  <div class="ext-title">
+                    <strong>{{ proto.label }} · {{ country.name }}</strong>
+                    <span>{{ proto.subtitle }}</span>
                   </div>
+                  <span class="ext-tag">{{ 'в подписке' if proto.kind == 'link' else 'конфиг' }}</span>
                 </div>
+
+                {% if proto.config %}
+                  {% if proto.key == 'mtproto' %}
+                    <div class="ext-config ext-config-mtproto">
+                      <div class="ext-label">Конфигурация MTProto · {{ country.name }}</div>
+                      <div class="ext-mtproto-row">
+                        <div class="ext-field ext-mtproto-addr">
+                          <span>Адрес</span>
+                          <div class="ext-val">
+                            <code>{{ proto.meta.host }}</code>
+                            <button type="button" class="ext-copy-icon" data-copy-text="{{ proto.meta.host }}" data-copy-flash aria-label="Скопировать адрес" title="Скопировать адрес">{{ icon('copy', 14) }}</button>
+                          </div>
+                        </div>
+                        <div class="ext-field ext-mtproto-port">
+                          <span>Порт</span>
+                          <div class="ext-val">
+                            <code>{{ proto.meta.port }}</code>
+                            <button type="button" class="ext-copy-icon" data-copy-text="{{ proto.meta.port }}" data-copy-flash aria-label="Скопировать порт" title="Скопировать порт">{{ icon('copy', 14) }}</button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="ext-field ext-mtproto-key">
+                        <span>Ключ</span>
+                        <div class="ext-val ext-val-secret">
+                          <code class="ext-secret-mask">••••••••••••••••••••••••</code>
+                          <code class="ext-secret-value" hidden>{{ proto.meta.secret }}</code>
+                          <button type="button" class="ext-copy-icon" data-ext-reveal aria-label="Показать ключ" title="Показать ключ">{{ icon('eye', 15) }}</button>
+                          <button type="button" class="ext-copy-icon" data-copy-text="{{ proto.meta.secret }}" data-copy-flash aria-label="Скопировать ключ" title="Скопировать ключ">{{ icon('copy', 14) }}</button>
+                        </div>
+                      </div>
+                      <div class="ext-config-actions">
+                        <a class="btn btn-soft btn-sm" href="{{ proto.meta.uri }}" target="_blank" rel="noopener">{{ icon('send', 14) }} Открыть в Telegram</a>
+                        <button type="button" class="btn btn-ghost btn-sm" data-copy-text="{{ proto.meta.uri }}" data-copy-flash aria-label="Скопировать ссылку MTProto" title="Скопировать ссылку MTProto">{{ icon('copy', 14) }} Скопировать ссылку</button>
+                        <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
+                      </div>
+                      {{ config_qr(proto, country, country_index, key) }}
+                    </div>
+                  {% else %}
+                    <div class="ext-config">
+                      <div class="ext-label">Конфигурация {{ proto.label }} · {{ country.name }}</div>
+                      <textarea class="input mono ext-config-text" id="ext-config-value-{{ country_index }}-{{ proto.key }}" data-ext-config-value rows="3" readonly aria-label="Конфигурация {{ proto.label }} · {{ country.name }}">{{ proto.config }}</textarea>
+                      <div class="ext-config-actions">
+                        <button type="button" class="btn btn-soft btn-sm" data-copy-from="#ext-config-value-{{ country_index }}-{{ proto.key }}" data-copy-flash aria-label="Скопировать конфигурацию {{ proto.label }}" title="Скопировать конфигурацию">{{ icon('copy', 14) }} Скопировать конфиг {{ proto.label }}</button>
+                        {% if proto.key == 'wireguard' %}
+                          <button type="button" class="btn btn-soft btn-sm" data-ext-download="wireguard-{{ (country.code or country_index)|lower }}.conf" aria-label="Скачать конфигурацию WireGuard" title="Скачать конфигурацию WireGuard">{{ icon('download', 14) }} Скачать .conf</button>
+                        {% endif %}
+                        <button type="button" class="btn btn-soft btn-sm qr-toggle-btn ext-config-qr-btn" data-qr-toggle aria-controls="ext-config-qr-{{ country_index }}-{{ proto.key }}" aria-expanded="false" aria-label="Показать QR-код конфигурации {{ proto.label }}" title="Показать QR-код конфигурации">{{ icon('qr', 14) }} QR-код конфига</button>
+                      </div>
+                      {{ config_qr(proto, country, country_index, key) }}
+                    </div>
+                  {% endif %}
+                {% endif %}
               </div>
-            {% endif %}
+            {% endfor %}
           </div>
         {% endfor %}
-      </div>
-    {% endfor %}
-
       </div>
     </div>
   </div>

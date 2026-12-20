@@ -127,9 +127,13 @@
 </div>
 
 {% if editing and inbound_rows is defined %}
-<div class="panel inbound-map-panel" id="inbound-settings">
-  <div class="panel-head"><h3>{{ icon('globe', 18) }} Страны и протоколы inbound'ов</h3></div>
-  <p class="muted small">Используются в разделе «Расширенное подключение» на странице подписки. Страна и протокол определяются автоматически по remark и типу inbound'а; при необходимости исправьте страну, порядок или скройте inbound от клиентов. Inbound'ы без страны не показываются клиенту.</p>
+<details class="panel inbound-map-panel" id="inbound-settings">
+  <summary class="inbound-map-summary">
+    <span class="inbound-map-title">{{ icon('globe', 18) }} Страны и протоколы inbound'ов</span>
+    {{ icon('chevron-down', 16) }}
+  </summary>
+  <div class="inbound-map-body">
+  <p class="muted small inbound-map-hint">Используются в разделе «Расширенное подключение» на странице подписки.</p>
   {% if inbound_error %}
     <div class="callout callout-warning">{{ icon('alert', 18) }}<div><strong>Панель недоступна</strong><span>{{ inbound_error }}</span></div></div>
   {% endif %}
@@ -159,7 +163,6 @@
                 <td data-label="Протокол">
                   {% if row.label %}
                     {{ row.label }}{% if row.port %} <span class="muted small">:{{ row.port }}</span>{% endif %}
-                    {% if not row.link_supported %}<span class="badge badge-muted">доп.</span>{% endif %}
                   {% else %}
                     <span class="muted small">—</span>
                   {% endif %}
@@ -188,6 +191,7 @@
   {% else %}
     <p class="muted small">Inbound'ы не найдены. Проверьте список ID inbound'ов в параметрах сервера.</p>
   {% endif %}
-</div>
+  </div>
+</details>
 {% endif %}
 {% endblock %}

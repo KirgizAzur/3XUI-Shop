@@ -153,17 +153,24 @@
   }
 
   function initCopy() {
-    $$("[data-copy-from]").forEach((button) => {
+    $$("[data-copy-from], [data-copy-text]").forEach((button) => {
+      if (button.dataset.copyBound === "1") return;
+      button.dataset.copyBound = "1";
       button.addEventListener("click", async () => {
+        const hasDirectText = button.hasAttribute("data-copy-text");
         let source = null;
-        if (button.dataset.copyFrom === "prev") {
-          let node = button.previousElementSibling;
-          while (node && !node.matches("input, textarea, [data-copy-value]")) node = node.previousElementSibling;
-          source = node;
-        } else {
-          source = $(button.dataset.copyFrom);
+        if (!hasDirectText) {
+          if (button.dataset.copyFrom === "prev") {
+            let node = button.previousElementSibling;
+            while (node && !node.matches("input, textarea, [data-copy-value]")) node = node.previousElementSibling;
+            source = node;
+          } else {
+            source = $(button.dataset.copyFrom);
+          }
         }
-        const text = source ? (source.value || source.textContent || "") : (button.dataset.copy || "");
+        const text = hasDirectText
+          ? (button.dataset.copyText || "")
+          : (source ? (source.value || source.textContent || "") : (button.dataset.copy || ""));
         const ok = await copyText(text.trim());
         showToast(ok ? "Скопировано в буфер обмена" : "Не удалось скопировать — выделите текст вручную", ok ? "success" : "danger");
         if (ok) {
@@ -656,6 +663,46 @@
             item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
           });
           autoSizeConfigTextareas(scope);
+        });
+      });
+      $$("[data-ext-reveal]", root).forEach((button) => {
+        if (button.dataset.extRevealBound === "1") return;
+        button.dataset.extRevealBound = "1";
+        button.addEventListener("click", () => {
+          const wrap = button.closest(".ext-val-secret");
+          if (!wrap) return;
+          const mask = wrap.querySelector(".ext-secret-mask");
+          const value = wrap.querySelector(".ext-secret-value");
+          if (!mask || !value) return;
+          const show = value.hasAttribute("hidden");
+          if (show) {
+            value.removeAttribute("hidden");
+            mask.setAttribute("hidden", "");
+          } else {
+            value.setAttribute("hidden", "");
+            mask.removeAttribute("hidden");
+          }
+          const label = show ? "Скрыть ключ" : "Показать ключ";
+          button.setAttribute("aria-label", label);
+          button.setAttribute("title", label);
+        });
+      });
+      $$("[data-ext-download]", root).forEach((button) => {
+        if (button.dataset.extDownloadBound === "1") return;
+        button.dataset.extDownloadBound = "1";
+        button.addEventListener("click", () => {
+          const wrap = button.closest(".ext-config");
+          const area = wrap && wrap.querySelector(".ext-config-text");
+          if (!area) return;
+          const blob = new Blob([area.value || ""], { type: "text/plain;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = button.dataset.extDownload || "config.conf";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
         });
       });
       autoSizeConfigTextareas(root);
@@ -1362,6 +1409,19 @@
     });
   }
 
+  function initAdminInboundMap() {
+    const panel = document.getElementById("inbound-settings");
+    if (!panel || panel.tagName !== "DETAILS") return;
+    const sync = () => {
+      if (window.location.hash === "#inbound-settings") panel.open = true;
+    };
+    sync();
+    if (panel.dataset.hashBound !== "1") {
+      panel.dataset.hashBound = "1";
+      window.addEventListener("hashchange", sync);
+    }
+  }
+
   function initContent() {
     initToasts();
     initCopy();
@@ -1374,6 +1434,7 @@
     initFileImports();
     initLogoPicker();
     initAdminSidebar();
+    initAdminInboundMap();
     initAccountDelete();
     initUpdatePoll();
     initGuideHelp();

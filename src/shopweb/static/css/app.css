@@ -2149,3 +2149,38 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 /* --- Флаги стран и вспышка копирования в расширенном подключении --- */
 .ext-country .flag-stack { flex: none; }
 .ext-config-actions .btn.is-copied { color: #86efac; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .1); }
+
+/* --- Расширенное подключение: 5 протоколов в строку и поля MTProto --- */
+.ext-protocols.is-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ext-protocols.is-five .ext-proto { width: 100%; min-width: 0; justify-content: center; padding: 7px 4px; gap: 4px; font-size: 11px; white-space: nowrap; }
+.ext-protocols.is-five .ext-proto .icon { width: 14px; height: 14px; }
+.ext-protocols.is-five .ext-proto small { font-size: 8px; padding: 1px 3px; }
+.ext-config-mtproto .ext-label { margin-bottom: 8px; }
+.ext-mtproto-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 9px; margin-bottom: 9px; }
+.ext-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ext-field > span { font-size: 10px; font-weight: 600; color: var(--muted); }
+.ext-val { display: flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 5px 0 10px; border: 1px solid rgba(148, 163, 184, .12); border-radius: 8px; background: rgba(5, 9, 19, .42); }
+.ext-val code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--text-2); }
+.ext-val code[hidden] { display: none; }
+.ext-val-secret .ext-secret-mask { letter-spacing: .06em; }
+.ext-copy-icon { appearance: none; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 6px; cursor: pointer; }
+.ext-copy-icon:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+.ext-copy-icon.is-copied { color: #86efac; }
+.ext-mtproto-key { margin-bottom: 11px; }
+.ext-config-actions .btn.is-copied { color: #86efac; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .1); }
+
+/* --- Админка: сворачиваемый блок стран inbound'ов --- */
+.inbound-map-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+.inbound-map-summary::-webkit-details-marker { display: none; }
+.inbound-map-title { display: inline-flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 700; color: #fff; }
+.inbound-map-summary > .icon { color: var(--muted); flex: none; transition: transform .2s ease, color .15s; }
+.inbound-map-panel[open] .inbound-map-summary > .icon { transform: rotate(180deg); }
+.inbound-map-summary:hover > .icon { color: var(--text-2); }
+.inbound-map-summary:focus-visible { outline: 2px solid rgba(var(--accent-rgb), .6); outline-offset: 4px; border-radius: 6px; }
+.inbound-map-body { padding-top: 14px; }
+.inbound-map-hint { margin: 0 0 12px; padding: 0; line-height: 1.55; }
+@media (max-width: 760px) {
+  .ext-protocols.is-five { display: flex; flex-wrap: wrap; }
+  .ext-protocols.is-five .ext-proto { flex: 1 1 auto; width: auto; }
+  .ext-mtproto-row { grid-template-columns: 1fr; }
+}
