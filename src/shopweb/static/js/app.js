@@ -187,36 +187,6 @@
     });
   }
 
-  function initSubscriptionLinkPrivacy() {
-    $$("[data-sub-link-toggle]").forEach((button) => {
-      if (button.dataset.subLinkBound === "1") return;
-      button.dataset.subLinkBound = "1";
-      const row = button.closest(".copy-row");
-      const field = row && row.querySelector("[data-sub-link-field]");
-      const input = row && row.querySelector("#subscription-link");
-      if (!field || !input) return;
-      const eye = button.querySelector('[data-sub-link-icon="eye"]');
-      const eyeOff = button.querySelector('[data-sub-link-icon="eye-off"]');
-      const sync = (revealed) => {
-        field.classList.toggle("is-blurred", !revealed);
-        button.classList.toggle("is-active", revealed);
-        button.setAttribute("aria-pressed", revealed ? "true" : "false");
-        const label = revealed ? "Скрыть ссылку" : "Показать ссылку";
-        button.setAttribute("aria-label", label);
-        button.setAttribute("title", label);
-        if (eye) eye.hidden = revealed;
-        if (eyeOff) eyeOff.hidden = !revealed;
-      };
-      sync(!field.classList.contains("is-blurred"));
-      button.addEventListener("click", () => {
-        const willReveal = field.classList.contains("is-blurred");
-        sync(willReveal);
-        if (willReveal) input.focus({ preventScroll: true });
-        else input.blur();
-      });
-    });
-  }
-
   function initPassword() {
     $$("[data-toggle-password]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -693,28 +663,6 @@
             item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
           });
           autoSizeConfigTextareas(scope);
-        });
-      });
-      $$("[data-ext-reveal]", root).forEach((button) => {
-        if (button.dataset.extRevealBound === "1") return;
-        button.dataset.extRevealBound = "1";
-        button.addEventListener("click", () => {
-          const wrap = button.closest(".ext-val-secret");
-          if (!wrap) return;
-          const mask = wrap.querySelector(".ext-secret-mask");
-          const value = wrap.querySelector(".ext-secret-value");
-          if (!mask || !value) return;
-          const show = value.hasAttribute("hidden");
-          if (show) {
-            value.removeAttribute("hidden");
-            mask.setAttribute("hidden", "");
-          } else {
-            value.setAttribute("hidden", "");
-            mask.removeAttribute("hidden");
-          }
-          const label = show ? "Скрыть ключ" : "Показать ключ";
-          button.setAttribute("aria-label", label);
-          button.setAttribute("title", label);
         });
       });
       $$("[data-ext-download]", root).forEach((button) => {
@@ -1459,7 +1407,6 @@
     initSubscriptionSections();
     initExtendedProtocols();
     initPassword();
-    initSubscriptionLinkPrivacy();
     initSubmitBusy();
     initConfirm();
     initFileImports();

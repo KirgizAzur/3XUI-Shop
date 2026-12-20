@@ -75,10 +75,8 @@
                       </div>
                       <div class="ext-field ext-mtproto-key">
                         <span>Ключ</span>
-                        <div class="ext-val ext-val-secret">
-                          <code class="ext-secret-mask">••••••••••••••••••••••••</code>
-                          <code class="ext-secret-value" hidden>{{ proto.meta.secret }}</code>
-                          <button type="button" class="ext-copy-icon" data-ext-reveal aria-label="Показать ключ" title="Показать ключ">{{ icon('eye', 15) }}</button>
+                        <div class="ext-val ext-val-key">
+                          <code class="ext-secret-value">{{ proto.meta.secret }}</code>
                           <button type="button" class="ext-copy-icon" data-copy-text="{{ proto.meta.secret }}" data-copy-flash aria-label="Скопировать ключ" title="Скопировать ключ">{{ icon('copy', 14) }}</button>
                         </div>
                       </div>

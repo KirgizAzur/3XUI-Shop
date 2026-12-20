@@ -2161,8 +2161,7 @@ body:not(.page-landing) .btn-primary:hover { background: rgba(var(--accent-rgb),
 .ext-field > span { font-size: 10px; font-weight: 600; color: var(--muted); }
 .ext-val { display: flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 5px 0 10px; border: 1px solid rgba(148, 163, 184, .12); border-radius: 8px; background: rgba(5, 9, 19, .42); }
 .ext-val code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--text-2); }
-.ext-val code[hidden] { display: none; }
-.ext-val-secret .ext-secret-mask { letter-spacing: .06em; }
+.ext-val-key code { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; word-break: break-all; line-height: 1.55; padding: 8px 0; }
 .ext-copy-icon { appearance: none; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 6px; cursor: pointer; }
 .ext-copy-icon:hover { color: #fff; background: rgba(255, 255, 255, .07); }
 .ext-copy-icon.is-copied { color: #86efac; }
@@ -2294,21 +2293,5 @@ body[data-theme="light"][data-color="orange"] { --accent-ink: #b45309; --accent-
 body[data-theme="light"][data-color="red"] { --accent-ink: #b91c1c; --accent-2-ink: #9f1239; }
 body[data-theme="light"][data-color="purple"] { --accent-ink: #6d28d9; --accent-2-ink: #7e22ce; }
 
-/* --- Ссылка подписки: блюр и глаз --- */
-.sub-link-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--input-bg); overflow: hidden; transition: border-color .15s, box-shadow .15s, background .15s; }
-.copy-row.big .sub-link-field { min-height: 50px; }
-.copy-row.big .sub-link-field .input { min-height: 48px; }
-.sub-link-field .input { flex: 1; width: 100%; min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.sub-link-field .input:focus { border: 0; box-shadow: none; background: transparent; }
-.sub-link-field:focus-within { border-color: rgba(var(--accent-rgb), .65); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .15); background: var(--input-bg-focus); }
-.sub-link-input { padding-right: 46px; transition: filter .18s ease; }
-.sub-link-field.is-blurred .sub-link-input { filter: blur(5px); user-select: none; -webkit-user-select: none; }
-.sub-link-field.is-blurred .sub-link-input::selection { background: transparent; }
-.copy-row-link .sub-link-eye.is-active { color: var(--accent); background: rgba(var(--accent-rgb), .14); }
-body[data-theme="light"] .copy-row-link .sub-link-eye.is-active { color: var(--accent-ink); background: rgba(var(--accent-rgb), .1); }
+/* --- Светлая тема: глаз в полях паролей --- */
 body[data-theme="light"] .input-action:hover { color: var(--text); background: rgba(15, 23, 42, .06); }
-@media (max-width: 640px) {
-  .copy-row.big .sub-link-field { min-height: 44px; }
-  .copy-row.big .sub-link-field .input { min-height: 42px; }
-}
-

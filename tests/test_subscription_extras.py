@@ -827,9 +827,11 @@ def test_extended_section_includes_extra_protocols_and_specific_qr(app, client, 
     )
     assert addr_match and addr_match.group(1).strip()
     assert port_match and port_match.group(1).strip() == "1090"
-    assert "data-ext-reveal" in mtproto_block
+    assert "data-ext-reveal" not in mtproto_block
+    assert "ext-val-secret" not in mtproto_block
+    assert "ext-secret-mask" not in mtproto_block
     secret_match = re.search(
-        r'<code class="ext-secret-value" hidden>([^<]+)</code>', mtproto_block
+        r'<code class="ext-secret-value">([^<]+)</code>', mtproto_block
     )
     assert secret_match and len(secret_match.group(1).strip()) == 66
     assert f'data-copy-text="{secret_match.group(1).strip()}"' in mtproto_block

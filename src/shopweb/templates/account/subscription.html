@@ -37,13 +37,7 @@
           </div>
           {% if link %}
             <div class="copy-row big copy-row-link">
-              <div class="sub-link-field is-blurred" data-sub-link-field>
-                <input class="input mono sub-link-input" id="subscription-link" readonly value="{{ link }}" data-copy-value>
-                <button class="input-action sub-link-eye" type="button" data-sub-link-toggle aria-label="Показать ссылку" aria-pressed="false" title="Показать ссылку">
-                  <span data-sub-link-icon="eye">{{ icon('eye', 17) }}</span>
-                  <span data-sub-link-icon="eye-off" hidden>{{ icon('eye-off', 17) }}</span>
-                </button>
-              </div>
+              <input class="input mono" id="subscription-link" readonly value="{{ link }}" data-copy-value>
               <button class="btn btn-soft btn-sm icon-only copy-icon-btn" type="button" data-copy-from="#subscription-link" data-copy-icon-only aria-label="Копировать ссылку" title="Копировать ссылку">{{ icon('copy', 17) }}</button>
               <button class="btn btn-soft btn-sm icon-only qr-toggle-btn" type="button" data-qr-toggle aria-controls="subscription-qr-card" aria-expanded="false" aria-label="Показать QR-код" title="Показать QR-код">{{ icon('qr', 17) }}</button>
             </div>
