@@ -635,6 +635,22 @@
     $$("[data-extended]").forEach((root) => {
       if (root.dataset.extendedBound === "1") return;
       root.dataset.extendedBound = "1";
+      const activateProtocol = (scope, protocolKey) => {
+        const target = $$("[data-ext-protocol]", scope).find(
+          (item) => item.dataset.extProtocol === protocolKey
+        );
+        if (!target) return false;
+        $$("[data-ext-protocol]", scope).forEach((item) => {
+          const active = item === target;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        $$("[data-ext-panel]", scope).forEach((item) => {
+          item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
+        });
+        autoSizeConfigTextareas(scope);
+        return true;
+      };
       const activateCountry = (countryKey) => {
         $$("[data-ext-country]", root).forEach((button) => {
           const active = button.dataset.extCountry === countryKey;
@@ -644,6 +660,13 @@
         $$("[data-ext-country-panel]", root).forEach((panel) => {
           panel.classList.toggle("is-active", panel.dataset.extCountryPanel === countryKey);
         });
+        const selectedProtocol = root.dataset.extSelectedProtocol || "";
+        if (selectedProtocol) {
+          const scope = $$("[data-ext-country-panel]", root).find(
+            (panel) => panel.dataset.extCountryPanel === countryKey
+          );
+          if (scope) activateProtocol(scope, selectedProtocol);
+        }
         autoSizeConfigTextareas(root);
       };
       $$("[data-ext-country]", root).forEach((button) => {
@@ -654,15 +677,11 @@
           const scope = button.closest("[data-ext-country-panel]");
           if (!scope) return;
           const protocolKey = button.dataset.extProtocol || "";
-          $$("[data-ext-protocol]", scope).forEach((item) => {
-            const active = item === button;
-            item.classList.toggle("is-active", active);
-            item.setAttribute("aria-pressed", active ? "true" : "false");
+          if (!protocolKey) return;
+          root.dataset.extSelectedProtocol = protocolKey;
+          $$("[data-ext-country-panel]", root).forEach((countryScope) => {
+            activateProtocol(countryScope, protocolKey);
           });
-          $$("[data-ext-panel]", scope).forEach((item) => {
-            item.classList.toggle("is-active", item.dataset.extPanel === protocolKey);
-          });
-          autoSizeConfigTextareas(scope);
         });
       });
       $$("[data-ext-download]", root).forEach((button) => {

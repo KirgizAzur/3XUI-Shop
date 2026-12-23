@@ -441,6 +441,8 @@ def test_extended_section_groups_protocols_by_country(app, client, monkeypatch):
     assert "initExtendedProtocols();" in js
     assert "function autoSizeConfigTextareas" in js
     assert "autoSizeConfigTextareas(section)" in js
+    assert "root.dataset.extSelectedProtocol" in js
+    assert "activateProtocol(countryScope, protocolKey)" in js
     assert ("data-copy-flash" in js and "data-copy-icon-only" in js)
     assert "function initSubscriptionSections()" in js
     css = client.get("/static/css/app.css").get_data(as_text=True)
