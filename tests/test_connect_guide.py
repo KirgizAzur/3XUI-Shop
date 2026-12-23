@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from conftest import register
 
@@ -146,6 +147,8 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     assert 'sub-link-eye' not in page
     assert 'sub-link-input' not in page
     assert 'data-copy-from="#subscription-link"' in page
+    assert "telegram.org" not in page
+    assert "telegram-web-app.js" not in page
     open_urls = re.findall(r'data-app-open-url="([^"]+)"', page)
     assert len(open_urls) == 3
     assert all(url.startswith("https://shop.test/account/app/open/") for url in open_urls)
@@ -154,6 +157,11 @@ def test_subscription_page_shows_app_buttons_with_deep_links(app, client, host_w
     external_html = external.get_data(as_text=True)
     assert "data-app-open-auto" in external_html
     assert 'data-app-deep-link="happ://add/https://sub.test/sub/buttons-token"' in external_html
+    app_js = (Path(__file__).resolve().parents[1] / "src/shopweb/static/js/app.js").read_text(
+        encoding="utf-8"
+    )
+    assert "web_app_open_link" in app_js
+    assert "telegram.org" not in app_js
 
 
 def test_default_content_is_seeded(app, client):

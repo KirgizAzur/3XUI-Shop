@@ -1333,18 +1333,20 @@
 
   let appOpenClickBound = false;
 
-  function isTelegramMiniApp() {
-    const tg = window.Telegram && window.Telegram.WebApp;
-    if (!tg) return false;
+function isTelegramMiniApp() {
+  if (window.TelegramWebviewProxy) return true;
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) {
     if (tg.initData || (tg.initDataUnsafe && tg.initDataUnsafe.user)) return true;
     if (tg.platform && tg.platform !== "unknown") return true;
-    try {
-      if (window.sessionStorage.getItem("shopweb-telegram-mini-app") === "1") {
-        return true;
-      }
-    } catch (error) { /* приватный режим */ }
-    return Boolean(window.TelegramWebviewProxy);
   }
+  try {
+    if (window.sessionStorage.getItem("shopweb-telegram-mini-app") === "1") {
+      return true;
+      }
+  } catch (error) { /* приватный режим */ }
+  return false;
+}
 
   function initAppOpen() {
     const tg = window.Telegram && window.Telegram.WebApp;
@@ -1358,12 +1360,20 @@
         const openUrl = link.dataset.appOpenUrl || "";
         if (!openUrl) return;
         event.preventDefault();
-        try {
-          if (tg && typeof tg.openLink === "function") {
-            tg.openLink(openUrl, { try_instant_view: false });
-          } else {
-            window.location.href = openUrl;
-          }
+    try {
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(openUrl, { try_instant_view: false });
+      } else if (
+        window.TelegramWebviewProxy &&
+        typeof window.TelegramWebviewProxy.postEvent === "function"
+      ) {
+        window.TelegramWebviewProxy.postEvent(
+          "web_app_open_link",
+          JSON.stringify({ url: openUrl })
+        );
+      } else {
+        window.location.href = openUrl;
+      }
         } catch (error) {
           window.location.href = openUrl;
         }
