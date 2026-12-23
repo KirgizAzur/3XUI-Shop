@@ -2299,3 +2299,55 @@ body[data-theme="light"][data-color="purple"] { --accent-ink: #6d28d9; --accent-
 
 /* --- Светлая тема: глаз в полях паролей --- */
 body[data-theme="light"] .input-action:hover { color: var(--text); background: rgba(15, 23, 42, .06); }
+
+/* ---------- Адаптивные исправления 24.12.2026 ---------- */
+.plan-card { min-width: 0; }
+
+@media (max-width: 1179px) {
+  .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+  .plan-specs { flex-wrap: wrap; row-gap: 8px; }
+  .plan-spec + .plan-spec { padding-left: 0; border-left: 0; }
+}
+
+@media (max-width: 799px) {
+  .plan-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 340px) {
+  .site-header .header-actions { gap: 4px; }
+  .site-header .header-actions .btn { padding-left: 10px; padding-right: 10px; }
+  .site-header .header-actions .btn-arrow { display: none; }
+}
+
+@media (max-width: 360px) {
+  .metric-grid-4 { gap: 10px; }
+  .metric-grid-4 .metric-card {
+    grid-template-columns: 30px minmax(0, 1fr);
+    padding: 12px 11px;
+    column-gap: 8px;
+  }
+  .metric-grid-4 .metric-icon { width: 30px; height: 30px; }
+  .metric-grid-4 .metric-card strong { font-size: 15px; }
+  .metric-grid-4 .metric-card > div > span { font-size: 11px; }
+  .data-table td[data-label="Заказ"] {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    gap: 2px;
+  }
+  .data-table td[data-label="Заказ"]::before { flex: none; }
+  .data-table .order-cell { align-items: flex-start; }
+  .data-table .order-cell .mono { font-size: 11.5px; }
+}
+
+@media (max-width: 640px) {
+  .subscription-section .sub-section-toggle { padding-top: 9px; padding-bottom: 9px; }
+  .input-action { width: 34px; height: 34px; right: 5px; }
+  .connect-help-btn { width: 34px; height: 34px; }
+  .plan-start { width: 32px; height: 32px; }
+  .icon-link { width: 34px; height: 34px; }
+  .footer-col a { display: block; padding: 5px 0; }
+}
