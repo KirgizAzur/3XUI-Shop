@@ -69,5 +69,5 @@ def app_auth():
             ok=False,
             error="Подтвердите e-mail на сайте, затем войдите снова",
         ), 403
-    auth.login_user(user, remember=True)
+    auth.login_user(user, remember=True, device_hint="telegram_mini_app")
     return jsonify(ok=True, redirect=url_for("account.dashboard"))

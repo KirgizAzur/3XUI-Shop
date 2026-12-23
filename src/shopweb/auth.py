@@ -43,7 +43,12 @@ def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def login_user(user: dict, remember: bool = True, notify: bool = True) -> None:
+def login_user(
+    user: dict,
+    remember: bool = True,
+    notify: bool = True,
+    device_hint: str = "",
+) -> None:
     token = secrets.token_urlsafe(32)
     ip = request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip()
     user_agent = request.headers.get("User-Agent", "")
@@ -59,7 +64,10 @@ def login_user(user: dict, remember: bool = True, notify: bool = True) -> None:
     g.new_session_token = token
     g.current_user = user
     if notify:
-        notifications.notify_login(user, ip, user_agent)
+        if device_hint:
+            notifications.notify_login(user, ip, user_agent, device_hint=device_hint)
+        else:
+            notifications.notify_login(user, ip, user_agent)
 
 
 def set_session_cookie(response):

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import html
+import ipaddress
 import logging
+import re
 import threading
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -321,26 +323,90 @@ def notify_telegram_unlink_code(user: dict, code: str) -> bool:
     return _post(chat_id, text)
 
 
-def notify_login(user: dict, ip: str, user_agent: str) -> None:
+def _login_os_label(user_agent: str) -> str:
+    ua = (user_agent or "").lower()
+    match = re.search(r"android\s+([0-9]+(?:\.[0-9]+)?)", ua)
+    if match:
+        return f"Android {match.group(1)}"
+    match = re.search(r"(?:iphone os|cpu os)\s+([0-9]+(?:[._][0-9]+)?)", ua)
+    if match:
+        return f"iOS {match.group(1).replace('_', '.')}"
+    if "windows" in ua:
+        return "Windows"
+    if "macintosh" in ua or "mac os x" in ua:
+        return "macOS"
+    if "linux" in ua:
+        return "Linux"
+    return ""
+
+
+def _login_device_label(user_agent: str, device_hint: str = "") -> str:
+    """Понятная подпись приложения/браузера и ОС вместо голого User-Agent."""
+    ua = (user_agent or "").strip()
+    low = ua.lower()
+    os_name = _login_os_label(ua)
+    suffix = f" ({os_name})" if os_name else ""
+    if device_hint == "telegram_mini_app":
+        return f"Telegram{suffix}" if os_name else "Telegram"
+    if not ua:
+        return "Неизвестное устройство"
+    if "telegram-android" in low or ("telegram" in low and "android" in low):
+        app = "Telegram"
+    elif "telegram-ios" in low or (
+        "telegram" in low and ("iphone" in low or "ipad" in low)
+    ):
+        app = "Telegram"
+    elif (
+        "telegramdesktop" in low
+        or "telegram-desktop" in low
+        or "telegram desktop" in low
+    ):
+        app = "Telegram Desktop"
+    elif "telegram" in low:
+        app = "Telegram"
+    elif "yabrowser" in low or "yaapp_" in low or "yandex" in low:
+        app = "Yandex Browser"
+    elif "edg/" in low or "edga/" in low or "edgios/" in low:
+        app = "Microsoft Edge"
+    elif "opr/" in low or "opera" in low:
+        app = "Opera"
+    elif "firefox/" in low or "fxios/" in low:
+        app = "Firefox"
+    elif "crios/" in low or "chrome/" in low or "chromium/" in low:
+        app = "Chrome"
+    elif "safari/" in low:
+        app = "Safari"
+    elif "okhttp" in low:
+        app = "Мобильное приложение"
+    else:
+        return "Неизвестное устройство"
+    return f"{app}{suffix}"
+
+
+def _login_ip_label(ip: str) -> str:
+    value = (ip or "").strip()
+    if not value:
+        return "—"
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return value
+    if address.is_private or address.is_loopback:
+        return f"{value} (локальный шлюз / VPN)"
+    return value
+
+
+def notify_login(
+    user: dict,
+    ip: str,
+    user_agent: str,
+    device_hint: str = "",
+) -> None:
     """Сообщает пользователю в Telegram о новом входе в аккаунт."""
     chat_id = str(user.get("telegram_id") or "").strip()
     if not chat_id:
         return
-    ua = (user_agent or "").lower()
-    if "telegram" in ua:
-        device = "Telegram"
-    elif "edg/" in ua:
-        device = "Microsoft Edge"
-    elif "chrome" in ua:
-        device = "Chrome"
-    elif "firefox" in ua:
-        device = "Firefox"
-    elif "safari" in ua:
-        device = "Safari"
-    elif "okhttp" in ua or "android" in ua:
-        device = "Мобильное приложение"
-    else:
-        device = "Неизвестное устройство"
+    device = _login_device_label(user_agent, device_hint)
     try:
         tz = ZoneInfo(db.get_setting("timezone") or "UTC")
     except Exception:
@@ -351,8 +417,8 @@ def notify_login(user: dict, ip: str, user_agent: str) -> None:
         "🔐 <b>Вход в аккаунт</b>\n"
         f"Аккаунт: <b>{html.escape(str(who))}</b>\n"
         f"Время: {moment}\n"
-        f"IP: <code>{html.escape(ip or '—')}</code>\n"
-        f"Устройство: {html.escape(device)}\n\n"
+        f"IP: <code>{html.escape(_login_ip_label(ip))}</code>\n"
+        f"Приложение / браузер: {html.escape(device)}\n\n"
         "Если это были не вы — смените пароль в профиле."
     )
     threading.Thread(

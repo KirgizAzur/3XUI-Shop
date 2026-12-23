@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from conftest import register
 
-from shopweb import db, telegram_app, telegram_bot
+from shopweb import db, notifications, telegram_app, telegram_bot
 
 
 def test_telegram_webhook_rejects_bad_secret(client):
@@ -50,11 +50,17 @@ def _signed_webapp_data(token: str, telegram_id: int = 777001) -> str:
     return urlencode(values)
 
 
-def test_telegram_mini_app_signature_and_login(app, client):
+def test_telegram_mini_app_signature_and_login(app, client, monkeypatch):
     token = "123456:TEST_BOT_TOKEN"
     db.set_setting("telegram_bot_token", token)
     db.set_setting("telegram_notifications_enabled", "0")
     init_data = _signed_webapp_data(token)
+    login_hints: list[str] = []
+    monkeypatch.setattr(
+        notifications,
+        "notify_login",
+        lambda user, ip, ua, device_hint="": login_hints.append(device_hint),
+    )
     assert telegram_app._verify_init_data(init_data)["id"] == 777001
     assert telegram_app._verify_init_data(init_data + "x") is None
 
@@ -65,6 +71,7 @@ def test_telegram_mini_app_signature_and_login(app, client):
         "/telegram-app/auth", json={"init_data": init_data}
     )
     assert response.status_code == 200
+    assert login_hints == ["telegram_mini_app"]
     data = response.get_json()
     assert data["ok"] is True
     assert data["redirect"].endswith("/account/")
