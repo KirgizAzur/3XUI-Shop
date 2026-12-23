@@ -30,18 +30,11 @@ CHROME_ANDROID_UA = (
 
 
 def test_login_device_labels_for_telegram_and_browsers():
-    assert (
-        notifications._login_device_label(TELEGRAM_ANDROID_UA, "telegram_mini_app")
-        == "Telegram (Android 15)"
-    )
-    assert (
-        notifications._login_device_label(EDGE_WINDOWS_UA, "telegram_mini_app")
-        == "Telegram (Windows)"
-    )
-    assert notifications._login_device_label(EDGE_WINDOWS_UA) == "Microsoft Edge (Windows)"
-    assert notifications._login_device_label(YANDEX_IOS_UA) == "Yandex Browser (iOS 18.7)"
-    assert notifications._login_device_label(SAFARI_IOS_UA) == "Safari (iOS 18.7)"
-    assert notifications._login_device_label(CHROME_ANDROID_UA) == "Chrome (Android 14)"
+    assert notifications._login_device_label(TELEGRAM_ANDROID_UA) == "Telegram"
+    assert notifications._login_device_label(EDGE_WINDOWS_UA) == "Microsoft Edge"
+    assert notifications._login_device_label(YANDEX_IOS_UA) == "Yandex Browser"
+    assert notifications._login_device_label(SAFARI_IOS_UA) == "Safari"
+    assert notifications._login_device_label(CHROME_ANDROID_UA) == "Chrome"
     assert notifications._login_device_label("") == "Неизвестное устройство"
 
 
@@ -70,7 +63,6 @@ def test_login_notification_uses_human_readable_fields(app, monkeypatch):
         {"username": "KirgizAzur", "telegram_id": "123456"},
         "172.18.0.1",
         TELEGRAM_ANDROID_UA,
-        device_hint="telegram_mini_app",
     )
     for _ in range(50):
         if captured:
@@ -80,5 +72,6 @@ def test_login_notification_uses_human_readable_fields(app, monkeypatch):
     text = captured[0][1]
     assert "Вход в аккаунт" in text
     assert "IP: <code>172.18.0.1 (локальный шлюз / VPN)</code>" in text
-    assert "Приложение / браузер: Telegram (Android 15)" in text
+    assert "Способ входа: Telegram" in text
+    assert "Приложение / браузер:" not in text
     assert "Устройство:" not in text
